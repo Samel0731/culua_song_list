@@ -5,6 +5,7 @@ import {parseSetlist,parseTimestamp,reconcileSetlists,videoIdFromUrl,validateIma
 import {parseSheet,groupSheetRows} from '../utils/archive/sheet.mjs';
 import {encryptBackup,decryptBackup} from '../utils/archive/backup.mjs';
 import {youtubeClient,YouTubeError,BudgetExceeded,isoDuration} from '../utils/archive/youtube.mjs';
+import {checkStreamVideo,scanFailure,StreamProblem} from '../utils/archive/worker.mjs';
 const fixtures=JSON.parse(await readFile(new URL('./fixtures/culua-comments.json',import.meta.url)));
 const catalogFor=comments=>parseSetlist(comments[0].text).map((s,i)=>({...s,id:`song-${i}`}));
 
@@ -76,4 +77,25 @@ test('YouTube client distinguishes commentsDisabled, enforces quota and retries 
   await client.get('videos',{});assert.equal(attempts,3);await assert.rejects(client.get('videos',{}),BudgetExceeded);
   const timeout=youtubeClient('test',{fetcher:async()=>{throw new DOMException('timeout','TimeoutError');}});await assert.rejects(timeout.get('videos',{}),/timeout/);assert.equal(timeout.units,3);
   assert.equal(isoDuration('PT1H13M34S'),4414);
+});
+
+test('a stream that cannot be scanned stops its own retry instead of failing every daily run',()=>{
+  const channel='UCn1Zf28m6WbhMDjMjdIjOIA';
+  const live=(over={})=>({snippet:{channelId:channel},liveStreamingDetails:{actualEndTime:'2026-11-23T15:00:00Z'},...over});
+  assert.doesNotThrow(()=>checkStreamVideo(live(),channel));
+  const problem=video=>{try{checkStreamVideo(video,channel);}catch(error){return {error,outcome:scanFailure(error)};}assert.fail('expected a stream problem');};
+  // Another channel (e.g. a group collab added by hand), a deleted video or a non-live upload: stop, warn, keep the run successful.
+  for(const video of [live({snippet:{channelId:'UCother'}}),null,live({liveStreamingDetails:undefined})]) {
+    const {error,outcome}=problem(video);
+    assert.ok(error instanceof StreamProblem);
+    assert.deepEqual(outcome,{status:'error',retry:false,fails:false,warn:true});
+  }
+  // A stream that has not ended yet keeps its retry for a later run.
+  assert.deepEqual(problem(live({liveStreamingDetails:{}})).outcome,{status:'error',retry:true,fails:false,warn:true});
+  // YouTube refusals tied to one video stop that stream only; comments switched off stays a quiet status.
+  assert.deepEqual(scanFailure(new YouTubeError('YouTube 404: videoNotFound','videoNotFound',404)),{status:'error',retry:false,fails:false,warn:true});
+  assert.deepEqual(scanFailure(new YouTubeError('YouTube 403: commentsDisabled','commentsDisabled',403)),{status:'comments_disabled',retry:false,fails:false,warn:false});
+  // Quota, network and server failures still fail the run and leave the retry untouched.
+  for(const error of [new YouTubeError('YouTube 403: quotaExceeded','quotaExceeded',403),new YouTubeError('YouTube 503: backendError','backendError',503),new Error('fetch failed')])
+    assert.deepEqual(scanFailure(error),{status:'error',retry:null,fails:true,warn:false});
 });

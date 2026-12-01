@@ -483,6 +483,10 @@
           "expect": "h1"
         },
         {
+          "expect": "section.admin-import-status",
+          "text": "每日匯入"
+        },
+        {
           "screenshot": "admin-demo"
         }
       ]

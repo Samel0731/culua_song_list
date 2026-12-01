@@ -3,6 +3,7 @@ import { createClient } from '@supabase/supabase-js';
 import { reconcileSetlists, parseSetlist } from '../utils/archive/ingestion.mjs';
 import { youtubeClient, isoDuration, BudgetExceeded } from '../utils/archive/youtube.mjs';
 import { cleanupUploads } from '../utils/archive/storage.mjs';
+import { checkStreamVideo, scanFailure } from '../utils/archive/worker.mjs';
 
 const env=name=>{const value=process.env[name];if(!value)throw new Error(`Missing ${name}`);return value;};
 const db=createClient(env('NEXT_PUBLIC_SUPABASE_URL'),env('SUPABASE_SERVICE_ROLE_KEY'),{auth:{persistSession:false,autoRefreshToken:false}});
@@ -16,7 +17,7 @@ async function all(table,configure=q=>q) {
 const jobKey=process.env.ARCHIVE_JOB_KEY||`daily:${new Date().toISOString().slice(0,10)}`;
 const job=await result(db.rpc('archive_job_claim',{key:jobKey}));
 if(!job){console.log('Already completed or another worker holds the lease');process.exit(0);}
-const errors=[], stats={discovered:0,scanned:0,published:0,deferred:0};
+const errors=[], warnings=[], stats={discovered:0,scanned:0,published:0,deferred:0};
 const streamDate=value=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(value));
 
 async function discover(settings) {
@@ -44,9 +45,7 @@ async function scan(stream,catalog,aliases) {
   if(!cursor) {
     const videos=await yt.get('videos',{part:'snippet,contentDetails,liveStreamingDetails',id:stream.video_id});
     const video=videos.items?.[0];
-    if(!video)throw new Error('影片不存在或已非公開');
-    if(video.snippet.channelId!==channelId)throw new Error('影片不屬於設定的 CULUA 官方頻道');
-    if(!video.liveStreamingDetails?.actualEndTime)throw new Error('影片尚未結束，或不是直播存檔');
+    checkStreamVideo(video,channelId);
     stream.duration=isoDuration(video.contentDetails.duration);count=0;generation=randomUUID();
     await result(db.from('archive_streams').update({duration:stream.duration,scan_generation:generation,scan_count:0,scan_complete:false,scan_status:'incomplete',retry_requested:false,last_error:null}).eq('video_id',stream.video_id));
   }
@@ -84,19 +83,22 @@ try {
     try{yt.check();await scan(stream,catalog,aliases);}
     catch(error){
       if(error instanceof BudgetExceeded){stats.deferred++;break;}
-      const disabled=error.reason==='commentsDisabled';
-      await result(db.from('archive_streams').update({scan_status:disabled?'comments_disabled':'error',last_error:error.message,last_checked_at:new Date().toISOString(),scan_complete:false}).eq('video_id',stream.video_id));
-      if(!disabled)errors.push(`${stream.video_id}: ${error.message}`);
+      const failure=scanFailure(error);
+      // A stopped retry also drops a partial cursor so the stream is not reselected every run.
+      const stop=failure.retry===false?{retry_requested:false,scan_cursor:null}:{};
+      await result(db.from('archive_streams').update({scan_status:failure.status,last_error:error.message,last_checked_at:new Date().toISOString(),scan_complete:false,...stop}).eq('video_id',stream.video_id));
+      if(failure.fails)errors.push(`${stream.video_id}: ${error.message}`);
+      else if(failure.warn)warnings.push(`${stream.video_id}: ${error.message}`);
     }
   }
   try{await cleanupUploads(db,yt.check);}catch(error){if(error instanceof BudgetExceeded)stats.deferred++;else errors.push(`storage cleanup: ${error.message}`);}
-  await result(db.from('archive_jobs').update({status:errors.length?'error':'success',finished_at:new Date().toISOString(),details:{...stats,units:yt.units,errors}}).eq('id',job));
+  await result(db.from('archive_jobs').update({status:errors.length?'error':'success',finished_at:new Date().toISOString(),details:{...stats,units:yt.units,errors,warnings}}).eq('id',job));
   if(stats.scanned && process.env.ARCHIVE_SITE_URL && process.env.ARCHIVE_REVALIDATE_SECRET) {
     const url=new URL('/api/archive/revalidate',process.env.ARCHIVE_SITE_URL);
     const response=await fetch(url,{method:'POST',headers:{Authorization:`Bearer ${process.env.ARCHIVE_REVALIDATE_SECRET}`},signal:AbortSignal.timeout(15000)});
     if(!response.ok)throw new Error(`Cache refresh failed (${response.status})`);
   }
-  console.log(JSON.stringify({...stats,units:yt.units,errors}));
+  console.log(JSON.stringify({...stats,units:yt.units,errors,warnings}));
   if(errors.length)process.exitCode=1;
 }catch(error){
   await result(db.from('archive_jobs').update({status:'error',finished_at:new Date().toISOString(),details:{error:error.message,units:yt.units}}).eq('id',job));

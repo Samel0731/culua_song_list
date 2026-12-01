@@ -66,6 +66,8 @@
 
 每日工作在 00:17 UTC／08:17 台灣執行，受 GitHub `ARCHIVE_ENABLED=true` 控制；所需 secrets 見 `.github/workflows/archive-sync.yml`。七天試運轉需七個實際成功工作與人工檢查，之後仍需 owner 決定才啟用自動發布。系統要求完整掃描、核准曲名／歌手或別名、兩位不同作者、順序／數量一致、時間差不超過三秒及已知片長。OCR、衝突與未知拼寫留待審。
 
+工作台首頁的「每日匯入」卡依資料庫保留的最近 30 天工作紀錄，顯示最後成功時間；超過 48 小時沒有完全成功時醒目提醒。手動新增的其他頻道直播、已刪除或非直播影片，worker 會停止該場重試並列入提醒，不再讓整個每日工作失敗；這類直播請人工整理歌單，需要時按「重新排入留言掃描」。
+
 預算目標 NT$0、每月上限 NT$100。每月核對 Supabase DB／Storage／egress、Netlify 及 Actions／artifact 用量；接近額度先減少或停用工作，不自動升級或加值，不啟用付費 AI OCR／X API。
 
 ```sh
@@ -101,6 +103,14 @@ CLI restore 額外需要有效 `SUPABASE_OWNER_ACCESS_TOKEN` 及 publishable key
 上線後檢查正式域名的 robots、sitemap、canonical，再到 [Google Search Console](https://search.google.com/search-console/) 提交 sitemap 與檢查代表歌曲頁。用連續 28 天的曝光／點擊／CTR 比較，未取得數據不得聲稱已提升流量或知道下降原因。`scripts/verify-site.mjs` 歷史 sitemap 預期值為 646，數量不同須先調查合法資料變更。
 
 ## 驗證與尚待完成
+
+### 2026-12-01 每日匯入可靠性
+
+- 唯讀查證：`Archive daily import` 狀態為 disabled_manually；2026-11-05 那次因「account is locked due to a billing issue」未啟動，之後沒有執行。2026-10-10～11-04 的執行均成功，但官方頻道在這段期間沒有新的歌枠，所以沒有發現新直播。官方頻道 RSS 中尚未收錄的歌枠只有 `hvlslu2zQVU`（9/3）與 `_BXHlP4-C54`（11/23 歌枠リレー）。`z65138fhtm8`（9/7）的 YouTube oEmbed 回 403，未判斷是非公開還是關閉嵌入。
+- worker：手動新增的其他頻道直播、已刪除影片或非直播影片會停止該場重試、清除部分 cursor，列入工作 `details.warnings`，不讓每日工作失敗；尚未結束的直播保留重試；配額、網路與伺服器錯誤仍使工作失敗。判斷邏輯在 `utils/archive/worker.mjs`。
+- 工作台首頁新增「每日匯入」卡（三語），工作狀態分頁改用同一個 `importHealth`。worker 已知訊息依介面語言顯示，YouTube 錯誤代碼保留原文。
+- `npm run check` 通過（109 項）；正式 build 以 3101 執行 `drive.mjs admin-demo home` 與 `--mobile admin-demo` 通過，看過截圖。`npm run review:codex` 回報兩項 P2（提醒未翻譯、48 小時警告說得比資料能證明的更肯定），均查證成立並修正、補測試。未部署，未執行 sync。
+- 待 owner：確認 GitHub 帳單解鎖後 `gh workflow enable archive-sync.yml`、`gh workflow run archive-sync.yml`，確認執行成功；在後台新增 `hvlslu2zQVU` 讓 worker 掃描留言（11/23 那場會由 discovery 自動發現並排入掃描）；再逐首審核發布。
 
 ### 2026-11-26 同期功能盤點第一批
 

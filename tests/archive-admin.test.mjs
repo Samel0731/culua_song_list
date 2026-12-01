@@ -381,3 +381,30 @@ test('409 preserves submitted draft and exposes current version without a second
   assert.equal(writes,1);assert.equal(form.elements.namedItem('name').value,'Local draft');
  }finally{await app.close();}
 });
+test('workbench shows whether the daily import is running and the notes from its latest run',async()=>{
+ const ImportStatus=loadModule(path.join(repo,'app/admin/ImportStatus.tsx')).default;
+ const dom=new JSDOM('<div id="root"></div>',{url:'http://localhost:3000'});
+ const prior={window:globalThis.window,document:globalThis.document,IS_REACT_ACT_ENVIRONMENT:globalThis.IS_REACT_ACT_ENVIRONMENT};
+ globalThis.window=dom.window;globalThis.document=dom.window.document;globalThis.IS_REACT_ACT_ENVIRONMENT=true;
+ const root=createRoot(document.getElementById('root'));
+ const render=jobs=>act(async()=>root.render(React.createElement(LanguageProvider,null,React.createElement(ImportStatus,{jobs}))));
+ try {
+  await render([]);
+  assert.match(document.body.textContent,/最近 30 天沒有成功紀錄/);
+  assert.match(document.body.textContent,/超過 48 小時沒有完全成功的匯入/);
+  const recent=new Date(Date.now()-3600000).toISOString(), old=new Date(Date.now()-3*86400000).toISOString();
+  const note='_BXHlP4-C54: 影片不屬於設定的 CULUA 官方頻道，請人工整理';
+  await render([{id:'old',status:'success',started_at:old,finished_at:old,details:{}},{id:'new',status:'success',started_at:recent,finished_at:recent,details:{warnings:[note]}}]);
+  assert.doesNotMatch(document.body.textContent,/超過 48 小時/);
+  assert.match(document.body.textContent,/最後成功：/);
+  assert.deepEqual([...document.querySelectorAll('.admin-import-status li')].map(li=>li.textContent),[note]);
+  await render([{id:'failed',status:'error',started_at:recent,finished_at:recent,details:{}},{id:'old',status:'success',started_at:old,finished_at:old,details:{}}]);
+  assert.match(document.body.textContent,/超過 48 小時沒有完全成功的匯入/);
+  assert.match(document.body.textContent,/最近一次執行：失敗/);
+  // Worker notes follow the interface language; raw YouTube error codes stay as written.
+  await act(async()=>{window.localStorage.setItem('app-language','en');window.dispatchEvent(new window.StorageEvent('storage',{key:'app-language'}));});
+  await render([{id:'new',status:'success',started_at:recent,finished_at:recent,details:{warnings:[note,'abc12345678: YouTube 404: videoNotFound']}}]);
+  assert.deepEqual([...document.querySelectorAll('.admin-import-status li')].map(li=>li.textContent),['_BXHlP4-C54: The video is not on the configured CULUA channel. Organize it by hand','abc12345678: YouTube 404: videoNotFound']);
+  window.localStorage.clear();
+ } finally { await act(async()=>root.unmount()); dom.window.close(); Object.assign(globalThis,prior); }
+});
