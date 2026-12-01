@@ -24,6 +24,28 @@ test('event dates come from the schedule, not announcement or ticket dates', () 
   assert.equal(p.parseEvent(html, item).date, '2026-09-23');
   assert.equal(p.parseEvent('<main><h1>Concert</h1><p>Tickets: 2026/08/01</p></main>', item), null);
 });
+test('shared events without a cohort name in the title are kept for a cast check, other news is not', () => {
+  assert.equal(p.parseNewsList(news('RK Music 年末SPイベント 開催のお知らせ')).length, 0);
+  assert.equal(p.unattributedEvents(news('RK Music 年末SPイベント 開催のお知らせ')).length, 1);
+  assert.equal(p.unattributedEvents(news('MEDA×NEUN TWO-MAN LIVE')).length, 0);
+  assert.equal(p.unattributedEvents(news('グッズ販売のお知らせ', 'GOODS')).length, 0);
+});
+test('event cast and date are read from heading sections as well as table rows', () => {
+  const item = p.unattributedEvents(news('RK Music 年末SPイベント'))[0];
+  const html = '<main><h1>年末SP</h1><h3>日時</h3><p>2026年12月27日(日)<br>昼公演 START 14:30</p><h3>出演者</h3><p><a href="#">MEDA</a><br><a href="#">NEUN</a><br><a href="#">XIDEN</a></p><h3>チケット受付</h3><p>2026年10月30日 18:00</p></main>';
+  assert.deepEqual(p.eventPerformers(html), ['NEUN', 'MEDA']);
+  const event = p.parseEvent(html, { ...item, artists: ['NEUN', 'MEDA'] });
+  assert.equal(event.date, '2026-12-27'); assert.doesNotMatch(event.detail, /10月30日/);
+  assert.deepEqual(p.eventPerformers('<main><h1>Live</h1><table><tr><th>出演者</th><td>CULUA / HACHI</td></tr></table></main>'), ['CULUA']);
+  assert.deepEqual(p.eventPerformers('<main><h1>Live</h1><h3>出演者</h3><p>HACHI<br>XIDEN</p></main>'), []);
+  assert.throws(() => p.eventPerformers('<html>layout changed</html>'));
+});
+test('channel feed lists singing streams by the worker title rule and keeps the feed size for scope', () => {
+  const entry = (title, id, channel = 'UCn1Zf28m6WbhMDjMjdIjOIA') => `<entry><title>${title}</title><yt:videoId>${id}</yt:videoId><yt:channelId>${channel}</yt:channelId></entry>`;
+  const xml = `<feed xmlns:yt="http://www.youtube.com/xml/schemas/2015"><title>CULUA</title>${entry('【AceeeZ主催歌枠リレー】うたいます', '_BXHlP4-C54')}${entry('CULUA「同じ夜にいよう」Official Music Video', '8nv2z9xC2CM')}${entry('【歌枠】fake', 'aaaaaaaaaaa', 'other')}</feed>`;
+  assert.deepEqual(p.parseChannelStreams(xml), { status: 'ready', feedSize: 3, streams: [{ videoId: '_BXHlP4-C54', title: '【AceeeZ主催歌枠リレー】うたいます' }] });
+  assert.throws(() => p.parseChannelStreams('<feed><title>Other</title></feed>'));
+});
 test('dates validate actual calendar values without inventing a day from a year', () => {
   assert.equal(p.dateFromText('2026年2月30日'), null);
   assert.equal(p.dateFromText('2026年'), null);

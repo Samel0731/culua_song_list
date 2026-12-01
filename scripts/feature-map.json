@@ -78,6 +78,36 @@
       ]
     },
     {
+      "id": "streams-view",
+      "names": {
+        "zh": "直播歌單 / 最新直播",
+        "ja": "配信セットリスト",
+        "en": "stream setlists"
+      },
+      "steps": [
+        {
+          "goto": "/songs?view=streams"
+        },
+        {
+          "expect": "section.stream-setlists"
+        },
+        {
+          "expect": ".stream-tracks li",
+          "min": 1
+        },
+        {
+          "expect": "section.stream-setlists >> text=沒有符合條件的直播",
+          "state": "detached"
+        },
+        {
+          "expect": "section.stream-setlists >> text=官方頻道"
+        },
+        {
+          "screenshot": "streams-view"
+        }
+      ]
+    },
+    {
       "id": "song-detail",
       "names": {
         "zh": "歌曲頁",

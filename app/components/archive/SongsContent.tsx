@@ -4,6 +4,7 @@ import { useMemo, useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import StreamSetlists from './StreamSetlists';
+import type { ChannelCheck } from '@/utils/contentTypes';
 import { experienceCopy } from '@/utils/archive/experienceCopy';
 import { Music, Search, SortAsc, SortDesc, User } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageContext';
@@ -34,7 +35,7 @@ const AudioEqualizer = () => (
   </div>
 );
 
-export default function SongsPage({ initialQuery = "" }: { initialQuery?: string }) {
+export default function SongsPage({ initialQuery = "", channel }: { initialQuery?: string; channel?: ChannelCheck }) {
   const { t, lang } = useLanguage();
   const params = useSearchParams(); const c = experienceCopy[lang];
   const streamView = params.get('view') === 'streams';
@@ -115,7 +116,7 @@ export default function SongsPage({ initialQuery = "" }: { initialQuery?: string
     <div className="flex flex-col h-full w-full bg-slate-900 text-slate-100 overflow-hidden">
 
       <nav className="stream-view-tabs" aria-label={c.streams}><Link href="/songs" aria-current={!streamView ? 'page' : undefined}>{c.all}</Link><Link href="/songs?view=streams" aria-current={streamView ? 'page' : undefined}>{c.streams}</Link></nav>
-      {streamView && <StreamSetlists/>}
+      {streamView && <StreamSetlists channel={channel}/>}
       <div hidden={streamView} className="songs-all-content">
       {/* 注入 JSON-LD */}
       <script
