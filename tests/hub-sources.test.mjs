@@ -15,7 +15,7 @@ function load(file, cache = new Map()) {
   if (cache.has(file)) return cache.get(file).exports;
   const mod = { exports: {} }; cache.set(file, mod);
   const code = ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.CommonJS, esModuleInterop: true } }).outputText;
-  const resolver = name => stubs[name] || (name.startsWith('.') ? load(path.resolve(path.dirname(file), `${name}.ts`), cache) : require(name));
+  const resolver = name => stubs[name] || (name.endsWith('.mjs') ? require(path.resolve(path.dirname(file), name)) : name.startsWith('.') ? load(path.resolve(path.dirname(file), `${name}.ts`), cache) : require(name));
   vm.runInThisContext(`(function(require,module,exports){${code}\n})`, { filename: file })(resolver, mod, mod.exports);
   return mod.exports;
 }

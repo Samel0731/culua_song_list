@@ -58,7 +58,7 @@
           "expect": "h1"
         },
         {
-          "expect": "p.archive-scope",
+          "expect": ".archive-scope",
           "text": "CULUA"
         },
         {
@@ -74,6 +74,62 @@
         },
         {
           "screenshot": "songs-list"
+        }
+      ]
+    },
+    {
+      "id": "songs-talent",
+      "names": {
+        "zh": "歌單依藝人篩選與收錄範圍",
+        "ja": "タレント別のセトリと収録範囲",
+        "en": "setlists by talent and coverage"
+      },
+      "steps": [
+        {
+          "goto": "/songs"
+        },
+        {
+          "expect": ".archive-scope li",
+          "text": "CULUA："
+        },
+        {
+          "expect": ".archive-scope li",
+          "min": 3
+        },
+        {
+          "expect": ".songs-all-content .grid > button",
+          "min": 1
+        },
+        {
+          "select": ".archive-scope select",
+          "value": "NEUN"
+        },
+        {
+          "expectUrl": "/songs"
+        },
+        {
+          "expect": ".archive-scope",
+          "text": "NEUN：歌單尚未收錄"
+        },
+        {
+          "expect": ".songs-all-content .grid > button",
+          "state": "detached"
+        },
+        {
+          "screenshot": "songs-talent"
+        },
+        {
+          "goto": "/songs?view=streams&talent=CULUA"
+        },
+        {
+          "expect": "section.stream-setlists"
+        },
+        {
+          "expect": ".stream-tracks li",
+          "min": 1
+        },
+        {
+          "screenshot": "songs-talent-streams"
         }
       ]
     },
@@ -515,6 +571,36 @@
         {
           "expect": "section.admin-import-status",
           "text": "每日匯入"
+        },
+        {
+          "click": "button.admin-primary >> text=開始整理直播"
+        },
+        {
+          "expect": "select[name=talent]",
+          "state": "attached"
+        },
+        {
+          "click": "details.admin-demo-controls > summary"
+        },
+        {
+          "select": "details.admin-demo-controls select >> nth=0",
+          "value": "owner"
+        },
+        {
+          "click": "button.admin-menu:visible, #admin-navigation button:has-text(\"管理\"):visible"
+        },
+        {
+          "click": "#admin-navigation button:has-text(\"管理\"):visible"
+        },
+        {
+          "click": ".admin-tabs button >> text=收錄對象"
+        },
+        {
+          "expect": "main",
+          "text": "尚未收錄"
+        },
+        {
+          "screenshot": "admin-demo-talents"
         },
         {
           "screenshot": "admin-demo"

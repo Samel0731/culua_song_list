@@ -28,6 +28,7 @@ function loadModule(filename) {
       const base=name.startsWith('@/')?path.join(repo,name.slice(2)):path.resolve(path.dirname(filename),name);
       const target=['.tsx','.ts'].map(ext=>base+ext).find(f=>fs.existsSync(f));
       if(target)return loadModule(target);
+      if(name.endsWith('.mjs'))return require(base);
     }
     return require(name);
   };
@@ -37,14 +38,14 @@ function loadModule(filename) {
 const Admin=loadModule(path.join(repo,'app/admin/Admin.tsx')).default;
 const {LanguageProvider}=loadModule(path.join(repo,'context/LanguageContext.tsx'));
 const dashboard=role=>({role,streams:[{video_id:'GzB_HSosjw8',title:'歌枠',stream_date:'2026-09-08',duration:4414,version:1,scan_status:'ready',scan_complete:true}],songs:[],aliases:[],unavailable:[],performances:[],evidence:[],candidates:[{id:'candidate',video_id:'GzB_HSosjw8',position:1,name:'深海少女',artist:'ゆうゆ',timestamp_seconds:753,status:'review',reasons:[],version:2}],members:[{id:'owner',email:'owner@example.com',role:'owner',active:true}],revisions:[],jobs:[],settings:{auto_publish:false,dry_run_started_at:'2026-10-10'}});
-async function mount(props,role='editor') {
+async function mount(props,role='editor',data=dashboard(role)) {
   const dom=new JSDOM('<div id="root"></div>',{url:'http://localhost:3000'});
   const prior={window:globalThis.window,document:globalThis.document,fetch:globalThis.fetch,FormData:globalThis.FormData,IS_REACT_ACT_ENVIRONMENT:globalThis.IS_REACT_ACT_ENVIRONMENT};
   globalThis.window=dom.window;globalThis.document=dom.window.document;globalThis.FormData=dom.window.FormData;globalThis.IS_REACT_ACT_ENVIRONMENT=true;
   window.confirm=()=>true;
   window.HTMLDialogElement.prototype.showModal=function(){this.open=true;};
   const calls=[];
-  globalThis.fetch=async(url,options)=>{calls.push({url,options});return new Response(JSON.stringify(dashboard(role)),{headers:{'Content-Type':'application/json'}});};
+  globalThis.fetch=async(url,options)=>{calls.push({url,options});return new Response(JSON.stringify(data),{headers:{'Content-Type':'application/json'}});};
   const root=createRoot(document.getElementById('root'));
   await act(async()=>root.render(React.createElement(LanguageProvider,null,React.createElement(Admin,props))));
   return {dom,calls,close:async()=>{window.localStorage.clear();await act(async()=>window.dispatchEvent(new window.StorageEvent('storage',{key:'app-language'})));await act(async()=>root.unmount());dom.window.close();Object.assign(globalThis,prior);}};
@@ -407,4 +408,31 @@ test('workbench shows whether the daily import is running and the notes from its
   assert.deepEqual([...document.querySelectorAll('.admin-import-status li')].map(li=>li.textContent),['_BXHlP4-C54: The video is not on the configured CULUA channel. Organize it by hand','abc12345678: YouTube 404: videoNotFound']);
   window.localStorage.clear();
  } finally { await act(async()=>root.unmount()); dom.window.close(); Object.assign(globalThis,prior); }
+});
+test('streams name their singer; only the owner can start collecting a singer, after confirming the effect',async()=>{
+  const talents=[{id:'culua',name:'CULUA',channel_id:'UCn1Zf28m6WbhMDjMjdIjOIA',activation_at:'2026-10-10T00:00:00Z',coverage_since:null,version:1},{id:'neun',name:'NEUN',channel_id:'UCFWD2vvDJqjimIzhjEvogNQ',activation_at:null,coverage_since:null,version:3}];
+  for(const role of ['editor','owner']){
+    const data={...dashboard(role),talents,streams:[{...dashboard(role).streams[0],talent_id:'neun'}]};
+    const app=await mount({authenticated:true,allowed:true},role,data);
+    const read=globalThis.fetch;
+    globalThis.fetch=async(url,options)=>{if(options?.method!=='POST')return read(url,options);app.calls.push({url,options});return new Response(JSON.stringify({...talents[1],activation_at:'2026-12-02T00:00:00Z',coverage_since:'2026-12-02',version:4}));};
+    try{
+      await act(async()=>button('開始整理直播').click());
+      const choose=[...document.querySelectorAll('select')].find(s=>[...s.options].some(o=>o.value==='GzB_HSosjw8'));
+      assert.match([...choose.options].find(o=>o.value==='GzB_HSosjw8').textContent,/NEUN/);
+      await act(async()=>{choose.value='GzB_HSosjw8';choose.dispatchEvent(new window.Event('change',{bubbles:true}));});
+      assert.equal(document.querySelector('select[name="talent"]').value,'neun','editing keeps the stream singer');
+      await act(async()=>button('管理').click());
+      assert.equal(!!button('收錄對象'),role==='owner');
+      if(role!=='owner')continue;
+      await act(async()=>button('收錄對象').click());
+      assert.match(document.body.textContent,/含匯入的歷史資料/);assert.match(document.body.textContent,/尚未收錄/);
+      await act(async()=>button('從現在開始收錄').click());
+      assert.match(document.querySelector('dialog').textContent,/之前的直播不會補收[\s\S]*自動發布未開啟時，一律人工審核/);
+      assert.equal(app.calls.filter(c=>c.options?.method==='POST').length,0,'nothing is written before confirmation');
+      await act(async()=>[...document.querySelectorAll('dialog button')].find(b=>b.textContent==='確認').click());
+      const post=app.calls.find(c=>c.options?.method==='POST');
+      assert.deepEqual((({command,input})=>({command,id:input.id,version:input.version}))(JSON.parse(post.options.body)),{command:'talent_activate',id:'neun',version:3});
+    }finally{await app.close();}
+  }
 });
