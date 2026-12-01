@@ -6,6 +6,7 @@ import { usePlayer } from '@/context/PlayerContext';
 import { experienceCopy } from '@/utils/archive/experienceCopy';
 import type { PublicArchive, PublicArchiveIndex, PublicStream } from '@/utils/archive/publicStreams';
 import type { ChannelCheck } from '@/utils/contentTypes';
+import { matchesText } from '@/utils/searchText';
 
 export default function StreamSetlists({ demo, channel }: { demo?: PublicArchive; channel?: ChannelCheck }) {
   const { lang } = useLanguage(); const c = experienceCopy[lang];
@@ -47,7 +48,7 @@ export default function StreamSetlists({ demo, channel }: { demo?: PublicArchive
     void read(); return () => { active = false; };
   }, [videoId, refresh, demo]);
   const songs = demo ? demo.streams.find(s => s.videoId === videoId)?.songs || [] : detail && detail.videoId === videoId ? detail.songs : [];
-  const matches = archive?.streams.filter(s => `${s.title} ${s.date}`.toLowerCase().includes(query.toLowerCase())) || [];
+  const matches = archive?.streams.filter(s => matchesText(query, s.title, s.date)) || [];
   const date = (value: string) => {
     const parsed = new Date(`${value.replaceAll('/', '-')}T00:00:00+09:00`);
     return Number.isNaN(parsed.getTime()) ? value : new Intl.DateTimeFormat(lang === 'zh' ? 'zh-TW' : lang === 'ja' ? 'ja-JP' : 'en-US', { timeZone: 'Asia/Tokyo' }).format(parsed);

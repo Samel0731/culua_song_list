@@ -6,6 +6,7 @@ export interface Translation {
   search_placeholder: string;
   loading: string;
   no_results: string;
+  search_approximate: string;
   nav_home: string;
   nav_songs: string;
   nav_artists: string;
@@ -127,6 +128,7 @@ export const translations: Record<Language, Translation> = {
     search_placeholder: "搜尋歌名、歌手...",
     loading: "載入中...",
     no_results: "沒有找到相關歌曲",
+    search_approximate: "沒有完全符合的歌曲，以下是拼法相近的結果。",
     nav_home: "首頁",
     nav_songs: "所有歌曲",
     nav_artists: "原唱歌手",
@@ -226,6 +228,7 @@ export const translations: Record<Language, Translation> = {
     search_placeholder: "曲名、歌手で検索...",
     loading: "読み込み中...",
     no_results: "該当する曲が見つかりません",
+    search_approximate: "完全に一致する曲がないため、表記が近い曲を表示しています。",
     nav_home: "ホーム",
     nav_songs: "全曲リスト",
     nav_artists: "原曲アーティスト",
@@ -325,6 +328,7 @@ export const translations: Record<Language, Translation> = {
     search_placeholder: "Search songs, artists...",
     loading: "Loading...",
     no_results: "No songs found",
+    search_approximate: "No exact match. Showing songs with similar spelling.",
     nav_home: "Home",
     nav_songs: "All Songs",
     nav_artists: "Original artists",

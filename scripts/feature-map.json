@@ -78,6 +78,48 @@
       ]
     },
     {
+      "id": "songs-search",
+      "names": {
+        "zh": "歌曲搜尋（假名、全形、拼錯）",
+        "ja": "曲検索（かな・全角・表記ゆれ）",
+        "en": "song search (kana, full-width, typos)"
+      },
+      "steps": [
+        {
+          "goto": "/songs?q=よるしか"
+        },
+        {
+          "expect": ".songs-all-content .grid > button",
+          "text": "ヨルシカ"
+        },
+        {
+          "expect": ".songs-all-content [role=status]",
+          "state": "detached"
+        },
+        {
+          "goto": "/songs?q=ＹＯＡＳＯＢＩ"
+        },
+        {
+          "expect": ".songs-all-content .grid > button",
+          "text": "YOASOBI"
+        },
+        {
+          "goto": "/songs?q=yoasbi"
+        },
+        {
+          "expect": ".songs-all-content [role=status]",
+          "text": "拼法相近"
+        },
+        {
+          "expect": ".songs-all-content .grid > button",
+          "text": "YOASOBI"
+        },
+        {
+          "screenshot": "songs-search"
+        }
+      ]
+    },
+    {
       "id": "streams-view",
       "names": {
         "zh": "直播歌單 / 最新直播",
