@@ -1,6 +1,6 @@
 import * as cheerio from 'cheerio';
 import Papa from 'papaparse';
-import type { NewsItem, OfficialWork, TimelineItem, FanPost, WorkSelection, CohortArtist } from './contentTypes';
+import type { NewsItem, OfficialWork, TimelineItem, FanPost, WorkSelection, CohortArtist, ChannelCheck } from './contentTypes';
 
 const clean = (s: string) => s.replace(/\s+/g, ' ').trim();
 export function artistsFromText(text: string): CohortArtist[] {
@@ -16,7 +16,7 @@ export function dateFromText(text: string): string | null {
   const parsed = new Date(`${date}T00:00:00Z`);
   return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === date ? date : null;
 }
-export function parseNewsList(html: string, taggedArtist?: CohortArtist): NewsItem[] {
+function newsRows(html: string, taggedArtist?: CohortArtist): NewsItem[] {
   const $ = cheerio.load(html);
   if (!$('.cmn_info_list').length) throw new Error('Official news layout changed');
   return $('.cmn_info_list .cmn_info_rack').toArray().flatMap(el => {
@@ -24,9 +24,34 @@ export function parseNewsList(html: string, taggedArtist?: CohortArtist): NewsIt
     const sourceUrl = safeUrl($(el).attr('href') || '', ['rkmusic.jp']);
     const publishedDate = dateFromText($(el).find('.cmn_date_tag_box').text());
     const artists = [...new Set([...artistsFromText(title), ...(taggedArtist ? [taggedArtist] : [])])];
-    if (!title || !sourceUrl || !publishedDate || !artists.length) return [];
+    if (!title || !sourceUrl || !publishedDate) return [];
     return [{ id: sourceUrl, title, sourceUrl, publishedDate, artists, category: clean($(el).find('.c_fill_white').text()) || 'NEWS' }];
   });
+}
+export function parseNewsList(html: string, taggedArtist?: CohortArtist): NewsItem[] {
+  return newsRows(html, taggedArtist).filter(n => n.artists.length);
+}
+/** Shared events often name no performer in the title; their article lists the cast instead. */
+export function unattributedEvents(html: string): NewsItem[] {
+  return newsRows(html).filter(n => n.category === 'EVENT' && !n.artists.length);
+}
+/** Text for a label written either as a table row or as a heading followed by paragraphs. */
+function labelledText($: cheerio.CheerioAPI, label: RegExp): string {
+  // A <br> separates names visually; without a space they would merge into one word.
+  const text = (el: ReturnType<typeof $>) => { const copy = el.clone(); copy.find('br').replaceWith(' '); return clean(copy.text()); };
+  const main = $('main');
+  const row = main.find('tr').toArray().find(el => label.test(clean($(el).find('th,td').first().text())));
+  if (row) return text($(row).find('td').last());
+  const heading = main.find('h2,h3,h4,dt').toArray().find(el => label.test(clean($(el).text())));
+  if (!heading) return '';
+  const parts: string[] = [];
+  for (let next = $(heading).next(); next.length && !next.is('h1,h2,h3,h4,dt'); next = next.next()) parts.push(text(next));
+  return parts.filter(Boolean).join(' ');
+}
+export function eventPerformers(html: string): CohortArtist[] {
+  const $ = cheerio.load(html);
+  if (!$('main').find('h1').length) throw new Error('Official event layout changed');
+  return artistsFromText(labelledText($, /^(出演者|出演|出演アーティスト)$/));
 }
 export function pageLinks(html: string, base: string): string[] {
   const $ = cheerio.load(html);
@@ -65,11 +90,9 @@ export function parseRelease(html: string, sourceUrl: string): OfficialWork | nu
 }
 export function parseEvent(html: string, news: NewsItem): TimelineItem | null {
   const $ = cheerio.load(html);
-  const main = $('main');
-  if (!main.find('h1').length) throw new Error('Official event layout changed');
-  // Only use an explicit schedule row, never ticket dates or the announcement date.
-  const row = main.find('tr').toArray().find(el => /^(日時|開催日時|公演日|開催日)$/.test(clean($(el).find('th,td').first().text())));
-  const detail = row ? clean($(row).find('td').last().text()) : '';
+  if (!$('main').find('h1').length) throw new Error('Official event layout changed');
+  // Only use an explicit schedule entry, never ticket dates or the announcement date.
+  const detail = labelledText($, /^(日時|開催日時|公演日|開催日)$/);
   const date = dateFromText(detail);
   if (!date) return null;
   return { id: news.id, title: news.title, date, kind: 'event', sourceUrl: news.sourceUrl, publishedDate: news.publishedDate, detail, artists: news.artists };
@@ -107,6 +130,19 @@ export function parseOfficialVideos(xml: string): { title: string; url: string; 
     const songTitle = title.match(/CULUA\s*[「『](.+?)[」』]/i)?.[1];
     return channel === 'UCn1Zf28m6WbhMDjMjdIjOIA' && /^[\w-]{11}$/.test(id) && songTitle && /Official\s+(?:Music\s+Video|MV)/i.test(title) ? [{ title, songTitle, url: `https://www.youtube.com/watch?v=${id}` }] : [];
   });
+}
+/** Singing streams in the channel feed, matched by the same title rule as the archive worker. */
+export function parseChannelStreams(xml: string): ChannelCheck {
+  const $ = cheerio.load(xml, { xml: true });
+  if (!$('feed').length || $('feed > title').text() !== 'CULUA') throw new Error('Unexpected YouTube channel feed');
+  const entries = $('entry').toArray();
+  const streams = entries.flatMap(el => {
+    const title = clean($(el).find('title').first().text());
+    const videoId = $(el).find('yt\\:videoId').text();
+    const channel = $(el).find('yt\\:channelId').text();
+    return channel === 'UCn1Zf28m6WbhMDjMjdIjOIA' && /^[\w-]{11}$/.test(videoId) && title.includes('歌枠') ? [{ videoId, title }] : [];
+  });
+  return { status: 'ready', feedSize: entries.length, streams };
 }
 export function attachOfficialVideos(works: OfficialWork[], videos: ReturnType<typeof parseOfficialVideos>): OfficialWork[] {
   const normalize = (s: string) => s.normalize('NFKC').replace(/\s+/g, '').toLowerCase();

@@ -76,7 +76,19 @@ assert.ok(urls.includes(canonicalOrigin + songPath), 'Song missing from sitemap'
 const songResponse = await read(`${songPath}?video=${recorded.videoId}&t=30`);
 assert.equal(songResponse.status, 200);
 assert.equal(load(await songResponse.text())('link[rel=canonical]').attr('href'), canonicalOrigin + songPath);
+// Freshness is a data state, not a code defect: report it without failing the release check.
+let channelMissing = null;
+try {
+  const feed = await fetch('https://www.youtube.com/feeds/videos.xml?channel_id=UCn1Zf28m6WbhMDjMjdIjOIA', { signal: AbortSignal.timeout(15000) });
+  if (!feed.ok) throw new Error(String(feed.status));
+  const $feed = load(await feed.text(), { xmlMode: true });
+  const known = new Set(archive.streams.map(stream => stream.videoId));
+  const missing = $feed('entry').toArray().map(entry => ({ videoId: $feed(entry).find('yt\\:videoId').text(), title: $feed(entry).find('title').first().text() }))
+    .filter(entry => entry.title.includes('歌枠') && !known.has(entry.videoId));
+  channelMissing = missing.length;
+  if (missing.length) console.warn(`Freshness: ${missing.length} singing stream(s) in the channel feed are not in the archive`, missing);
+} catch (error) { console.warn('Freshness: the channel feed could not be checked', error instanceof Error ? error.message : error); }
 const robots = await read('/robots.txt');
 assert.equal(robots.status, 200);
 assert.match(await robots.text(), /Disallow: \/admin/);
-console.log(JSON.stringify({ base: base.origin, streams: archive.streams.length, songs: archive.songs.length, performances, sitemapEntries: urls.length, checkedAt: archive.checkedAt, verifiedSetlist: recorded.videoId, result: 'passed' }, null, 2));
+console.log(JSON.stringify({ base: base.origin, streams: archive.streams.length, songs: archive.songs.length, performances, sitemapEntries: urls.length, checkedAt: archive.checkedAt, verifiedSetlist: recorded.videoId, channelMissing, result: 'passed' }, null, 2));

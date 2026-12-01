@@ -10,6 +10,11 @@ const read = async url => { const r = await fetch(url, { signal: AbortSignal.tim
 const news = p.parseNewsList(await read('https://rkmusic.jp/info/'));
 console.log('Latest cohort news:', news.map(n => ({ title: n.title, artists: n.artists })));
 for (const n of news.filter(n => n.category === 'EVENT')) console.log('Event:', p.parseEvent(await read(n.sourceUrl), n));
+for (const n of p.unattributedEvents(await read('https://rkmusic.jp/info/'))) {
+  const html = await read(n.sourceUrl); const artists = p.eventPerformers(html);
+  console.log('Shared event:', n.title, artists.length ? p.parseEvent(html, { ...n, artists }) : '(no cohort performer)');
+}
+console.log('Channel singing streams:', p.parseChannelStreams(await read('https://www.youtube.com/feeds/videos.xml?channel_id=UCn1Zf28m6WbhMDjMjdIjOIA')));
 for (const category of ['fused', 'neun', 'meda']) {
   const base = `https://rkmusic.jp/release/?release_cat=${category}`;
   const first = await read(base); const pages = [first, ...await Promise.all(p.pageLinks(first, base).map(read))];

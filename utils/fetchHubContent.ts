@@ -1,8 +1,8 @@
 import 'server-only';
 import { unstable_cache } from 'next/cache';
 import { cache } from 'react';
-import type { HubContent, SourceState } from './contentTypes';
-import { parseNewsList, pageLinks, releaseLinks, parseRelease, parseEvent, parseTuneCore, parseLinkCore, mergeWorks, parseFanPosts, parseSelections, safeUrl, parseOfficialVideos, attachOfficialVideos } from './contentParsers';
+import type { ChannelCheck, HubContent, SourceState } from './contentTypes';
+import { parseNewsList, unattributedEvents, eventPerformers, pageLinks, releaseLinks, parseRelease, parseEvent, parseTuneCore, parseLinkCore, mergeWorks, parseFanPosts, parseSelections, safeUrl, parseOfficialVideos, parseChannelStreams, attachOfficialVideos } from './contentParsers';
 
 const NEWS = 'https://rkmusic.jp/info/';
 const RELEASES = 'https://rkmusic.jp/release/?release_cat=fused';
@@ -41,10 +41,24 @@ const getNews = unstable_cache(async () => {
   for (const n of [...all.flatMap(h => parseNewsList(h)), ...culua.flatMap(h => parseNewsList(h, 'CULUA')), ...meda.flatMap(h => parseNewsList(h, 'MEDA'))]) {
     const old = byId.get(n.id); byId.set(n.id, { ...n, artists: [...new Set([...n.artists, ...(old?.artists || [])])] });
   }
+  const attributed = [...byId.values()].filter(n => n.category === 'EVENT');
+  // Shared events (e.g. year-end showcases) name the cast only in the article; NEUN has no info tag.
+  const unattributed = [...new Map(all.flatMap(h => unattributedEvents(h)).filter(n => !byId.has(n.id)).map(n => [n.id, n])).values()]
+    .sort((a, b) => b.publishedDate.localeCompare(a.publishedDate)).slice(0, 30);
+  // One unreadable article must not discard the rest, but the source then reports an error
+  // so an empty event list is shown as unreadable rather than as "no upcoming events".
+  let unchecked = 0;
+  const checked = async <T,>(task: () => Promise<T>): Promise<T | null> => { try { return await task(); } catch { unchecked++; return null; } };
+  const resolved = await mapLimited(unattributed, n => checked(async () => {
+    const html = await read(n.sourceUrl);
+    const artists = eventPerformers(html);
+    return artists.length ? { item: { ...n, artists }, event: parseEvent(html, { ...n, artists }) } : null;
+  }));
+  for (const r of resolved) if (r) byId.set(r.item.id, r.item);
   const news = [...byId.values()].sort((a, b) => b.publishedDate.localeCompare(a.publishedDate));
-  const events = (await mapLimited(news.filter(n => n.category === 'EVENT'), async n => parseEvent(await read(n.sourceUrl), n))).filter(n => n !== null);
-  return { news, events, updatedAt: new Date().toISOString() };
-}, ['culua-cohort-news-v2'], { revalidate: 1800 });
+  const events = [...(await mapLimited(attributed, n => checked(async () => parseEvent(await read(n.sourceUrl), n)))).filter(n => n !== null), ...resolved.flatMap(r => r?.event ? [r.event] : [])];
+  return { news, events, updatedAt: new Date().toISOString(), error: unchecked ? `${unchecked} event page(s) could not be read` : null };
+}, ['culua-cohort-news-v3'], { revalidate: 1800 });
 const getReleases = unstable_cache(async () => {
   const lists = await Promise.all([listPages(RELEASES), listPages('https://rkmusic.jp/release/?release_cat=meda'), listPages('https://rkmusic.jp/release/?release_cat=neun')]);
   const links = [...new Set(lists.flat().flatMap(releaseLinks))];
@@ -59,9 +73,14 @@ const getDistributor = unstable_cache(async () => {
 }, ['culua-distributor-v2'], { revalidate: 1800 });
 let lastVideos: ReturnType<typeof parseOfficialVideos> = [];
 const getVideos = unstable_cache(async () => {
-  try {lastVideos=parseOfficialVideos(await read(VIDEOS));return {videos:lastVideos,updatedAt:new Date().toISOString(),error:null};}
-  catch(error){return {videos:lastVideos,updatedAt:null,error:error instanceof Error?error.message:'fetch failed'};}
-}, ['culua-official-videos-v2'], {revalidate:1800});
+  try {const xml=await read(VIDEOS);lastVideos=parseOfficialVideos(xml);return {videos:lastVideos,channel:parseChannelStreams(xml),updatedAt:new Date().toISOString(),error:null};}
+  catch(error){return {videos:lastVideos,channel:null,updatedAt:null,error:error instanceof Error?error.message:'fetch failed'};}
+}, ['culua-official-videos-v3'], {revalidate:1800});
+/** Latest singing streams on the official channel; independent of the archive worker. */
+export const fetchChannelStreams = cache(async (): Promise<ChannelCheck> => {
+  try { return (await getVideos()).channel || { status: 'error' }; }
+  catch { return { status: 'error' }; }
+});
 const getCuration = unstable_cache(async (url: string, kind: 'fanart' | 'works') => {
   const allowed = safeUrl(url, ['docs.google.com']);
   if (!allowed || !new URL(allowed).pathname.startsWith('/spreadsheets/d/e/')) throw new Error('Use a published Google Sheets CSV URL');

@@ -100,9 +100,19 @@ CLI restore 額外需要有效 `SUPABASE_OWNER_ACCESS_TOKEN` 及 publishable key
 
 官方消息、發行、RSS 與策展快取 30 分鐘，下一次讀取才重新驗證。活動使用實際公演日期與日本時間，不用公告日／售票日替代；未確認發行日不列入時間軸。來源彼此隔離，MV 僅精確匹配官方原創，X 嵌入失敗仍提供作者原帖連結。素材署名與使用方式見 README。
 
+標題沒有三人名字的 EVENT 公告（例如年末 SP）會讀取內文的「出演者」判斷是否收錄，最多看最近 30 筆；日時與出演者支援表格與標題兩種版面。任一活動頁讀取失敗時保留其他消息，但官方消息來源標示讀取失敗，空的活動列表顯示「暫時無法讀取」而不是「沒有近期活動」。直播歌單頁對照官方頻道 RSS 最近 15 部影片，列出標題含「歌枠」但尚未收錄的影片；RSS 讀取失敗時明說無法核對。`verify-release.mjs` 會印出這個差距，但不判定失敗。
+
 上線後檢查正式域名的 robots、sitemap、canonical，再到 [Google Search Console](https://search.google.com/search-console/) 提交 sitemap 與檢查代表歌曲頁。用連續 28 天的曝光／點擊／CTR 比較，未取得數據不得聲稱已提升流量或知道下降原因。`scripts/verify-site.mjs` 歷史 sitemap 預期值為 646，數量不同須先調查合法資料變更。
 
 ## 驗證與尚待完成
+
+### 2026-12-01 漏掉的活動與收錄進度
+
+- 正式站實看：首頁顯示「目前沒有已確認的近期活動」，但官方 2026-10-30「RK Music 年末SPイベント」（12/27，出演者 MEDA、NEUN）存在。原因是標題沒有藝人名、NEUN 沒有 RK Music info 標籤，且該頁的日時／出演者是標題加段落，不是表格。
+- 修正後唯讀執行 `node scripts/verify-content.mjs`：年末 SP 解析為 NEUN／MEDA、2026-12-27；官方頻道 RSS 15 部中有 10 部歌枠。
+- 直播歌單頁新增官方頻道對照，本機顯示尚未收錄 `_BXHlP4-C54`、`hvlslu2zQVU` 兩部；首次渲染改為讀取中，讀取失敗不再顯示「沒有符合條件的直播」。
+- 新增 `tests/streams.test.mjs`、`tests/hub-sources.test.mjs` 與解析測試。`npm run check` 通過（116 項）。正式 build 以 3100 執行 `drive.mjs streams-view songs-list home timeline news language player-keeps-playing-across-routes` 7/7、`--mobile` 4/4 通過，看過截圖；`verify-site.mjs` 通過（sitemap 646）。本機沒有 Supabase 設定（為 sheet 模式），未執行 `verify-release.mjs`。
+- `npm run review:codex` 回報一項 P2：任一活動頁失敗會讓全部消息消失。查證成立，改為逐頁隔離並標示來源失敗，補測試。未部署。
 
 ### 2026-12-01 每日匯入可靠性
 
