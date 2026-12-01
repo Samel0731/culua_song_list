@@ -5,6 +5,7 @@ import { browserClient } from '@/utils/archive/supabaseBrowser';
 import { parseTimestamp } from '@/utils/archive/ingestion.mjs';
 import type { Dashboard, Candidate, Song, Performance, Evidence, Alias } from '@/utils/archive/types';
 import { boundedFetch } from '@/utils/archive/adminRequest.mjs';
+import { importHealth } from '@/utils/archive/importHealth';
 import { useAdminCopy, DraftContext, DraftForm, readResponse, values, timestamp, Status, Technical, Comparison, usePinned, useDraftText, RecordPreview, OcrRows, type Command, type Run } from './ui';
 export function CandidateForm({ candidate: incoming, video, command, run, duration, occupied = false }: {
     candidate?: Candidate;
@@ -164,9 +165,8 @@ export function Management({ tab, data, command, run, recordKey }: {
     run: Run;
 }) {
     const { t, lang } = useAdminCopy();
-    const lastSuccess = data.jobs.find(j => j.status === 'success')?.finished_at;
     const [now]=useState(()=>Date.now());
-    const stale = !lastSuccess || now - Date.parse(lastSuccess) > 48 * 3600000;
+    const { lastSuccess, stale } = importHealth(data.jobs, now);
     return <>    {tab === 'unavailable' && <><p>{t("原始非公開紀錄保留於此。取得影片後，先建立直播與歌曲候選，再標記對應場次。")}</p>{!data.unavailable.length && <p role="status">{experienceCopy[lang].noLegacy}</p>}{data?.unavailable?.map(u => <DraftForm key={recordKey(u.id,u.version)} data-record={u.id} data-version={u.version} className="admin-card" onSubmit={e => { e.preventDefault(); const f = values(e.currentTarget); run(() => command('unavailable_resolve', { id: u.id, version: u.version, video_id: f.video_id || null })); }}><h2>{u.raw_data['曲名']} / {u.raw_data['アーティスト']}</h2><Technical>{JSON.stringify(u.raw_data, null, 2)}</Technical><label>{t("補至直播")}<select name="video_id" defaultValue={u.resolved_video_id || ''}><option value="">{t("尚未取得影片")}</option>{data.streams.map(s => <option key={s.video_id} value={s.video_id}>{s.stream_date} · {s.title}</option>)}</select></label><button>{t("儲存補完對應（原始紀錄保留）")}</button></DraftForm>)}</>}
     {tab === 'history' && <><p>{t("最近 100 筆修訂。還原歌曲、候選或演唱紀錄會建立新的修訂；來源與權限紀錄保留供查核。")}</p>{!data.revisions.length && <p role="status">{experienceCopy[lang].noHistory}</p>}{data?.revisions.map(r => <div key={r.id} className="admin-card"><p>{r.created_at} · {t("修改紀錄")} · {t(({songs:"歌曲",candidates:"待審",performances:"演唱紀錄",members:"成員",streams:"直播歌單",evidence:"來源與圖片",settings:"自動更新"} as const)[r.entity as "songs"] || "修改歷史")}<Technical>{r.action} · {r.entity} · {r.actor}</Technical>{t("· 操作者")}{r.actor || t("自動匯入")}</p><details><summary>{t("查看前後差異")}</summary><Comparison before={r.before_data} after={r.after_data}/></details>{r.before_data && ['songs', 'candidates', 'performances'].includes(r.entity) && <button onClick={() => run(async () => { const id = r.entity_id; const current = r.entity === 'songs' ? data.songs.find(s => s.id === id) : r.entity === 'candidates' ? data.candidates.find(s => s.id === id) : data.performances.find(s => s.id === id); if (!current)
         throw new Error("請先選擇這筆資料所屬直播"); return command('revision_restore', { revision_id: r.id, version: current.version }); })}>{t("還原修改前內容")}</button>}</div>)}</>}
