@@ -10,6 +10,8 @@ export interface YouTubeInstance {
   pauseVideo: () => void;
   destroy: () => void;
   getCurrentTime: () => number;
+  getPlayerState: () => number;
+  getVideoUrl: () => string;
   seekTo: (seconds: number, allowSeekAhead: boolean) => void;
   getVolume: () => number;
   setVolume: (volume: number) => void;

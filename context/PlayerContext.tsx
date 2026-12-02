@@ -1,10 +1,13 @@
 'use client';
 
-import React, { createContext, useContext, useState, useCallback } from 'react';
+import React, { createContext, useContext, useState, useCallback, useRef } from 'react';
 import { GroupedSong, SongVersion } from '@/utils/dataProcessor';
 import { checkLive, trackSong, type LiveHouseProject, type LiveSession, type LiveCheck } from '@/utils/liveHouse/model';
 
 export type PlayMode = 'list-loop' | 'version-loop' | 'shuffle';
+// What the embedded YouTube player is doing right now, read on demand without re-rendering.
+export interface PlaybackSample { seconds: number; playing: boolean; videoUrl: string }
+export interface PlaybackClock { sample: () => PlaybackSample; seek: (seconds: number) => void }
 
 interface PlayerContextType {
   liveSession: LiveSession | null;
@@ -29,6 +32,9 @@ interface PlayerContextType {
   playbackRequest: number;
   isExpanded: boolean;
   toggleExpand: () => void;
+  setPlaybackClock: (clock: PlaybackClock | null) => void;
+  readPlayback: () => PlaybackSample | null;
+  seekPlayback: (seconds: number) => void;
 }
 
 const PlayerContext = createContext<PlayerContextType | undefined>(undefined);
@@ -98,6 +104,12 @@ export function PlayerProvider({ children, initialSongs, initialOriginals = [] }
     setIsPlaying(false);
     setIsExpanded(false);
   }, []);
+
+  // The panel registers the live YouTube player here; a destroyed player throws, which reads as nothing playing.
+  const clock = useRef<PlaybackClock | null>(null);
+  const setPlaybackClock = useCallback((next: PlaybackClock | null) => { clock.current = next; }, []);
+  const readPlayback = useCallback(() => { try { return clock.current?.sample() ?? null; } catch { return null; } }, []);
+  const seekPlayback = useCallback((seconds: number) => { try { clock.current?.seek(seconds); } catch { /* the player is gone */ } }, []);
 
   const togglePlay = useCallback(() => {
     if (liveSession?.finished) { loadLiveTrack({ ...liveSession, finished: false }); return; }
@@ -179,7 +191,10 @@ export function PlayerProvider({ children, initialSongs, initialOriginals = [] }
       setPlaying: setIsPlaying,
       playbackRequest,
       isExpanded,
-      toggleExpand
+      toggleExpand,
+      setPlaybackClock,
+      readPlayback,
+      seekPlayback
     }}>
       {children}
     </PlayerContext.Provider>
