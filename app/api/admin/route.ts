@@ -5,7 +5,7 @@ import { apiError, rpcError } from '@/utils/archive/api';
 import { readAll } from '@/utils/archive/readAll';
 
 export const dynamic = 'force-dynamic';
-const commands = new Set(['member_invite','member_revoke','enable_auto_publish','stream_save','stream_retry','song_save','alias_add','alias_revoke','candidate_save','candidate_publish','candidate_reject','performance_save','source_ocr','revision_restore','unavailable_resolve']);
+const commands = new Set(['member_invite','member_revoke','enable_auto_publish','stream_save','stream_retry','song_save','alias_add','alias_revoke','candidate_save','candidate_publish','candidate_reject','performance_save','source_ocr','revision_restore','unavailable_resolve','talent_activate']);
 const headers = { 'Cache-Control': 'private, no-store' };
 
 export async function GET(request: Request) {
@@ -20,7 +20,7 @@ export async function GET(request: Request) {
     }
     const vid = new URL(request.url).searchParams.get('video');
     if (vid && !/^[\w-]{11}$/.test(vid)) throw new AccessError('無效影片 ID',400);
-    const tables = ['streams','songs','aliases','candidates','evidence','performances','revisions','jobs','settings','unavailable', ...(role === 'owner' ? ['members'] : [])];
+    const tables = ['streams','songs','aliases','candidates','evidence','performances','revisions','jobs','settings','unavailable','talents', ...(role === 'owner' ? ['members'] : [])];
     const data: Record<string, unknown> = { role, members: [] };
     await Promise.all(tables.map(async table => {
       let query = db.from(`archive_${table}`).select('*');
@@ -59,7 +59,7 @@ export async function POST(request: Request) {
     if (!commands.has(command) || !input || typeof input!=='object' || !/^[a-f0-9-]{36}$/i.test(input.request_id||'')) throw new AccessError('無效操作，請更新頁面後重試',400);
     const { data,error } = await db.rpc('archive_command',{command,input});
     if (error) throw rpcError(error);
-    if(['candidate_publish','performance_save','song_save','stream_save','revision_restore'].includes(command))revalidateTag('song-archive',{expire:0});
+    if(['candidate_publish','performance_save','song_save','stream_save','revision_restore','talent_activate'].includes(command))revalidateTag('song-archive',{expire:0});
     return NextResponse.json(data,{headers});
   } catch(error) { return apiError(error); }
 }

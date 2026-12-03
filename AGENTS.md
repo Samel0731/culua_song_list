@@ -20,7 +20,7 @@ Next.js 16.3.8 App Router, React/React DOM 19.2.8 with React Compiler, TypeScrip
 
 ## Data, authorization and reliability
 
-Google authentication does not grant archive access. Preserve active membership checks on every private request, server-side verified identities, origin checks on writes, owner-only member/import/backup/restore operations, private/no-store responses and private evidence access. Only basic Google identity scopes; no collaborator Sheet/YouTube permissions. Owner cannot be bootstrapped by the UI.
+Google authentication does not grant archive access. Preserve active membership checks on every private request, server-side verified identities, origin checks on writes, owner-only member/import/backup/restore/talent-activation operations, private/no-store responses and private evidence access. Only basic Google identity scopes; no collaborator Sheet/YouTube permissions. Owner cannot be bootstrapped by the UI.
 
 Keep service role, backup, worker and owner access-token secrets server-only. Never commit `.env.local`, `.archive-private/`, backup files or credentials, or prefix secrets with NEXT_PUBLIC_. Public endpoint additions must use field allowlists and published-only performances, without weakening RLS. Private images remain in archive-evidence, PNG/JPEG up to 10 MB; signed URLs are short-lived.
 

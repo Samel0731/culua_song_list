@@ -20,8 +20,8 @@ export interface SourceState {
 }
 /** Official channel feed compared with the archive; an unreadable feed is never reported as zero. */
 export type ChannelCheck =
-  | { status: 'ready'; feedSize: number; streams: { videoId: string; title: string }[] }
-  | { status: 'error' };
+  | { status: 'ready'; talent: string; feedSize: number; streams: { videoId: string; title: string; published: string }[] }
+  | { status: 'error'; talent: string };
 export interface HubContent {
   news: NewsItem[]; works: OfficialWork[]; timeline: TimelineItem[];
   fanPosts: FanPost[]; selections: WorkSelection[]; sources: SourceState[];

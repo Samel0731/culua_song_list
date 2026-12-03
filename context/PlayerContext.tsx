@@ -106,11 +106,14 @@ export function PlayerProvider({ children, initialSongs, initialOriginals = [] }
 
   const originalActive = (currentSong !== null && initialOriginals.includes(currentSong)) || initialOriginals.some(s => s.versions.some(v => v.songLink && v.songLink === currentVersion?.songLink && v.streamUrl === currentVersion?.streamUrl));
   const queue = originalActive ? originalsQueue(initialOriginals, currentSong) : allSongs.length ? allSongs : initialOriginals;
+  // Match by name, or by video for an official work: the stage and archive refreshes hand the player new song objects.
+  const isCurrent = useCallback((song: GroupedSong) => currentSong !== null && (song === currentSong || song.songName === currentSong.songName
+    || (originalActive && song.versions.some(v => v.streamUrl === currentVersion?.streamUrl))), [currentSong, currentVersion, originalActive]);
   const playRandom = useCallback(() => {
-    const choices = queue.filter(song => song !== currentSong);
+    const choices = queue.filter(song => !isCurrent(song));
     const pool = choices.length ? choices : queue;
     if (pool.length) playSong(pool[Math.floor(Math.random() * pool.length)]);
-  }, [queue, currentSong, playSong]);
+  }, [queue, isCurrent, playSong]);
 
   const playNext = useCallback(() => {
     if (!currentSong) return;
@@ -122,10 +125,10 @@ export function PlayerProvider({ children, initialSongs, initialOriginals = [] }
     } else {
       // Featured originals retain their own sequence even when absent from the archive.
       const list = queue;
-      const index = list.findIndex(song => song.songName === currentSong.songName || (originalActive && song.versions.some(v => v.streamUrl === currentVersion?.streamUrl)));
+      const index = list.findIndex(isCurrent);
       if (list.length) playSong(list[(index + 1) % list.length]);
     }
-  }, [queue, currentSong, currentVersion, playMode, playSong, playRandom, originalActive]);
+  }, [queue, currentSong, currentVersion, playMode, playSong, playRandom, isCurrent]);
 
   const playPrev = useCallback(() => {
     if (!currentSong) return;
@@ -134,10 +137,10 @@ export function PlayerProvider({ children, initialSongs, initialOriginals = [] }
       playSong(currentSong, currentSong.versions[(index - 1 + currentSong.versions.length) % currentSong.versions.length]);
     } else {
       const list = queue;
-      const index = list.findIndex(song => song.songName === currentSong.songName || (originalActive && song.versions.some(v => v.streamUrl === currentVersion?.streamUrl)));
+      const index = list.findIndex(isCurrent);
       if (list.length) playSong(list[(index - 1 + list.length) % list.length]);
     }
-  }, [queue, currentSong, currentVersion, playMode, playSong, originalActive]);
+  }, [queue, currentSong, currentVersion, playMode, playSong, isCurrent]);
 
   const toggleExpand = useCallback(() => setIsExpanded(prev => !prev), []);
 
