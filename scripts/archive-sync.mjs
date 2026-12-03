@@ -3,12 +3,12 @@ import { createClient } from '@supabase/supabase-js';
 import { reconcileSetlists, parseSetlist } from '../utils/archive/ingestion.mjs';
 import { youtubeClient, isoDuration, BudgetExceeded } from '../utils/archive/youtube.mjs';
 import { cleanupUploads } from '../utils/archive/storage.mjs';
-import { checkStreamVideo, scanFailure } from '../utils/archive/worker.mjs';
+import { checkStreamVideo, isSingingStream, scanFailure } from '../utils/archive/worker.mjs';
+import { talentById } from '../utils/archive/talentRules.mjs';
 
 const env=name=>{const value=process.env[name];if(!value)throw new Error(`Missing ${name}`);return value;};
 const db=createClient(env('NEXT_PUBLIC_SUPABASE_URL'),env('SUPABASE_SERVICE_ROLE_KEY'),{auth:{persistSession:false,autoRefreshToken:false}});
 const yt=youtubeClient(env('YOUTUBE_API_KEY'),{maxMs:570000});
-const channelId=env('YOUTUBE_CHANNEL_ID');
 const result=async promise=>{const response=await promise;if(response.error)throw new Error(response.error.message);return response.data;};
 async function all(table,configure=q=>q) {
   const rows=[];
@@ -17,35 +17,36 @@ async function all(table,configure=q=>q) {
 const jobKey=process.env.ARCHIVE_JOB_KEY||`daily:${new Date().toISOString().slice(0,10)}`;
 const job=await result(db.rpc('archive_job_claim',{key:jobKey}));
 if(!job){console.log('Already completed or another worker holds the lease');process.exit(0);}
-const errors=[], warnings=[], stats={discovered:0,scanned:0,published:0,deferred:0};
+const errors=[], warnings=[], stats={discovered:0,scanned:0,published:0,deferred:0}, discoveredBy={};
 const streamDate=value=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(value));
 
-async function discover(settings) {
-  const channels=await yt.get('channels',{part:'contentDetails',id:channelId});
+// Each collected talent keeps its own channel, cursor and activation time in archive_talents.
+async function discover(talent) {
+  const channels=await yt.get('channels',{part:'contentDetails',id:talent.channel_id});
   const uploads=channels.items?.[0]?.contentDetails?.relatedPlaylists?.uploads;
-  if(!uploads)throw new Error('Official channel uploads playlist unavailable');
-  let cursor=settings.discovery_cursor,done=false;
+  if(!uploads)throw new Error(`${talent.name} uploads playlist unavailable`);
+  let cursor=talent.discovery_cursor,done=false;
   while(!done) {
     const page=await yt.get('playlistItems',{part:'contentDetails',playlistId:uploads,maxResults:50,pageToken:cursor});
-    const recent=page.items.filter(i=>Date.parse(i.contentDetails.videoPublishedAt)>=Date.parse(settings.activation_at));
+    const recent=page.items.filter(i=>Date.parse(i.contentDetails.videoPublishedAt)>=Date.parse(talent.activation_at));
     if(recent.length) {
       const videos=await yt.get('videos',{part:'snippet,contentDetails,liveStreamingDetails',id:recent.map(i=>i.contentDetails.videoId).join(',')});
-      const rows=videos.items.filter(v=>v.snippet.channelId===channelId&&v.snippet.title.includes('歌枠')&&v.liveStreamingDetails?.actualEndTime)
-        .map(v=>({video_id:v.id,title:v.snippet.title,stream_date:streamDate(v.liveStreamingDetails.actualStartTime),duration:isoDuration(v.contentDetails.duration),channel_id:channelId}));
-      if(rows.length){await result(db.from('archive_streams').upsert(rows,{onConflict:'video_id',ignoreDuplicates:true}));stats.discovered+=rows.length;}
+      const rows=videos.items.filter(v=>isSingingStream(v,talent.id))
+        .map(v=>({video_id:v.id,title:v.snippet.title,stream_date:streamDate(v.liveStreamingDetails.actualStartTime),duration:isoDuration(v.contentDetails.duration),channel_id:talent.channel_id,talent_id:talent.id}));
+      if(rows.length){await result(db.from('archive_streams').upsert(rows,{onConflict:'video_id',ignoreDuplicates:true}));stats.discovered+=rows.length;discoveredBy[talent.id]=(discoveredBy[talent.id]||0)+rows.length;}
     }
     done=!page.nextPageToken || recent.length<page.items.length;
     cursor=done?null:page.nextPageToken;
-    await result(db.from('archive_settings').update({discovery_cursor:cursor,discovery_complete:done}).eq('id',true));
+    await result(db.from('archive_talents').update({discovery_cursor:cursor,discovery_complete:done}).eq('id',talent.id));
   }
 }
 
-async function scan(stream,catalog,aliases) {
+async function scan(stream,catalog,aliases,channels) {
   let cursor=stream.scan_cursor,count=stream.scan_count,generation=stream.scan_generation;
   if(!cursor) {
     const videos=await yt.get('videos',{part:'snippet,contentDetails,liveStreamingDetails',id:stream.video_id});
     const video=videos.items?.[0];
-    checkStreamVideo(video,channelId);
+    checkStreamVideo(video,stream.channel_id||channels.get(stream.talent_id));
     stream.duration=isoDuration(video.contentDetails.duration);count=0;generation=randomUUID();
     await result(db.from('archive_streams').update({duration:stream.duration,scan_generation:generation,scan_count:0,scan_complete:false,scan_status:'incomplete',retry_requested:false,last_error:null}).eq('video_id',stream.video_id));
   }
@@ -73,14 +74,19 @@ async function scan(stream,catalog,aliases) {
 
 try {
   await result(db.rpc('archive_expire_evidence'));
-  const [settings,catalog,aliases]=await Promise.all([result(db.from('archive_settings').select('*').single()),all('archive_songs'),all('archive_aliases')]);
-  try{await discover(settings);}catch(error){if(error instanceof BudgetExceeded)stats.deferred++;else errors.push(`discovery: ${error.message}`);}
+  const [talents,catalog,aliases]=await Promise.all([all('archive_talents'),all('archive_songs'),all('archive_aliases')]);
+  const channels=new Map(talents.map(t=>[t.id,t.channel_id]));
+  for(const talent of talents.filter(t=>t.activation_at)) {
+    if(!talentById(talent.id)){warnings.push(`${talent.id}: no title rule for this talent`);continue;}
+    try{await discover(talent);}
+    catch(error){if(error instanceof BudgetExceeded){stats.deferred++;break;}errors.push(`discovery ${talent.id}: ${error.message}`);}
+  }
   const cutoff=new Date(Date.now()-14*86400000).toISOString().slice(0,10);
   const streams=await all('archive_streams',q=>q.or(`retry_requested.eq.true,stream_date.gte.${cutoff},scan_cursor.not.is.null`).order('last_checked_at',{ascending:true,nullsFirst:true}));
   for(const stream of streams) {
     // A capped 1,000-comment scan remains review-only; a manual retry starts a fresh scan.
     if(stream.scan_count>=1000 && !stream.retry_requested && !stream.scan_complete)continue;
-    try{yt.check();await scan(stream,catalog,aliases);}
+    try{yt.check();await scan(stream,catalog,aliases,channels);}
     catch(error){
       if(error instanceof BudgetExceeded){stats.deferred++;break;}
       const failure=scanFailure(error);
@@ -92,13 +98,13 @@ try {
     }
   }
   try{await cleanupUploads(db,yt.check);}catch(error){if(error instanceof BudgetExceeded)stats.deferred++;else errors.push(`storage cleanup: ${error.message}`);}
-  await result(db.from('archive_jobs').update({status:errors.length?'error':'success',finished_at:new Date().toISOString(),details:{...stats,units:yt.units,errors,warnings}}).eq('id',job));
+  await result(db.from('archive_jobs').update({status:errors.length?'error':'success',finished_at:new Date().toISOString(),details:{...stats,discoveredBy,units:yt.units,errors,warnings}}).eq('id',job));
   if(stats.scanned && process.env.ARCHIVE_SITE_URL && process.env.ARCHIVE_REVALIDATE_SECRET) {
     const url=new URL('/api/archive/revalidate',process.env.ARCHIVE_SITE_URL);
     const response=await fetch(url,{method:'POST',headers:{Authorization:`Bearer ${process.env.ARCHIVE_REVALIDATE_SECRET}`},signal:AbortSignal.timeout(15000)});
     if(!response.ok)throw new Error(`Cache refresh failed (${response.status})`);
   }
-  console.log(JSON.stringify({...stats,units:yt.units,errors,warnings}));
+  console.log(JSON.stringify({...stats,discoveredBy,units:yt.units,errors,warnings}));
   if(errors.length)process.exitCode=1;
 }catch(error){
   await result(db.from('archive_jobs').update({status:'error',finished_at:new Date().toISOString(),details:{error:error.message,units:yt.units}}).eq('id',job));

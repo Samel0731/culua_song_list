@@ -74,11 +74,11 @@
 | ARCHIVE_DATA_SOURCE | sheet 或 supabase；未設定時為 sheet |
 | ARCHIVE_BACKUP_KEY | 64 位十六進位備份金鑰；另存安全保管位置 |
 | ARCHIVE_REVALIDATE_SECRET | worker 更新網站快取的 server-only bearer secret |
-| YOUTUBE_API_KEY、YOUTUBE_CHANNEL_ID | 官方頻道掃描；key 限制為 YouTube Data API v3 |
+| YOUTUBE_API_KEY | 官方頻道掃描；key 限制為 YouTube Data API v3。各歌手的頻道存在 `archive_talents`，不再使用 YOUTUBE_CHANNEL_ID |
 | ARCHIVE_SITE_URL | worker 即時更新快取的部署 origin |
 | FANART_SHEET_CSV_URL、FEATURED_WORKS_SHEET_CSV_URL | 選填的公開策展 CSV；空白時停用來源 |
 
-新 Supabase 專案才按本地 migration 檔名順序建立，開啟 Google provider、設定 callback，再以經授權的 Google 信箱建立唯一 owner。既有專案已完成 owner 與 migrations，不重播、不重新首次匯入。遠端早期 worker migration 曾拆成兩筆，CLI push 前必須核對歷史。
+新 Supabase 專案才按本地 migration 檔名順序建立，開啟 Google provider、設定 callback，再以經授權的 Google 信箱建立唯一 owner。既有專案已完成 owner 與 migrations，不重播、不重新首次匯入。遠端前九筆 migration 的版本號與本機檔名全部不同（早期 worker migration 也拆成兩筆），因此**不得使用 `supabase db push`**：它只比對版本號，會把早已套用的舊 migration 全部重播。新增 migration 時：在 Supabase SQL Editor 只執行該檔，頭尾以 `begin;`／`commit;` 包住；若 migration 會比對既有函式原文，比對前先去掉 ``（Windows 工作區 `core.autocrlf=true` 與 SQL Editor 都可能帶入 CRLF，跨行原文會對不上）。成功後以 `supabase migration repair <版本> --status applied --remote` 記錄，再用 `supabase migration list --remote` 核對。Supabase CLI 3.x 預設連本機資料庫，查正式專案必須加 `--remote`。
 
 目前專案 `culua-song-list`／`akmktondfagxhsksnsbz` 位於 Tokyo。Google authorized redirect URI 為 `https://akmktondfagxhsksnsbz.supabase.co/auth/v1/callback`；Supabase redirect allowlist 包含 `http://localhost:3000/auth/callback` 與 `https://culuasonglist.netlify.app/auth/callback`。非預設連接埠需同步配置，勿用正式 origin 測本機登入。
 
@@ -91,6 +91,14 @@
 每日工作在 00:17 UTC／08:17 台灣執行，受 GitHub `ARCHIVE_ENABLED=true` 控制；所需 secrets 見 `.github/workflows/archive-sync.yml`。七天試運轉需七個實際成功工作與人工檢查，之後仍需 owner 決定才啟用自動發布。系統要求完整掃描、核准曲名／歌手或別名、兩位不同作者、順序／數量一致、時間差不超過三秒及已知片長。OCR、衝突與未知拼寫留待審。
 
 工作台首頁的「每日匯入」卡依資料庫保留的最近 30 天工作紀錄，顯示最後成功時間；超過 48 小時沒有完全成功時醒目提醒。手動新增的其他頻道直播、已刪除或非直播影片，worker 會停止該場重試並列入提醒，不再讓整個每日工作失敗；這類直播請人工整理歌單，需要時按「重新排入留言掃描」。
+
+### 收錄 NEUN／MEDA
+
+worker 只掃描 `archive_talents` 中已開始收錄的歌手頻道；CULUA 保留既有的啟用時間與匯入的歷史資料，NEUN、MEDA 預設尚未收錄。歌枠判斷依 `utils/archive/talentRules.mjs`：CULUA、MEDA 標題含「歌枠」，NEUN 標題含 `[ SINGING ]`，且須為已結束直播、片長至少 20 分鐘（排除 Shorts 與首播翻唱）。
+
+1. `20261202000000_archive_talents.sql` 已於 2026-12-03 由 owner 套用到正式專案並記入遠端歷史（見下方同日紀錄）；它必須在部署依賴它的程式之前套用。
+2. 部署包含本變更的版本後（前台已能依藝人顯示），由 owner 在「管理 → 收錄對象」按「從現在開始收錄」。只收這之後的新歌枠，不補收過去直播；前台以收錄開始日說明範圍。目前不能停用，需停用時再新增 migration。
+3. 隔天 `gh run list --workflow archive-sync.yml` 確認成功，工作 details 的 `discoveredBy` 顯示各歌手發現數。候選照常人工審核；MEDA 約每天 1–2 場，審核量會增加。
 
 預算目標 NT$0、每月上限 NT$100。每月核對 Supabase DB／Storage／egress、Netlify 及 Actions／artifact 用量；接近額度先減少或停用工作，不自動升級或加值，不啟用付費 AI OCR／X API。
 
@@ -129,6 +137,27 @@ CLI restore 額外需要有效 `SUPABASE_OWNER_ACCESS_TOKEN` 及 publishable key
 上線後檢查正式域名的 robots、sitemap、canonical，再到 [Google Search Console](https://search.google.com/search-console/) 提交 sitemap 與檢查代表歌曲頁。用連續 28 天的曝光／點擊／CTR 比較，未取得數據不得聲稱已提升流量或知道下降原因。`scripts/verify-site.mjs` 歷史 sitemap 預期值為 646，數量不同須先調查合法資料變更。
 
 ## 驗證與尚待完成
+
+### 2026-12-03 套用 archive_talents migration（owner 操作）
+
+- `supabase migration list --remote` 顯示遠端九筆舊 migration 與本機檔名全部對不上，只有 `20261202000000` 未套用，因此不用 `db push`，改在 SQL Editor 執行以 `begin;`／`commit;` 包住的單一檔案。
+- 前兩次執行都回報 `Talent command anchors missing` 並整筆退回，正式資料未變。原因是貼上的 SQL 帶 CRLF，與遠端函式的 LF 跨行原文對不上；以 PGlite 依 LF 建立舊 migration 後重現（CRLF 版失敗、LF 版成功）。改為比對前去掉 `` 的版本後，在 PGlite 以 LF 與 CRLF 貼上皆套用成功，`talent_activate`、備份 talents 清單與快照 `talents` 均存在。
+- 第三次在正式專案執行成功（最後一句 `archive_refresh_snapshot()` 有結果）。`supabase migration repair 20261202000000 --status applied --remote` 後，`migration list --remote` 該筆兩欄皆有。owner 尚未回報 `archive_talents` 三列的查詢結果。
+- 本 PR 檔案內的 migration 未改；正式專案實際執行的是內容相同、只多了去 `` 比對的版本。尚未合併、部署或開始收錄 NEUN／MEDA。
+
+### 2026-12-01 NEUN／MEDA 歌單收錄
+
+- 唯讀實看兩人頻道 RSS：NEUN（UCFWD2vvDJqjimIzhjEvogNQ）歌回標題為 `[ SINGING ] … [ NEUN ]`，不含「歌枠」；MEDA（UC0HX1e5jJnhN5Xn0epV2wzA）為 `【#歌枠】…`，同時有大量 Shorts 與翻唱首播。`gh variable list` 確認現有 `YOUTUBE_CHANNEL_ID` 與 CULUA 種子頻道一致。
+- 新 migration `20261202000000_archive_talents.sql`：`archive_talents`（CULUA 沿用既有啟用時間，NEUN／MEDA 尚未收錄）、`archive_streams.talent_id`（舊備份與匯入以 trigger 補為頻道對應藝人或 CULUA）、`stream_save` 可選藝人、owner 專用 `talent_activate`（只收之後的新直播，記錄 coverage_since）、快照每筆版本帶 `talent` 並列出已收錄藝人與起始日、備份帶 talents、還原保留 talents 並重設探索進度。worker 改為逐一探索已收錄藝人的頻道，歌枠規則集中於 `utils/archive/talentRules.mjs`。
+- 前台：`/songs?talent=` 篩選全部歌曲、直播歌單、原唱歌手與統計；依快照寫出各藝人收錄範圍，快照只剩內建備援時說明無法確認；頻道對照逐一讀取已收錄藝人的 RSS，只計收錄起始日之後的影片；歌曲詳細頁標示每筆演唱的藝人。
+- `npm run check` 通過（125 項，含 PGlite 權限／還原、標題規則、jsdom 後台與藝人篩選）。正式 build 以 3100 執行 `drive.mjs songs-talent songs-list streams-view song-detail admin-demo home discography` 與 `--mobile songs-talent admin-demo streams-view` 通過，看過截圖。唯讀 `node scripts/verify-content.mjs`：三個頻道的歌枠判斷符合預期，NEUN 翻唱／舞蹈短片與 MEDA Shorts 未被列入。本機為 sheet 模式，沒有對實際資料庫執行 migration、worker 或 talent_activate。
+- `npm run review:codex` 兩輪共五項，均查證成立並修正：收據權限漏列 backup_restore（P1，補回並加測試）、前台未改版前會把 NEUN／MEDA 寫成 CULUA 演唱（改為前台部署後才開始收錄）、確認框忽略全域自動發布設定（改寫三語文案）、切換藝人後原唱歌手選取仍保留其他藝人的歌、未收錄藝人的統計永遠顯示讀取中（皆修正並補測試）。未部署。
+
+### 2026-12-01 歌曲搜尋
+
+- 以內建快照（639 首）實測舊搜尋：全形「ＹＯＡＳＯＢＩ」、平假名「よるしか」0 筆；「ado」59 筆、「Lemon」混入不相關歌曲；結果再按歌名排序，最符合的不在最前面。
+- 新增 `utils/searchText.ts`：忽略全形／半形、大小寫、平片假名、空白與標點，每個詞都須出現；排序為完整曲名、完整歌手、曲名開頭、歌手開頭、其他，同層保留使用者選的排序。完全沒有符合時才顯示拼法相近的結果並以三語標示。不推測漢字讀音（「よるにかける」仍找不到「夜に駆ける」）。歌曲頁搜尋字詞同步到網址 `q`；原唱歌手、直播、作品、Live House 選曲改用同一比對。
+- `npm run check` 通過（124 項）；正式 build 以 3100 執行 `drive.mjs songs-list streams-view live-house` 通過；`songs-search` 修正下述網址編碼後桌機與 `--mobile` 通過，看過截圖；瀏覽器輸入半形「ﾖﾙｼｶ」得到 18 首且網址更新。`npm run review:codex` 回報一項 P2（feature map 網址重複編碼），查證成立，改為原文。未部署。
 
 ### 2026-12-01 漏掉的活動與收錄進度
 

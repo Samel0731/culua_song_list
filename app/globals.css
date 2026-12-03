@@ -367,7 +367,9 @@ button:disabled { cursor: default; opacity: .5; }
 .hub-tabs button, .hub-tabs a { display: block; padding: 12px 18px; border: 1px solid #493555; border-radius: 8px; color: #b7abc9; font-size: 13px; }
 .hub-tabs button[aria-pressed=true], .hub-tabs a[aria-current=page] { color: #f0e3ff; background: #4f3069; border-color: #9770bc; }
 .archive-tabs { padding: 12px 3% 24px; }
-.archive-scope { margin: -16px 0 8px; padding: 0 3%; }
+.archive-scope { margin: -16px 0 8px; padding: 0 3%; display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
+.archive-scope ul { margin: 0; padding: 0; list-style: none; }
+.archive-scope p { margin: 0; flex-basis: 100%; }
 .archive-hub > .artist-page { height: max(400px, calc(100dvh - 220px - var(--player-reserved))); }
 .fan-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px; align-items: start; }
 .fan-post { padding: 14px; border: 1px solid #392b43; border-radius: 12px; background: #18131f; overflow: hidden; }
