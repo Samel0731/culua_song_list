@@ -14,7 +14,8 @@ import ImportStatus from './ImportStatus';
 import SavedResult, { type SavedRecord } from './SavedResult';
 import { experienceCopy } from '@/utils/archive/experienceCopy';
 import { projectStreams } from '@/utils/archive/publicStreams';
-import { inspectQuality, type QualityIssue } from '@/utils/archive/quality';
+import { inspectQuality, type DuplicateCandidate, type QualityIssue, type QualityReport } from '@/utils/archive/quality';
+import type { BatchOutcome } from './QualityPanel';
 import './admin.css';
 
 type Failure = Error & { current?: Record<string, unknown>; status?: number; uncertain?: boolean; requestId?: string };
@@ -47,6 +48,7 @@ export default function Admin({ authenticated, allowed, demo = false, configured
   const [busy, setBusy] = useState(false), [message, setMessage] = useState(''), [error, setError] = useState('');
   const [pending, setPending] = useState<string | null>(null), [conflict, setConflict] = useState<{ draft: Record<string, unknown>; current: Record<string, unknown> } | null>(null);
   const [confirmation, setConfirmation] = useState<{ title: CopyKey; detail: string; resolve: (value: boolean) => void } | null>(null);
+  const [batch, setBatch] = useState<BatchOutcome | null>(null);
   const [saved, setSaved] = useState(0), [dirtyIds, setDirtyIds] = useState<Set<string>>(new Set()), [newEpoch, setNewEpoch] = useState(0);
   const dirtyRef = useRef(new Set<string>()), submitted = useRef<HTMLFormElement | null>(null), sequence = useRef(0), lock = useRef(false);
   const lastWrite = useRef<Record<string, unknown> | null>(null), pendingWork = useRef<(() => Promise<unknown>) | null>(null), retrying = useRef(false), wrote = useRef(false);
@@ -134,6 +136,8 @@ export default function Admin({ authenticated, allowed, demo = false, configured
   const finishWrite = (value: unknown) => {
     if (!lastWrite.current) return;
     const name = String(lastWrite.current.command);
+    const settled = lastWrite.current.id;
+    if (name === 'candidate_reject') setBatch(b => b && b.stopped?.id === settled ? { ...b, rejected: b.rejected + 1, stopped: null } : b);
     const form = writeForm.current;
     if (form) { form.dataset.dirty = 'false'; dirty(form.dataset.record || form.dataset.draftId || '', false); }
     setSaved(n => n + 1);
@@ -171,6 +175,36 @@ export default function Admin({ authenticated, allowed, demo = false, configured
       if (failure.uncertain) setPending(failure.requestId || String(lastWrite.current?.request_id || ''));
       return false;
     } finally { submitted.current = null; lock.current = false; setBusy(false); }
+  };
+  // One reject per duplicate, each with its own request ID. A conflict skips that row; any other failure stops the batch,
+  // and an unconfirmed one leaves only that row to confirm or retry with the same ID.
+  // Re-read right before writing, so a row changed since the preview is skipped rather than closed.
+  const currentDuplicates = async () => {
+    const report: QualityReport = demo ? inspectQuality(sample.current!) : await readResponse(await boundedFetch('/api/admin/quality', { cache: 'no-store' }));
+    if (!report.complete || !Array.isArray(report.duplicates)) throw new Error('讀取失敗');
+    return new Map(report.duplicates.map(d => [d.id, d.version]));
+  };
+  const rejectDuplicates = async (items: DuplicateCandidate[]) => {
+    if (lock.current || pending || !items.length) return false;
+    const effect = [`將逐筆排除 ${items.length} 筆候選，並保留修改歷史。這些位置已有同名的公開演唱，前台內容不變。`, `${items.length} 件の候補を1件ずつ除外し、履歴を残します。同じ位置に同名の公開済み歌唱記録があるため、公開ページは変わりません。`, `Excludes ${items.length} review items one at a time and keeps their history. Each position already has a public performance of the same song, so the public site does not change.`][lang === 'zh' ? 0 : lang === 'ja' ? 1 : 2];
+    if (!await confirm('批次排除重複候選', `${c.confirmRecord}: ${items.length}
+${effect}`)) return false;
+    const outcome: BatchOutcome = { rejected: 0, skipped: [], stopped: null };
+    setBatch(null);
+    await run(async () => {
+      const still = await currentDuplicates();
+      for (const item of items) {
+        if (still.get(item.id) !== item.version) { outcome.skipped.push(item.name); continue; }
+        try { await rawCommand('candidate_reject', { id: item.id, version: item.version }); outcome.rejected++; }
+        catch (e) { if ((e as Failure).status === 409) { outcome.skipped.push(item.name); continue; } outcome.stopped = item; throw e; }
+      }
+      wrote.current = false;
+    });
+    const stuck = outcome.stopped;
+    if (stuck) pendingWork.current = () => rawCommand('candidate_reject', { id: stuck.id, version: stuck.version });
+    setBatch(outcome);
+    if (outcome.rejected || outcome.skipped.length) setSaved(n => n + 1);
+    return true;
   };
   const reload = async () => { try { await load(); setMessage('資料已重新讀取'); } catch (e) { setError((e as Error).message); } };
   const confirmPending = async () => {
@@ -216,7 +250,7 @@ export default function Admin({ authenticated, allowed, demo = false, configured
     <fieldset disabled={busy || !!pending} className="admin-work">
     {result && section === resultSection && <SavedResult record={result} hasPublic={result.command === 'candidate_publish' || data.performances.some(p => p.published && (result.values.video_id ? p.video_id === result.values.video_id : p.song_id === result.values.id))} issues={inspectQuality(data).items.find(i => i.id === String(result.values.id || result.values.video_id))?.codes || []} demo={demo} edit={() => { if (result.command === 'song_save') { if (!leave()) return; setTargetSong(String(result.values.id || '')); setSection('songs'); } else { const performance = result.command === 'candidate_publish' ? data.performances.find(p => p.video_id === result.values.video_id && p.position === result.values.position) : undefined; openIssue({ id: String(performance?.id || result.values.id || result.values.video_id || ''), entity: result.command === 'stream_save' ? 'stream' : 'candidate', video: String(result.values.video_id || video), title: '', codes: [] }); if (result.command === 'candidate_publish' && !performance) setFilter('published'); } }}/>}
     {section === 'streams' && video && <details className="admin-card"><summary>{c.quality}</summary><QualityPanel demo={demo ? data : undefined} video={video} revision={saved} open={openIssue}/></details>}
-    {section === 'home' && <><div className="admin-welcome"><h2>{t('開始整理直播')}</h2><p>{c.candidateOnly}</p><ol>{(['基本資料', '整理歌曲', '檢查與發布'] as CopyKey[]).map(label => <li key={label}>{t(label)}</li>)}</ol><button className="admin-primary" onClick={() => { go('streams'); setStep(0); }}>{t('開始整理直播')}</button></div><ImportStatus jobs={data.jobs}/><QualityPanel demo={demo ? data : undefined} revision={saved} open={openIssue}/><h3>{t('最近待審歌曲')}</h3><p className="admin-muted">{t('目前載入範圍')} · {data.candidates.filter(c => c.status === 'review').length}</p><div className="admin-list">{data.candidates.filter(c => c.status === 'review').slice(0, 8).map(c => <button key={c.id} className="admin-row" onClick={() => { changeVideo(c.video_id); go('streams'); setStep(2); }}><span>{c.name}<small>{c.artist || '—'}</small></span><Status value={c.status}/></button>)}</div>{!data.candidates.some(c => c.status === 'review') && <p>{t('沒有待處理資料')}</p>}</>}
+    {section === 'home' && <><div className="admin-welcome"><h2>{t('開始整理直播')}</h2><p>{c.candidateOnly}</p><ol>{(['基本資料', '整理歌曲', '檢查與發布'] as CopyKey[]).map(label => <li key={label}>{t(label)}</li>)}</ol><button className="admin-primary" onClick={() => { go('streams'); setStep(0); }}>{t('開始整理直播')}</button></div><ImportStatus jobs={data.jobs}/><QualityPanel demo={demo ? data : undefined} revision={saved} open={openIssue} rejectDuplicates={data.role === 'owner' ? rejectDuplicates : undefined} outcome={batch} busy={busy || !!pending}/><h3>{t('最近待審歌曲')}</h3><p className="admin-muted">{t('目前載入範圍')} · {data.candidates.filter(c => c.status === 'review').length}</p><div className="admin-list">{data.candidates.filter(c => c.status === 'review').slice(0, 8).map(c => <button key={c.id} className="admin-row" onClick={() => { changeVideo(c.video_id); go('streams'); setStep(2); }}><span>{c.name}<small>{c.artist || '—'}</small></span><Status value={c.status}/></button>)}</div>{!data.candidates.some(c => c.status === 'review') && <p>{t('沒有待處理資料')}</p>}</>}
     {section === 'streams' && <><div className="admin-card"><label>{t('搜尋直播')}<input value={search} onChange={e => setSearch(e.target.value)}/></label><label>{t('選擇直播')}<select aria-label={t("選擇直播")} value={video} onChange={e => changeVideo(e.target.value)}><option value="">{t('請選擇直播／新增直播')}</option>{data.streams.filter(s => `${s.title} ${s.stream_date} ${talentName(s.talent_id)}`.toLowerCase().includes(search.toLowerCase()) || s.video_id === video).map(s => <option key={s.video_id} value={s.video_id}>{s.stream_date.slice(0, 10)} · {talentName(s.talent_id)} · {s.title}</option>)}</select></label>{stream && <p><Status value={stream.scan_status}/> {stream.scan_complete ? t('留言掃描完成') : c.scan}{stream.last_error && <Technical>{stream.last_error}</Technical>}</p>}</div>
       <nav className="admin-steps" aria-label={t('直播歌單')}>{(['基本資料', '整理歌曲', '檢查與發布'] as CopyKey[]).map((label, i) => <button key={label} aria-current={step === i ? 'step' : undefined} disabled={!video && i > 0} onClick={() => setStep(i)}><span>{i + 1}</span>{t(label)}</button>)}</nav>
       <div hidden={step !== 0}><StreamForm key={stream ? recordKey(stream.video_id, stream.version) : `new-stream:${newEpoch}`} stream={stream} talents={talents} run={run} command={command} selected={id => { setVideo(id); setStep(1); }}/></div>

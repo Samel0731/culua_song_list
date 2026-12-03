@@ -436,3 +436,79 @@ test('streams name their singer; only the owner can start collecting a singer, a
     }finally{await app.close();}
   }
 });
+
+test('duplicate candidates are review items whose occupied position holds the same song name',()=>{
+ const {inspectQuality}=loadModule(path.join(repo,'utils/archive/quality.ts'));
+ const data=dashboard('owner');
+ data.songs=[{id:'s1',name:'深海少女',artist:'ゆうゆ'},{id:'s2',name:'ロキ',artist:'みきとP'}];
+ data.performances=[{video_id:'GzB_HSosjw8',position:1,song_id:'s1',published:true},{video_id:'GzB_HSosjw8',position:2,song_id:'s2',published:true},{video_id:'GzB_HSosjw8',position:4,song_id:'s1',published:false}];
+ data.candidates=[
+  {id:'same',video_id:'GzB_HSosjw8',position:1,name:' 深海少女 ',artist:'',timestamp_seconds:1,status:'review',reasons:[],version:4},
+  {id:'other',video_id:'GzB_HSosjw8',position:2,name:'千本桜',artist:'',timestamp_seconds:2,status:'review',reasons:[],version:1},
+  {id:'closed',video_id:'GzB_HSosjw8',position:1,name:'深海少女',artist:'',timestamp_seconds:1,status:'rejected',reasons:[],version:2},
+  {id:'free',video_id:'GzB_HSosjw8',position:3,name:'深海少女',artist:'',timestamp_seconds:3,status:'review',reasons:[],version:1},
+  {id:'hidden',video_id:'GzB_HSosjw8',position:4,name:'深海少女',artist:'',timestamp_seconds:4,status:'review',reasons:[],version:1},
+ ];
+ const report=inspectQuality(data);
+ assert.equal(report.counts.position,3);
+ assert.deepEqual(report.duplicates.map(d=>({id:d.id,version:d.version,existing:d.existing.name})),[{id:'same',version:4,existing:'深海少女'}]);
+});
+
+function duplicateData(role){
+ const data=dashboard(role);
+ data.songs=[{id:'s1',name:'深海少女',artist:'ゆうゆ'}];
+ data.performances=[1,2,3].map(position=>({id:`p${position}`,video_id:'GzB_HSosjw8',position,song_id:'s1',published:true}));
+ data.candidates=[1,2,3].map(position=>({id:`d${position}`,video_id:'GzB_HSosjw8',position,name:'深海少女',artist:'ゆうゆ',timestamp_seconds:position,status:'review',reasons:[],version:position}));
+ return data;
+}
+async function mountDuplicates(role,post){
+ const {inspectQuality}=loadModule(path.join(repo,'utils/archive/quality.ts'));
+ const data=duplicateData(role);
+ const app=await mount({authenticated:true,allowed:true},role,data);
+ const bodies=[];
+ globalThis.fetch=async(url,options)=>{
+  if(options?.method==='POST'){const body=JSON.parse(options.body);bodies.push(body);return post(body,bodies.length);}
+  if(String(url).includes('?request='))return new Response('{"found":false}');
+  if(String(url).includes('/quality'))return new Response(JSON.stringify(inspectQuality(data)));
+  return new Response(JSON.stringify(data));
+ };
+ await act(async()=>button('重新整理清單').click());
+ return {app,bodies,data};
+}
+const accept=()=>act(async()=>[...document.querySelectorAll('dialog button')].find(b=>b.textContent==='確認').click());
+
+test('only the owner sees bulk exclusion; it previews, confirms, rejects one by one and skips conflicts',async()=>{
+ const editor=await mountDuplicates('editor',()=>new Response('{}'));
+ try{assert.match(document.body.textContent,/受影響資料: 3/,'the report loaded');assert.equal(document.querySelector('section.admin-batch'),null);}finally{await editor.app.close();}
+ const {app,bodies,data}=await mountDuplicates('owner',(body,n)=>n===2?new Response(JSON.stringify({error:'Version conflict',current:{id:body.input.id,version:9}}),{status:409}):new Response(JSON.stringify({id:body.input.id,status:'rejected'})));
+ try{
+  await act(async()=>button('預覽重複候選 (3)').click());
+  assert.equal(document.querySelectorAll('.admin-batch-table tbody tr').length,3);
+  await act(async()=>button('排除這 3 筆候選').click());
+  assert.match(document.querySelector('dialog').textContent,/3[\s\S]*前台內容不變/);
+  assert.equal(bodies.length,0,'nothing is written before confirmation');
+  data.performances[2].song_id='other';data.songs.push({id:'other',name:'ロキ',artist:'みきとP'});
+  await accept();
+  assert.deepEqual(bodies.map(b=>[b.command,b.input.id,b.input.version]),[['candidate_reject','d1',1],['candidate_reject','d2',2]],'a row whose public performance changed after the preview is not sent');
+  assert.equal(new Set(bodies.map(b=>b.input.request_id)).size,2,'each reject has its own request ID');
+  const status=document.querySelector('section.admin-batch [role=status]').textContent;
+  assert.match(status,/已排除 1 筆/);assert.match(status,/2 筆在預覽後已有變動/);
+  assert.equal(document.querySelector('.admin-conflict'),null,'a skipped conflict does not open the single-record conflict view');
+ }finally{await app.close();}
+});
+
+test('a timed-out bulk reject stops and retries only that row with its original request ID',async()=>{
+ const {app,bodies}=await mountDuplicates('owner',(body,n)=>n===2?new Response(JSON.stringify({error:'upstream request timeout'}),{status:504}):new Response(JSON.stringify({id:body.input.id,status:'rejected'})));
+ try{
+  await act(async()=>button('預覽重複候選 (3)').click());
+  await act(async()=>button('排除這 3 筆候選').click());
+  await accept();
+  assert.deepEqual(bodies.map(b=>b.input.id),['d1','d2'],'the batch stops at the unconfirmed write');
+  assert.match(document.querySelector('section.admin-batch [role=status]').textContent,/已排除 1 筆[\s\S]*停止/);
+  assert.ok(button('以同一識別碼重試'));
+  await act(async()=>button('以同一識別碼重試').click());
+  assert.equal(bodies.length,3);assert.deepEqual(bodies[2],bodies[1],'retry resends exactly the timed-out row');
+  const status=document.querySelector('section.admin-batch [role=status]').textContent;
+  assert.match(status,/已排除 2 筆/);assert.doesNotMatch(status,/停止/,'the recovered row counts as excluded');
+ }finally{await app.close();}
+});
