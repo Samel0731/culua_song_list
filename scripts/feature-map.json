@@ -598,7 +598,11 @@
           "click": ".ls-start"
         },
         {
-          "expect": ".ls-play"
+          "expect": "aside.stage-player .player-bar"
+        },
+        {
+          "expect": ".player-track strong",
+          "text": "同じ夜にいよう"
         },
         {
           "screenshot": "lyric-stage-playing"
