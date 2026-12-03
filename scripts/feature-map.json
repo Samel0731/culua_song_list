@@ -514,6 +514,154 @@
       ]
     },
     {
+      "id": "lyric-stage",
+      "names": {
+        "zh": "歌詞舞台",
+        "ja": "歌詞ステージ",
+        "en": "lyric stage"
+      },
+      "steps": [
+        {
+          "goto": "/stage/同じ夜にいよう"
+        },
+        {
+          "expect": ".ls-top h1",
+          "text": "同じ夜にいよう",
+          "state": "attached"
+        },
+        {
+          "expect": "meta[name=robots][content*=noindex]",
+          "state": "attached"
+        },
+        {
+          "expect": ".ls-canvas canvas",
+          "state": "attached"
+        },
+        {
+          "expect": ".ls-start"
+        },
+        {
+          "expect": ".ls-footer a[href*=\"8nv2z9xC2CM\"]"
+        },
+        {
+          "screenshot": "lyric-stage"
+        },
+        {
+          "setRange": ".ls-scrub",
+          "value": 14
+        },
+        {
+          "expect": ".ls-current-lyric[data-lyric-seconds=\"14\"]",
+          "state": "attached",
+          "text": "最低限、生きるための答えだけ持って、"
+        },
+        {
+          "expect": ".ls-canvas canvas[aria-label=\"最低限、生きるための答えだけ持って、\"]",
+          "state": "attached"
+        },
+        {
+          "setRange": ".ls-scrub",
+          "value": 79
+        },
+        {
+          "expect": ".ls-current-lyric[data-lyric-seconds=\"79\"]",
+          "state": "attached",
+          "text": "そんな目をしないで。"
+        },
+        {
+          "expect": ".ls-canvas canvas[aria-label=\"そんな目をしないで。\"]",
+          "state": "attached"
+        },
+        {
+          "setRange": ".ls-scrub",
+          "value": 80
+        },
+        {
+          "expect": ".ls-current-lyric[data-lyric-seconds=\"80\"]",
+          "state": "attached",
+          "text": "葛藤は自分自身の温度計。"
+        },
+        {
+          "expect": ".ls-canvas canvas[aria-label=\"葛藤は自分自身の温度計。\"]",
+          "state": "attached"
+        },
+        {
+          "screenshot": "lyric-stage-cue-80"
+        },
+        {
+          "setRange": ".ls-scrub",
+          "value": 91
+        },
+        {
+          "expect": ".ls-current-lyric[data-lyric-seconds=\"91\"]",
+          "state": "attached",
+          "text": "普通じゃないことを\n逆さまっていうなら、"
+        },
+        {
+          "expect": ".ls-canvas canvas[aria-label^=\"普通じゃないことを\"]",
+          "state": "attached"
+        },
+        {
+          "screenshot": "lyric-stage-cue-91"
+        },
+        {
+          "setRange": ".ls-scrub",
+          "value": 239
+        },
+        {
+          "expect": ".ls-current-lyric[data-lyric-seconds=\"239\"]",
+          "state": "attached",
+          "text": "こんな夜がどうか、"
+        },
+        {
+          "expect": ".ls-canvas canvas[aria-label=\"こんな夜がどうか、\"]",
+          "state": "attached"
+        },
+        {
+          "setRange": ".ls-scrub",
+          "value": 241
+        },
+        {
+          "expect": ".ls-current-lyric[data-lyric-seconds=\"241\"]",
+          "state": "attached",
+          "text": "君が君を許す理由になって。"
+        },
+        {
+          "expect": ".ls-canvas canvas[aria-label=\"君が君を許す理由になって。\"]",
+          "state": "attached"
+        },
+        {
+          "screenshot": "lyric-stage-cue-241"
+        },
+        {
+          "setRange": ".ls-scrub",
+          "value": 14
+        },
+        {
+          "expect": ".ls-current-lyric[data-lyric-seconds=\"14\"]",
+          "state": "attached",
+          "text": "最低限、生きるための答えだけ持って、"
+        },
+        {
+          "expect": ".ls-canvas canvas[aria-label=\"最低限、生きるための答えだけ持って、\"]",
+          "state": "attached"
+        },
+        {
+          "setRange": ".ls-scrub",
+          "value": 0
+        },
+        {
+          "click": ".ls-start"
+        },
+        {
+          "expect": ".ls-play"
+        },
+        {
+          "screenshot": "lyric-stage-playing"
+        }
+      ]
+    },
+    {
       "id": "focus",
       "names": {
         "zh": "專注模式",

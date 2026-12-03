@@ -10,7 +10,7 @@ import YouTubePlayer, { YouTubeInstance } from './YouTubePlayer';
 import ShareModal from './ShareModal';
 
 export default function RightPanel() {
-  const { currentSong, currentVersion, isPlaying, setPlaying, playbackRequest, closePlayer, playSong, playNext, playPrev, playMode, toggleMode, togglePlay, isExpanded, toggleExpand, liveSession, setBuffering } = usePlayer();
+  const { currentSong, currentVersion, isPlaying, setPlaying, playbackRequest, closePlayer, playSong, playNext, playPrev, playMode, toggleMode, togglePlay, isExpanded, toggleExpand, liveSession, setBuffering, setPlaybackClock } = usePlayer();
   const { lang, t } = useLanguage();
   const copy = stageCopy[lang];
   const [shareOpen, setShareOpen] = useState(false);
@@ -53,7 +53,7 @@ export default function RightPanel() {
   if (!currentSong || !currentVersion) return null;
   return <aside ref={panelRef} className={`stage-player ${isExpanded ? 'expanded' : ''}`} aria-label={copy.expand}>
     <div className="player-panel" id="player-panel">
-      <div className="player-video"><YouTubePlayer url={currentVersion.streamUrl} startTime={currentVersion.timestampSeconds} endTime={liveSession?.project.tracks[liveSession.index].end} playbackRequest={playbackRequest} isPlaying={isPlaying} onBuffering={setBuffering} onEnd={playNext} onPlayingChange={setPlaying} onStatus={kind => setStatus({ kind, request: playbackRequest })} onPlayerReady={player => { playerRef.current = player; }} /></div>
+      <div className="player-video"><YouTubePlayer url={currentVersion.streamUrl} startTime={currentVersion.timestampSeconds} endTime={liveSession?.project.tracks[liveSession.index].end} playbackRequest={playbackRequest} isPlaying={isPlaying} onBuffering={setBuffering} onEnd={playNext} onPlayingChange={setPlaying} onStatus={kind => setStatus({ kind, request: playbackRequest })} onPlayerReady={player => { playerRef.current = player; setPlaybackClock({ sample: () => ({ seconds: player.getCurrentTime(), playing: player.getPlayerState() === 1, videoUrl: player.getVideoUrl() }), seek: seconds => player.seekTo(seconds, true) }); }} /></div>
       <div className="player-details" hidden={!isExpanded}>
         <div className="player-details-title"><div><p className="eyebrow">NOW PLAYING</p><h2>{currentSong.songName}</h2><p>{currentSong.artist} · {currentVersion.date}</p></div><button className="icon-button" onClick={toggleExpand} aria-label={copy.collapse}><ChevronDown/></button></div>
         <div className="player-extra"><button onClick={() => setShareOpen(true)}><Share2 size={16}/>{t.share_btn}</button><a href={currentVersion.streamUrl} target="_blank" rel="noopener noreferrer">{t.original_link}<ExternalLink size={15}/></a><Link href="/focus" onClick={() => { if (isExpanded) toggleExpand(); }}>{t.focus_mode_btn}</Link></div>
