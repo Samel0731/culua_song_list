@@ -19,6 +19,13 @@
           "expect": "header a.brand[href='/']"
         },
         {
+          "expect": ".hub-hero .hero-beams[aria-hidden=true]",
+          "state": "attached"
+        },
+        {
+          "expect": ".hub-hero h1.shimmer-text"
+        },
+        {
           "expect": "link[rel=canonical]",
           "state": "attached"
         },
