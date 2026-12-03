@@ -33,7 +33,6 @@ interface YouTubeAPI {
 }
 declare global { interface Window { YT?: YouTubeAPI; } }
 interface Props {
-  endTime?: number | null;
   onBuffering?: (buffering: boolean) => void;
   url: string; startTime?: number; playbackRequest: number; isPlaying: boolean;
   onEnd: () => void; onPlayingChange: (playing: boolean) => void;
@@ -137,17 +136,6 @@ export default function YouTubePlayer(props: Props) {
       requested.current = -1;
     };
   }, [syncVideo, finish]);
-
-  useEffect(() => {
-    const timer = setInterval(() => {
-      const current = latest.current;
-      if (!running.current || !current.isPlaying || current.endTime == null || !player.current) return;
-      if (player.current.getCurrentTime() >= current.endTime) {
-        finish();
-      }
-    }, 250);
-    return () => clearInterval(timer);
-  }, [finish]);
 
   useEffect(() => { syncVideo(); }, [props.url, props.startTime, props.playbackRequest, syncVideo]);
 

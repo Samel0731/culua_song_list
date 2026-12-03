@@ -123,3 +123,9 @@ export function beatAt(scene: Pick<LyricScene, 'bpm' | 'beatOffsetSeconds'>, sec
   const beat = Math.floor(position);
   return { beat, phase: position - beat };
 }
+
+/** m:ss for a whole number of seconds. */
+export function formatTime(seconds: number): string {
+  const minutes = Math.floor(seconds / 60);
+  return `${minutes}:${String(seconds % 60).padStart(2, '0')}`;
+}
