@@ -221,6 +221,8 @@ button:disabled { cursor: default; opacity: .5; }
 .mode-button { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 38px; font-size: 11px; color: #d4b7fa; }
 .stage-player.expanded .player-panel { height: min(65dvh, 560px); }
 .stage-player.expanded .player-video { width: 55%; height: auto; aspect-ratio: 16/9; align-self: flex-start; }
+/* Live House shows this link in its theater layout; elsewhere the expanded panel carries the original-video link. */
+.player-original { display: none; }
 .player-status { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; padding: 8px 4.5%; font-size: 12px; color: #d4b7fa; }
 .player-status button, .player-status a { text-decoration: underline; }
 @media (min-width: 900px) {
@@ -420,3 +422,44 @@ button:disabled { cursor: default; opacity: .5; }
 .stream-toolbar { display:flex; justify-content:space-between; flex-wrap:wrap; gap:16px; align-items:center; }
 .stream-tracks { display:grid; gap:10px; list-style:none; padding:0; margin-top:24px; }.stream-tracks button { display:flex; width:100%; align-items:center; justify-content:space-between; gap:16px; text-align:left; }.stream-tracks span { min-width:0; overflow-wrap:anywhere; }.stream-tracks small { display:block; color:#ccbed9; margin-top:6px; }.stream-tracks time { font-variant-numeric:tabular-nums; white-space:nowrap; }
 @media(max-width:600px) { .stream-setlists { padding:16px; }.stream-view-tabs { gap:6px; padding:12px; }.stream-view-tabs a { padding:10px; } }
+
+/* Stage effects: decorative layers only. Motion stops under prefers-reduced-motion; text keeps its contrast. */
+@property --spin { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+.site-header::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 1px; pointer-events: none; background: linear-gradient(90deg, transparent, #b990f270 30%, #f0a6e060 70%, transparent); }
+.desktop-nav a[aria-current=page]::after { width: 18px; height: 2px; left: calc(50% - 9px); border-radius: 2px; background: linear-gradient(90deg, #b990f2, #f0a6e0); box-shadow: 0 0 10px #c89cff; }
+
+.hub-hero { position: relative; isolation: isolate; }
+.hero-beams { position: absolute; inset: -60px 0 -10px; z-index: -1; overflow: hidden; pointer-events: none; -webkit-mask-image: linear-gradient(to bottom, #000 55%, transparent); mask-image: linear-gradient(to bottom, #000 55%, transparent); }
+.hero-beams span { position: absolute; top: -10%; width: 30%; height: 135%; transform-origin: 50% 0; clip-path: polygon(44% 0, 56% 0, 100% 100%, 0 100%); background: linear-gradient(to bottom, #d2b0ffa0, #b990f238 45%, transparent 85%); filter: blur(10px); mix-blend-mode: screen; animation: beam-sway 9s ease-in-out infinite alternate; }
+.hero-beams span:nth-child(1) { left: 4%; rotate: -14deg; }
+.hero-beams span:nth-child(2) { left: 36%; background: linear-gradient(to bottom, #f4b4e690, #e58bd930 45%, transparent 85%); animation-duration: 12s; animation-delay: -4s; }
+.hero-beams span:nth-child(3) { left: 66%; rotate: 12deg; background: linear-gradient(to bottom, #a9aaff8a, #8a8cff2c 45%, transparent 85%); animation-duration: 10s; animation-delay: -7s; }
+.hero-beams::after { content: ''; position: absolute; left: 10%; right: 30%; bottom: 8%; height: 45%; background: radial-gradient(ellipse at 40% 60%, #9a5fd033, transparent 70%); filter: blur(20px); }
+@keyframes beam-sway { from { transform: rotate(-10deg); opacity: .45; } to { transform: rotate(10deg); opacity: .9; } }
+
+.shimmer-text { background: linear-gradient(100deg, #f3eef8 0 38%, #e2c4ff 45%, #fff 50%, #f4bde9 55%, #f3eef8 62% 100%) 0 0 / 260% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: shimmer 8s ease-in-out infinite; }
+@keyframes shimmer { 0%, 25% { background-position: 100% 0; } 75%, 100% { background-position: 0 0; } }
+@media (forced-colors: active) { .shimmer-text { background: none; color: CanvasText; } }
+
+.hub-search-box { position: relative; isolation: isolate; box-shadow: 0 0 70px -20px #9a5fd066; background: radial-gradient(360px circle at var(--mx, 85%) var(--my, 0%), #b990f226, transparent 70%), radial-gradient(ellipse at top right, #53307944, transparent 85%), #19141f; }
+.hub-search-box::before { content: ''; position: absolute; inset: -1px; z-index: 1; border-radius: inherit; padding: 1px; pointer-events: none; background: conic-gradient(from var(--spin), transparent 0 55%, #b990f2 70%, #f0a6e0 80%, transparent 92%); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; animation: neon-spin 6s linear infinite; }
+@keyframes neon-spin { to { --spin: 360deg; } }
+
+.news-card, .release-card { --mx: 50%; --my: -300px; transition: border-color .2s, background .2s, transform .25s, box-shadow .25s; }
+.news-card { background: radial-gradient(420px circle at var(--mx) var(--my), #b990f21c, transparent 65%), #18131f; }
+.news-card:hover { background: radial-gradient(420px circle at var(--mx) var(--my), #c89cff2e, transparent 65%), #20172b; }
+.release-card { background: radial-gradient(380px circle at var(--mx) var(--my), #c89cff26, transparent 65%), #19131f; }
+.news-card:hover, .release-card:hover { border-color: #9770bc; transform: translateY(-3px); box-shadow: 0 14px 40px -14px #9a5fd088; }
+.release-card .release-play { transition: transform .25s, background .25s, box-shadow .25s; }
+.release-card:hover .release-play { transform: scale(1.12); background: #9864e2; box-shadow: 0 0 24px #c89cffaa; }
+
+.hub-heading .eyebrow { display: inline-flex; align-items: center; gap: 8px; }
+.hub-heading .eyebrow svg { color: #e2c4ff; filter: drop-shadow(0 0 6px #b990f2); }
+
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .hub-heading, .news-card, .release-card, .event-card { animation: rise linear both; animation-timeline: view(); animation-range: entry 0% entry 45%; }
+  }
+}
+@keyframes rise { from { opacity: 0; translate: 0 26px; } to { opacity: 1; translate: 0 0; } }
+@media (prefers-reduced-motion: reduce) { .hero-beams span, .shimmer-text, .hub-search-box::before { animation: none !important; } .news-card:hover, .release-card:hover { transform: none; } }
