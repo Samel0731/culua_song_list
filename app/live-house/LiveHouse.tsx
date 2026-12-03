@@ -10,6 +10,7 @@ import { halloweenProject } from '@/utils/liveHouse/halloween';
 import { characterLook } from '@/utils/liveHouse/characterLooks';
 import { prepareImage, readProject, saveProject, validateProjectImages } from '@/utils/liveHouse/storage';
 import Stage from './Stage';
+import { searchSongs } from '@/utils/searchText';
 
 type ErrorKey = 'invalid' | 'invalidPerformer' | 'imageError' | 'importError' | 'exportError' | 'limit' | 'usedPerformer' | 'unmatched';
 type SaveStatus = 'loading' | 'pending' | 'saving' | 'saved' | 'storageError';
@@ -154,7 +155,7 @@ export default function LiveHouse() {
     } catch { setEditorOpen(true); setError('exportError'); }
   }
   const performerId = project.performers.some(p => p.id === lead) ? lead : project.performers[0]?.id || '';
-  const matches = allSongs.filter(s => `${s.songName} ${s.artist}`.toLocaleLowerCase().includes(query.toLocaleLowerCase()));
+  const found = searchSongs(allSongs, query), matches = found.approximate ? [] : found.items;
   const song = allSongs.find(s => s.songName === selectedSong);
   const scene = liveSession?.project || project;
   const currentTrack = liveSession ? scene.tracks[liveSession.index] : project.tracks[0];

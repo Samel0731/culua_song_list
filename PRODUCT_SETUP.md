@@ -153,6 +153,12 @@ CLI restore 額外需要有效 `SUPABASE_OWNER_ACCESS_TOKEN` 及 publishable key
 - `npm run check` 通過（125 項，含 PGlite 權限／還原、標題規則、jsdom 後台與藝人篩選）。正式 build 以 3100 執行 `drive.mjs songs-talent songs-list streams-view song-detail admin-demo home discography` 與 `--mobile songs-talent admin-demo streams-view` 通過，看過截圖。唯讀 `node scripts/verify-content.mjs`：三個頻道的歌枠判斷符合預期，NEUN 翻唱／舞蹈短片與 MEDA Shorts 未被列入。本機為 sheet 模式，沒有對實際資料庫執行 migration、worker 或 talent_activate。
 - `npm run review:codex` 兩輪共五項，均查證成立並修正：收據權限漏列 backup_restore（P1，補回並加測試）、前台未改版前會把 NEUN／MEDA 寫成 CULUA 演唱（改為前台部署後才開始收錄）、確認框忽略全域自動發布設定（改寫三語文案）、切換藝人後原唱歌手選取仍保留其他藝人的歌、未收錄藝人的統計永遠顯示讀取中（皆修正並補測試）。未部署。
 
+### 2026-12-01 歌曲搜尋
+
+- 以內建快照（639 首）實測舊搜尋：全形「ＹＯＡＳＯＢＩ」、平假名「よるしか」0 筆；「ado」59 筆、「Lemon」混入不相關歌曲；結果再按歌名排序，最符合的不在最前面。
+- 新增 `utils/searchText.ts`：忽略全形／半形、大小寫、平片假名、空白與標點，每個詞都須出現；排序為完整曲名、完整歌手、曲名開頭、歌手開頭、其他，同層保留使用者選的排序。完全沒有符合時才顯示拼法相近的結果並以三語標示。不推測漢字讀音（「よるにかける」仍找不到「夜に駆ける」）。歌曲頁搜尋字詞同步到網址 `q`；原唱歌手、直播、作品、Live House 選曲改用同一比對。
+- `npm run check` 通過（124 項）；正式 build 以 3100 執行 `drive.mjs songs-list streams-view live-house` 通過；`songs-search` 修正下述網址編碼後桌機與 `--mobile` 通過，看過截圖；瀏覽器輸入半形「ﾖﾙｼｶ」得到 18 首且網址更新。`npm run review:codex` 回報一項 P2（feature map 網址重複編碼），查證成立，改為原文。未部署。
+
 ### 2026-12-01 漏掉的活動與收錄進度
 
 - 正式站實看：首頁顯示「目前沒有已確認的近期活動」，但官方 2026-10-30「RK Music 年末SPイベント」（12/27，出演者 MEDA、NEUN）存在。原因是標題沒有藝人名、NEUN 沒有 RK Music info 標籤，且該頁的日時／出演者是標題加段落，不是表格。

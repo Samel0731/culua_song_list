@@ -3,6 +3,7 @@
 import { useState, useMemo, useEffect, useRef } from 'react';
 import { GroupedSong } from '@/utils/dataProcessor';
 import { Mic2, Search, ChevronRight } from 'lucide-react';
+import { matchesText } from '@/utils/searchText';
 import { useLanguage } from '@/context/LanguageContext';
 import { usePlayer } from '@/context/PlayerContext';
 import { songsBy } from '@/utils/talentScope';
@@ -45,7 +46,7 @@ export default function ArtistsPage({ talent = 'all' }: { talent?: string }) {
   const filteredArtists = useMemo(() => {
     if (!searchTerm) return artistGroups;
     return artistGroups.filter(g =>
-      g.name.toLowerCase().includes(searchTerm.toLowerCase())
+      matchesText(searchTerm, g.name)
     );
   }, [artistGroups, searchTerm]);
 

@@ -13,6 +13,7 @@ import FanPostEmbed from './FanPostEmbed';
 import TalentFilter from './TalentFilter';
 import Image from 'next/image';
 import { talents } from '@/utils/talents';
+import { matchesText } from '@/utils/searchText';
 
 type View = 'home' | 'news' | 'works' | 'timeline' | 'fanart';
 export default function HubContent({ data, view, today }: { data: Content; view: View; today: string }) {
@@ -26,7 +27,7 @@ export default function HubContent({ data, view, today }: { data: Content; view:
   const upcoming = data.timeline.filter(e => e.kind === 'event' && e.date >= today).sort((a, b) => a.date.localeCompare(b.date));
   const failed = (section: Parameters<typeof unavailable>[1], talent = artist) => unavailable(data.sources, section, talent, kind);
   const culuaWorks = data.works.filter(w => w.artists.includes('CULUA'));
-  const works = worksBy(data.works, artist).filter(w => w.title.toLowerCase().includes(query.toLowerCase())).sort((a, b) => sort === 'name' ? a.title.localeCompare(b.title, lang) : (b.releaseDate || '').localeCompare(a.releaseDate || ''));
+  const works = worksBy(data.works, artist).filter(w => matchesText(query, w.title)).sort((a, b) => sort === 'name' ? a.title.localeCompare(b.title, lang) : (b.releaseDate || '').localeCompare(a.releaseDate || ''));
   const timeline = data.timeline.filter(e => (period === 'upcoming' ? e.date >= today : e.date < today) && (kind === 'all' || e.kind === kind) && (artist === 'all' || e.artists.some(a => a === artist))).sort((a, b) => period === 'upcoming' ? a.date.localeCompare(b.date) : b.date.localeCompare(a.date));
   if (view === 'home') return <main className="hub-page">
     <section className="hub-hero">
