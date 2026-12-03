@@ -28,6 +28,7 @@ function loadModule(filename) {
       const base=name.startsWith('@/')?path.join(repo,name.slice(2)):path.resolve(path.dirname(filename),name);
       const target=['.tsx','.ts'].map(ext=>base+ext).find(f=>fs.existsSync(f));
       if(target)return loadModule(target);
+      if(name.endsWith('.mjs'))return require(base);
     }
     return require(name);
   };
@@ -37,14 +38,14 @@ function loadModule(filename) {
 const Admin=loadModule(path.join(repo,'app/admin/Admin.tsx')).default;
 const {LanguageProvider}=loadModule(path.join(repo,'context/LanguageContext.tsx'));
 const dashboard=role=>({role,streams:[{video_id:'GzB_HSosjw8',title:'歌枠',stream_date:'2026-09-08',duration:4414,version:1,scan_status:'ready',scan_complete:true}],songs:[],aliases:[],unavailable:[],performances:[],evidence:[],candidates:[{id:'candidate',video_id:'GzB_HSosjw8',position:1,name:'深海少女',artist:'ゆうゆ',timestamp_seconds:753,status:'review',reasons:[],version:2}],members:[{id:'owner',email:'owner@example.com',role:'owner',active:true}],revisions:[],jobs:[],settings:{auto_publish:false,dry_run_started_at:'2026-10-10'}});
-async function mount(props,role='editor') {
+async function mount(props,role='editor',data=dashboard(role)) {
   const dom=new JSDOM('<div id="root"></div>',{url:'http://localhost:3000'});
   const prior={window:globalThis.window,document:globalThis.document,fetch:globalThis.fetch,FormData:globalThis.FormData,IS_REACT_ACT_ENVIRONMENT:globalThis.IS_REACT_ACT_ENVIRONMENT};
   globalThis.window=dom.window;globalThis.document=dom.window.document;globalThis.FormData=dom.window.FormData;globalThis.IS_REACT_ACT_ENVIRONMENT=true;
   window.confirm=()=>true;
   window.HTMLDialogElement.prototype.showModal=function(){this.open=true;};
   const calls=[];
-  globalThis.fetch=async(url,options)=>{calls.push({url,options});return new Response(JSON.stringify(dashboard(role)),{headers:{'Content-Type':'application/json'}});};
+  globalThis.fetch=async(url,options)=>{calls.push({url,options});return new Response(JSON.stringify(data),{headers:{'Content-Type':'application/json'}});};
   const root=createRoot(document.getElementById('root'));
   await act(async()=>root.render(React.createElement(LanguageProvider,null,React.createElement(Admin,props))));
   return {dom,calls,close:async()=>{window.localStorage.clear();await act(async()=>window.dispatchEvent(new window.StorageEvent('storage',{key:'app-language'})));await act(async()=>root.unmount());dom.window.close();Object.assign(globalThis,prior);}};
@@ -407,4 +408,107 @@ test('workbench shows whether the daily import is running and the notes from its
   assert.deepEqual([...document.querySelectorAll('.admin-import-status li')].map(li=>li.textContent),['_BXHlP4-C54: The video is not on the configured CULUA channel. Organize it by hand','abc12345678: YouTube 404: videoNotFound']);
   window.localStorage.clear();
  } finally { await act(async()=>root.unmount()); dom.window.close(); Object.assign(globalThis,prior); }
+});
+test('streams name their singer; only the owner can start collecting a singer, after confirming the effect',async()=>{
+  const talents=[{id:'culua',name:'CULUA',channel_id:'UCn1Zf28m6WbhMDjMjdIjOIA',activation_at:'2026-10-10T00:00:00Z',coverage_since:null,version:1},{id:'neun',name:'NEUN',channel_id:'UCFWD2vvDJqjimIzhjEvogNQ',activation_at:null,coverage_since:null,version:3}];
+  for(const role of ['editor','owner']){
+    const data={...dashboard(role),talents,streams:[{...dashboard(role).streams[0],talent_id:'neun'}]};
+    const app=await mount({authenticated:true,allowed:true},role,data);
+    const read=globalThis.fetch;
+    globalThis.fetch=async(url,options)=>{if(options?.method!=='POST')return read(url,options);app.calls.push({url,options});return new Response(JSON.stringify({...talents[1],activation_at:'2026-12-02T00:00:00Z',coverage_since:'2026-12-02',version:4}));};
+    try{
+      await act(async()=>button('開始整理直播').click());
+      const choose=[...document.querySelectorAll('select')].find(s=>[...s.options].some(o=>o.value==='GzB_HSosjw8'));
+      assert.match([...choose.options].find(o=>o.value==='GzB_HSosjw8').textContent,/NEUN/);
+      await act(async()=>{choose.value='GzB_HSosjw8';choose.dispatchEvent(new window.Event('change',{bubbles:true}));});
+      assert.equal(document.querySelector('select[name="talent"]').value,'neun','editing keeps the stream singer');
+      await act(async()=>button('管理').click());
+      assert.equal(!!button('收錄對象'),role==='owner');
+      if(role!=='owner')continue;
+      await act(async()=>button('收錄對象').click());
+      assert.match(document.body.textContent,/含匯入的歷史資料/);assert.match(document.body.textContent,/尚未收錄/);
+      await act(async()=>button('從現在開始收錄').click());
+      assert.match(document.querySelector('dialog').textContent,/之前的直播不會補收[\s\S]*自動發布未開啟時，一律人工審核/);
+      assert.equal(app.calls.filter(c=>c.options?.method==='POST').length,0,'nothing is written before confirmation');
+      await act(async()=>[...document.querySelectorAll('dialog button')].find(b=>b.textContent==='確認').click());
+      const post=app.calls.find(c=>c.options?.method==='POST');
+      assert.deepEqual((({command,input})=>({command,id:input.id,version:input.version}))(JSON.parse(post.options.body)),{command:'talent_activate',id:'neun',version:3});
+    }finally{await app.close();}
+  }
+});
+
+test('duplicate candidates are review items whose occupied position holds the same song name',()=>{
+ const {inspectQuality}=loadModule(path.join(repo,'utils/archive/quality.ts'));
+ const data=dashboard('owner');
+ data.songs=[{id:'s1',name:'深海少女',artist:'ゆうゆ'},{id:'s2',name:'ロキ',artist:'みきとP'}];
+ data.performances=[{video_id:'GzB_HSosjw8',position:1,song_id:'s1',published:true},{video_id:'GzB_HSosjw8',position:2,song_id:'s2',published:true},{video_id:'GzB_HSosjw8',position:4,song_id:'s1',published:false}];
+ data.candidates=[
+  {id:'same',video_id:'GzB_HSosjw8',position:1,name:' 深海少女 ',artist:'',timestamp_seconds:1,status:'review',reasons:[],version:4},
+  {id:'other',video_id:'GzB_HSosjw8',position:2,name:'千本桜',artist:'',timestamp_seconds:2,status:'review',reasons:[],version:1},
+  {id:'closed',video_id:'GzB_HSosjw8',position:1,name:'深海少女',artist:'',timestamp_seconds:1,status:'rejected',reasons:[],version:2},
+  {id:'free',video_id:'GzB_HSosjw8',position:3,name:'深海少女',artist:'',timestamp_seconds:3,status:'review',reasons:[],version:1},
+  {id:'hidden',video_id:'GzB_HSosjw8',position:4,name:'深海少女',artist:'',timestamp_seconds:4,status:'review',reasons:[],version:1},
+ ];
+ const report=inspectQuality(data);
+ assert.equal(report.counts.position,3);
+ assert.deepEqual(report.duplicates.map(d=>({id:d.id,version:d.version,existing:d.existing.name})),[{id:'same',version:4,existing:'深海少女'}]);
+});
+
+function duplicateData(role){
+ const data=dashboard(role);
+ data.songs=[{id:'s1',name:'深海少女',artist:'ゆうゆ'}];
+ data.performances=[1,2,3].map(position=>({id:`p${position}`,video_id:'GzB_HSosjw8',position,song_id:'s1',published:true}));
+ data.candidates=[1,2,3].map(position=>({id:`d${position}`,video_id:'GzB_HSosjw8',position,name:'深海少女',artist:'ゆうゆ',timestamp_seconds:position,status:'review',reasons:[],version:position}));
+ return data;
+}
+async function mountDuplicates(role,post){
+ const {inspectQuality}=loadModule(path.join(repo,'utils/archive/quality.ts'));
+ const data=duplicateData(role);
+ const app=await mount({authenticated:true,allowed:true},role,data);
+ const bodies=[];
+ globalThis.fetch=async(url,options)=>{
+  if(options?.method==='POST'){const body=JSON.parse(options.body);bodies.push(body);return post(body,bodies.length);}
+  if(String(url).includes('?request='))return new Response('{"found":false}');
+  if(String(url).includes('/quality'))return new Response(JSON.stringify(inspectQuality(data)));
+  return new Response(JSON.stringify(data));
+ };
+ await act(async()=>button('重新整理清單').click());
+ return {app,bodies,data};
+}
+const accept=()=>act(async()=>[...document.querySelectorAll('dialog button')].find(b=>b.textContent==='確認').click());
+
+test('only the owner sees bulk exclusion; it previews, confirms, rejects one by one and skips conflicts',async()=>{
+ const editor=await mountDuplicates('editor',()=>new Response('{}'));
+ try{assert.match(document.body.textContent,/受影響資料: 3/,'the report loaded');assert.equal(document.querySelector('section.admin-batch'),null);}finally{await editor.app.close();}
+ const {app,bodies,data}=await mountDuplicates('owner',(body,n)=>n===2?new Response(JSON.stringify({error:'Version conflict',current:{id:body.input.id,version:9}}),{status:409}):new Response(JSON.stringify({id:body.input.id,status:'rejected'})));
+ try{
+  await act(async()=>button('預覽重複候選 (3)').click());
+  assert.equal(document.querySelectorAll('.admin-batch-table tbody tr').length,3);
+  await act(async()=>button('排除這 3 筆候選').click());
+  assert.match(document.querySelector('dialog').textContent,/3[\s\S]*前台內容不變/);
+  assert.equal(bodies.length,0,'nothing is written before confirmation');
+  data.performances[2].song_id='other';data.songs.push({id:'other',name:'ロキ',artist:'みきとP'});
+  await accept();
+  assert.deepEqual(bodies.map(b=>[b.command,b.input.id,b.input.version]),[['candidate_reject','d1',1],['candidate_reject','d2',2]],'a row whose public performance changed after the preview is not sent');
+  assert.equal(new Set(bodies.map(b=>b.input.request_id)).size,2,'each reject has its own request ID');
+  const status=document.querySelector('section.admin-batch [role=status]').textContent;
+  assert.match(status,/已排除 1 筆/);assert.match(status,/2 筆在預覽後已有變動/);
+  assert.equal(document.querySelector('.admin-conflict'),null,'a skipped conflict does not open the single-record conflict view');
+ }finally{await app.close();}
+});
+
+test('a timed-out bulk reject stops and retries only that row with its original request ID',async()=>{
+ const {app,bodies}=await mountDuplicates('owner',(body,n)=>n===2?new Response(JSON.stringify({error:'upstream request timeout'}),{status:504}):new Response(JSON.stringify({id:body.input.id,status:'rejected'})));
+ try{
+  await act(async()=>button('預覽重複候選 (3)').click());
+  await act(async()=>button('排除這 3 筆候選').click());
+  await accept();
+  assert.deepEqual(bodies.map(b=>b.input.id),['d1','d2'],'the batch stops at the unconfirmed write');
+  assert.match(document.querySelector('section.admin-batch [role=status]').textContent,/已排除 1 筆[\s\S]*停止/);
+  assert.ok(button('以同一識別碼重試'));
+  await act(async()=>button('以同一識別碼重試').click());
+  assert.equal(bodies.length,3);assert.deepEqual(bodies[2],bodies[1],'retry resends exactly the timed-out row');
+  const status=document.querySelector('section.admin-batch [role=status]').textContent;
+  assert.match(status,/已排除 2 筆/);assert.doesNotMatch(status,/停止/,'the recovered row counts as excluded');
+ }finally{await app.close();}
 });

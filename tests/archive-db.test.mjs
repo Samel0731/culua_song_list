@@ -217,3 +217,46 @@ test('receipts are atomic, actor-bound and replays cannot resurrect a removed ca
   await db.exec('reset role');
   await db.exec("update public.archive_members set active=true where role='owner'");
 });
+test('talents: owner-only activation starts dated collection; streams and snapshot carry the talent',async()=>{
+  await login(editor);
+  const talents=(await db.query('select id,activation_at,coverage_since,version from public.archive_talents order by id')).rows;
+  assert.deepEqual(talents.map(t=>t.id),['culua','meda','neun']);
+  const neun=talents.find(t=>t.id==='neun');assert.equal(neun.activation_at,null);
+  await assert.rejects(command('talent_activate',{id:'neun',version:neun.version}),/Forbidden/);
+  await assert.rejects(command('stream_save',{video_id:'NEUNstream1',title:'[ SINGING ] x',stream_date:'2026-12-02',duration:3600,talent_id:'nobody'}),/Unknown talent/);
+  const stream=await command('stream_save',{video_id:'NEUNstream1',title:'[ SINGING ] x',stream_date:'2026-12-02',duration:3600,talent_id:'neun'});
+  assert.equal(stream.talent_id,'neun');
+  const kept=await command('stream_save',{...stream,title:'[ SINGING ] y'});
+  assert.equal(kept.talent_id,'neun','editing without a talent keeps the stream talent');
+  assert.equal((await command('stream_save',{video_id:'CULUAstrm01',title:'歌枠',stream_date:'2026-12-02',duration:3600})).talent_id,'culua');
+  const candidate=await command('candidate_save',{video_id:'NEUNstream1',position:1,name:'深海少女',artist:'ゆうゆ',timestamp_seconds:60});
+  await command('candidate_publish',{id:candidate.id,version:candidate.version});
+  let snapshot=(await db.query('select public.archive_public_snapshot() data')).rows[0].data;
+  const versions=snapshot.songs.flatMap(s=>s.versions);
+  assert.equal(versions.find(v=>v.streamUrl.endsWith('NEUNstream1')).talent,'NEUN');
+  assert.ok(versions.filter(v=>!v.streamUrl.endsWith('NEUNstream1')).every(v=>v.talent==='CULUA'));
+  assert.deepEqual(snapshot.talents.map(t=>t.name),['CULUA'],'talents not yet collected are not listed');
+  assert.equal(snapshot.talents[0].since,null,'CULUA history came from the imported sheet');
+  await login(owner);
+  const activated=await command('talent_activate',{id:'neun',version:neun.version});
+  assert.ok(activated.activation_at);assert.match(activated.coverage_since,/^\d{4}-\d{2}-\d{2}$/);
+  await assert.rejects(command('talent_activate',{id:'neun',version:activated.version}),error=>error.code==='PT409');
+  snapshot=(await db.query('select public.archive_public_snapshot() data')).rows[0].data;
+  assert.deepEqual(snapshot.talents.map(t=>[t.name,t.since]),[['CULUA',null],['NEUN',activated.coverage_since]]);
+  const backup=(await db.query('select public.archive_export_backup() data')).rows[0].data;
+  assert.equal(backup.talents.length,3);
+  // A backup made before talents existed has no talent_id on streams.
+  for(const row of backup.streams) delete row.talent_id;
+  await db.query('select public.archive_restore_backup($1::jsonb)',[JSON.stringify(backup)]);
+  const restored=(await db.query("select video_id,talent_id from public.archive_streams where video_id in ('NEUNstream1','CULUAstrm01') order by video_id")).rows;
+  assert.deepEqual(restored.map(r=>r.talent_id),['culua','culua'],'rows without a channel default to CULUA');
+  assert.ok((await db.query("select activation_at from public.archive_talents where id='neun'")).rows[0].activation_at,'restore keeps talent activation');
+  await db.exec('reset role');
+  await db.query("insert into public.archive_streams(video_id,title,stream_date,channel_id,talent_id) values('MEDAstream1','歌枠','2026-12-02','UC0HX1e5jJnhN5Xn0epV2wzA',null)");
+  assert.equal((await db.query("select talent_id from public.archive_streams where video_id='MEDAstream1'")).rows[0].talent_id,'meda');
+});
+test('owner-only receipts stay hidden from non-owners, including restore and talent activation',async()=>{
+  await db.exec('reset role');
+  const qual=(await db.query("select qual from pg_policies where tablename='archive_requests' and policyname='own_request_receipts'")).rows[0].qual;
+  for(const command of ['member_invite','member_revoke','enable_auto_publish','sheet_import','backup_restore','talent_activate']) assert.match(qual,new RegExp(command));
+});

@@ -5,10 +5,9 @@ import { useCallback, useRef, useState } from 'react';
 import { useLanguage } from '@/context/LanguageContext';
 import { usePlayer } from '@/context/PlayerContext';
 import type { GroupedSong } from '@/utils/dataProcessor';
-import { formatTime } from '@/utils/liveHouse/model';
 import { lyricStageCopy } from '@/utils/lyricStage/copy';
 import type { LyricScene } from '@/utils/lyricStage/scenes';
-import { lyricAt } from '@/utils/lyricStage/timeline';
+import { formatTime, lyricAt } from '@/utils/lyricStage/timeline';
 import type { StageRuntime } from '@/utils/lyricStage/wordRain';
 import { songPath } from '@/utils/songLinks';
 

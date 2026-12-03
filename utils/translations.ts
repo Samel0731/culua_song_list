@@ -6,6 +6,7 @@ export interface Translation {
   search_placeholder: string;
   loading: string;
   no_results: string;
+  search_approximate: string;
   nav_home: string;
   nav_songs: string;
   nav_artists: string;
@@ -66,6 +67,7 @@ export interface Translation {
   // 權威描述 (SEO)
   songs_authority_desc_prefix: string;
   songs_authority_desc_suffix: string;
+  songs_talent_empty: string;
   
   // 關於頁面 (About)
   about_title: string;
@@ -127,6 +129,7 @@ export const translations: Record<Language, Translation> = {
     search_placeholder: "搜尋歌名、歌手...",
     loading: "載入中...",
     no_results: "沒有找到相關歌曲",
+    search_approximate: "沒有完全符合的歌曲，以下是拼法相近的結果。",
     nav_home: "首頁",
     nav_songs: "所有歌曲",
     nav_artists: "原唱歌手",
@@ -173,8 +176,9 @@ export const translations: Record<Language, Translation> = {
     focus_next: "切歌",
     focus_time_format: "zh-TW",
     focus_hint_ui: "移動游標顯示控制項",
-    songs_authority_desc_prefix: "以下是本站已整理並公開的 CULUA 歌回紀錄，共",
+    songs_authority_desc_prefix: "以下是本站已整理並公開的 {talent} 歌回紀錄，共",
     songs_authority_desc_suffix: "首。歌單由粉絲整理、經審核後公開，可能仍有缺漏或錯誤，歡迎回報。",
+    songs_talent_empty: "這位藝人目前沒有已公開的歌回紀錄；收錄範圍請見上方說明。",
     about_title: "關於本站",
     about_subtitle: "關於 CULUA 歌回資料庫",
     about_intro_title: "網站簡介",
@@ -226,6 +230,7 @@ export const translations: Record<Language, Translation> = {
     search_placeholder: "曲名、歌手で検索...",
     loading: "読み込み中...",
     no_results: "該当する曲が見つかりません",
+    search_approximate: "完全に一致する曲がないため、表記が近い曲を表示しています。",
     nav_home: "ホーム",
     nav_songs: "全曲リスト",
     nav_artists: "原曲アーティスト",
@@ -272,8 +277,9 @@ export const translations: Record<Language, Translation> = {
     focus_next: "次へ",
     focus_time_format: "ja-JP",
     focus_hint_ui: "カーソルを動かしてコントロールを表示",
-    songs_authority_desc_prefix: "本サイトで整理・公開している CULUA の歌枠記録は",
+    songs_authority_desc_prefix: "本サイトで整理・公開している {talent} の歌枠記録は",
     songs_authority_desc_suffix: "曲です。セトリはファンが整理し、確認後に公開しています。漏れや誤りがあるかもしれません。お気づきの点はお知らせください。",
+    songs_talent_empty: "このタレントの公開済みの歌枠記録はまだありません。収録範囲は上の説明をご覧ください。",
     about_title: "このサイトについて",
     about_subtitle: "CULUA 歌枠データベースについて",
     about_intro_title: "サイト紹介",
@@ -325,6 +331,7 @@ export const translations: Record<Language, Translation> = {
     search_placeholder: "Search songs, artists...",
     loading: "Loading...",
     no_results: "No songs found",
+    search_approximate: "No exact match. Showing songs with similar spelling.",
     nav_home: "Home",
     nav_songs: "All Songs",
     nav_artists: "Original artists",
@@ -372,7 +379,8 @@ export const translations: Record<Language, Translation> = {
     focus_time_format: "en-US",
     focus_hint_ui: "Move cursor to show controls",
     songs_authority_desc_prefix: "This site has compiled and published",
-    songs_authority_desc_suffix: "songs from CULUA's streams. Setlists are compiled by fans and published after review; some may be missing or wrong. Please report anything you notice.",
+    songs_authority_desc_suffix: "songs from {talent} streams. Setlists are compiled by fans and published after review; some may be missing or wrong. Please report anything you notice.",
+    songs_talent_empty: "This talent has no published setlist records yet. See the scope above.",
     about_title: "About",
     about_subtitle: "About CULUA Song Database",
     about_intro_title: "Introduction",

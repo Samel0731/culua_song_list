@@ -2,19 +2,26 @@ import type { Dashboard, Candidate } from '@/utils/archive/types';
 
 export function demoDashboard(): Dashboard {
   return {
-    role: 'editor', streams: [{ video_id: 'DEMOstream1', title: 'Sample 歌枠 · 示範直播', stream_date: '2026-10-10', duration: 3600, scan_status: 'ready', scan_complete: true, last_checked_at: null, last_error: null, version: 1 }],
+    role: 'editor', streams: [{ video_id: 'DEMOstream1', title: 'Sample 歌枠 · 示範直播', stream_date: '2026-10-10', duration: 3600, scan_status: 'ready', scan_complete: true, last_checked_at: null, last_error: null, version: 1, talent_id: 'culua' }, { video_id: 'DEMOstream2', title: 'Sample 歌枠 · 重複候選示範', stream_date: '2026-10-03', duration: 3600, scan_status: 'ready', scan_complete: true, last_checked_at: null, last_error: null, version: 1, talent_id: 'culua' }],
     songs: [{ id: 'demo-song', name: '深海少女', artist: 'ゆうゆ', version: 1 }], aliases: [],
-    candidates: [{ id: 'demo-candidate', video_id: 'DEMOstream1', source_id: null, position: 1, name: '深海少女', artist: 'ゆうゆ', timestamp_seconds: 753, status: 'review', reasons: [], version: 1, human_edited: false }],
-    evidence: [], performances: [], members: [{ id: 'demo-member', user_id: null, email: 'collaborator@example.com', role: 'editor', active: true }], revisions: [], jobs: [], unavailable: [], settings: { auto_publish: false, dry_run_started_at: '2026-10-10' },
+    candidates: [{ id: 'demo-candidate', video_id: 'DEMOstream1', source_id: null, position: 1, name: '深海少女', artist: 'ゆうゆ', timestamp_seconds: 753, status: 'review', reasons: [], version: 1, human_edited: false }, { id: 'demo-duplicate', video_id: 'DEMOstream2', source_id: null, position: 1, name: '深海少女', artist: 'ゆうゆ', timestamp_seconds: 420, status: 'review', reasons: ['曲目存在衝突'], version: 1, human_edited: false }],
+    evidence: [], performances: [{ id: 'demo-performance', video_id: 'DEMOstream2', position: 1, song_id: 'demo-song', timestamp_seconds: 418, song_link: '', published: true, version: 1 }], members: [{ id: 'demo-member', user_id: null, email: 'collaborator@example.com', role: 'editor', active: true }], talents: [{ id: 'culua', name: 'CULUA', channel_id: 'UCn1Zf28m6WbhMDjMjdIjOIA', activation_at: '2026-10-10T00:00:00Z', coverage_since: null, version: 1 }, { id: 'neun', name: 'NEUN', channel_id: 'UCFWD2vvDJqjimIzhjEvogNQ', activation_at: null, coverage_since: null, version: 1 }, { id: 'meda', name: 'MEDA', channel_id: 'UC0HX1e5jJnhN5Xn0epV2wzA', activation_at: null, coverage_since: null, version: 1 }],
+    revisions: [], jobs: [], unavailable: [], settings: { auto_publish: false, dry_run_started_at: '2026-10-10' },
   };
 }
 // This adapter is deliberately in-memory. No fetch, OAuth or storage calls.
 export function demoCommand(data: Dashboard, command: string, input: Record<string, unknown>) {
   if (command === 'stream_save') {
     const old = data.streams.find(s => s.video_id === input.video_id);
-    const stream = { video_id: String(input.video_id), title: String(input.title), stream_date: String(input.stream_date), duration: input.duration as number | null, version: (old?.version || 0) + 1, scan_status: 'ready', scan_complete: true, last_checked_at: null, last_error: null };
+    const stream = { video_id: String(input.video_id), title: String(input.title), stream_date: String(input.stream_date), duration: input.duration as number | null, version: (old?.version || 0) + 1, scan_status: 'ready', scan_complete: true, last_checked_at: null, last_error: null, talent_id: String(input.talent_id || old?.talent_id || 'culua') };
     data.streams = [...data.streams.filter(s => s.video_id !== input.video_id), stream];
     return stream;
+  } else if (command === 'talent_activate') {
+    const talent = data.talents?.find(t => t.id === input.id);
+    if (!talent || talent.activation_at || talent.version !== input.version) throw Object.assign(new Error('Version conflict'), { status: 409 });
+    const now = new Date();
+    Object.assign(talent, { activation_at: now.toISOString(), coverage_since: new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Taipei' }).format(now), version: talent.version + 1 });
+    return { ...talent };
   } else if (command === 'candidate_save') {
     const old = data.candidates.find(c => c.id === input.id);
     const candidate = { ...old, ...input, id: String(input.id), status: 'review', source_id: old?.source_id || null, reasons: [], human_edited: true, version: (old?.version || 0) + 1 } as Candidate;
