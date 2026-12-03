@@ -7,7 +7,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import type { PlaybackSample } from '@/context/PlayerContext';
 import { videoId } from '@/utils/featuredWorks';
-import { disposeObject } from '@/utils/liveHouse/characters';
+import { disposeObject } from '@/utils/lyricStage/dispose';
 import { clamp, ease, motifBuilders, random, smooth } from './motifs';
 import { rainCharacters, type LyricScene } from './scenes';
 import { beatAt, bulletTimeAt, chapterAt, chapterStarts, entranceFor, keyLines, laserPatternAt, litWindowsAt, lyricAt, lyricBlock, lyricFit, titleLineSeconds, type Entrance } from './timeline';

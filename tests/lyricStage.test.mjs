@@ -32,13 +32,12 @@ function load(file) {
 }
 const scenes = load('utils/lyricStage/scenes.ts');
 const timeline = load('utils/lyricStage/timeline.ts');
-const { youtubeUrl } = load('utils/liveHouse/model.ts');
 
 test('lyric scenes use Japanese lyrics at ordered MV times, link official videos, and have copy in every language', () => {
   const names = scenes.lyricScenes.map(s => s.songName);
   assert.equal(new Set(names).size, names.length);
   for (const scene of scenes.lyricScenes) {
-    assert.equal(youtubeUrl(scene.officialVideoUrl), scene.officialVideoUrl);
+    assert.match(scene.officialVideoUrl, /^https:\/\/www\.youtube\.com\/watch\?v=[A-Za-z0-9_-]{11}$/);
     assert.ok(scene.zones.length >= 1);
     assert.equal(new Set(scene.zones.map(z => z.id)).size, scene.zones.length);
     for (const [i, line] of scene.lyrics.entries()) {
@@ -257,6 +256,35 @@ test('the stage plays the MV as its official work, so Next stays among the origi
   assert.equal(player.currentVersion.songLink, work.sourceUrl);
   await act(async () => player.playNext());
   assert.equal(player.currentSong.songName, 'Next original', 'Next moves to the next official work, not an archive cover');
+});
+
+test('shuffle from the stage MV does not pick the same MV again, nor a refreshed copy of the current song', async t => {
+  const { PlayerProvider, usePlayer } = load('context/PlayerContext.tsx');
+  const { LanguageProvider } = load('context/LanguageContext.tsx');
+  const LyricWorld = load('app/stage/[name]/LyricWorld.tsx').default;
+  const scene = scenes.lyricScenes[0];
+  const work = { sourceUrl: 'https://rkmusic.jp/release/onaji/', videoUrl: 'https://youtu.be/8nv2z9xC2CM' };
+  const original = (songName, streamUrl, sourceUrl) => ({ songName, artist: 'CULUA', versions: [{ date: '', streamUrl, streamTitle: songName, timestamp: '0:00', timestampSeconds: 0, songLink: sourceUrl }] });
+  const originals = [original('同じ夜にいよう MV', work.videoUrl, work.sourceUrl), original('Other original', 'https://youtu.be/other000000', 'https://rkmusic.jp/release/other/')];
+  const cover = name => ({ songName: name, artist: 'Other', versions: [{ date: '2026-01-01', streamUrl: `https://youtu.be/${name}`, streamTitle: 'stream', timestamp: '1:00', timestampSeconds: 60, songLink: `https://youtu.be/${name}&t=60s` }] });
+  t.mock.method(Math, 'random', () => 0);
+  let player;
+  function Probe() { player = usePlayer(); return null; }
+  await act(async () => root.render(React.createElement(LanguageProvider, null,
+    React.createElement(PlayerProvider, { initialSongs: [cover('A'), cover('B')], initialOriginals: originals }, React.createElement(Probe),
+      React.createElement(LyricWorld, { scene, hasSongPage: false, officialWork: work, fontFamily: 'serif' })))));
+  await act(async () => new Promise(resolve => setImmediate(resolve)));
+  await act(async () => document.querySelector('.ls-mv').click());
+  await act(async () => { player.toggleMode(); player.toggleMode(); });
+  assert.equal(player.playMode, 'shuffle');
+  await act(async () => player.playNext());
+  assert.equal(player.currentSong.songName, 'Other original', 'the stage MV is the current song even though it is a different object');
+
+  // An archive refresh replaces song objects; the playing song must still count as current.
+  await act(async () => player.playSong(player.allSongs[0]));
+  await act(async () => player.refreshSongs([cover('A'), cover('B')]));
+  await act(async () => player.playNext());
+  assert.equal(player.currentSong.songName, 'B');
 });
 
 test('the player clock reads the registered YouTube player and treats a destroyed one as nothing playing', async () => {

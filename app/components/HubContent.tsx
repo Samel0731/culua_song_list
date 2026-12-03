@@ -1,8 +1,8 @@
 'use client';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
-import { ArrowUpRight, Music2, CalendarDays, Search, Play, Sparkles } from 'lucide-react';
+import { useState, type PointerEvent } from 'react';
+import { ArrowUpRight, Music2, CalendarDays, Search, Play, Sparkles, Newspaper, Disc3, Heart, type LucideIcon } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageContext';
 import { usePlayer } from '@/context/PlayerContext';
 import { hubCopy } from '@/utils/hubCopy';
@@ -13,8 +13,19 @@ import FanPostEmbed from './FanPostEmbed';
 import TalentFilter from './TalentFilter';
 import Image from 'next/image';
 import { talents } from '@/utils/talents';
+import { matchesText } from '@/utils/searchText';
 
 type View = 'home' | 'news' | 'works' | 'timeline' | 'fanart';
+// Cards light up where the mouse is: one delegated handler sets each card's --mx/--my for its CSS spotlight.
+const glowCards = '.news-card, .release-card, .hub-search-box';
+function spotlight(event: PointerEvent<HTMLElement>) {
+  if (event.pointerType !== 'mouse' || !(event.target instanceof Element)) return;
+  const card = event.target.closest<HTMLElement>(glowCards);
+  if (!card) return;
+  const box = card.getBoundingClientRect();
+  card.style.setProperty('--mx', `${event.clientX - box.left}px`);
+  card.style.setProperty('--my', `${event.clientY - box.top}px`);
+}
 export default function HubContent({ data, view, today }: { data: Content; view: View; today: string }) {
   const { lang } = useLanguage(); const c = hubCopy[lang];
   const router = useRouter();
@@ -26,24 +37,25 @@ export default function HubContent({ data, view, today }: { data: Content; view:
   const upcoming = data.timeline.filter(e => e.kind === 'event' && e.date >= today).sort((a, b) => a.date.localeCompare(b.date));
   const failed = (section: Parameters<typeof unavailable>[1], talent = artist) => unavailable(data.sources, section, talent, kind);
   const culuaWorks = data.works.filter(w => w.artists.includes('CULUA'));
-  const works = worksBy(data.works, artist).filter(w => w.title.toLowerCase().includes(query.toLowerCase())).sort((a, b) => sort === 'name' ? a.title.localeCompare(b.title, lang) : (b.releaseDate || '').localeCompare(a.releaseDate || ''));
+  const works = worksBy(data.works, artist).filter(w => matchesText(query, w.title)).sort((a, b) => sort === 'name' ? a.title.localeCompare(b.title, lang) : (b.releaseDate || '').localeCompare(a.releaseDate || ''));
   const timeline = data.timeline.filter(e => (period === 'upcoming' ? e.date >= today : e.date < today) && (kind === 'all' || e.kind === kind) && (artist === 'all' || e.artists.some(a => a === artist))).sort((a, b) => period === 'upcoming' ? a.date.localeCompare(b.date) : b.date.localeCompare(a.date));
-  if (view === 'home') return <main className="hub-page">
+  if (view === 'home') return <main className="hub-page" onPointerMove={spotlight}>
     <section className="hub-hero">
-      <div><p className="eyebrow">CULUA / FAN ARCHIVE</p><h1>{c.tagline}</h1><p>{c.intro}</p><span className="unofficial-label">{c.unofficial}</span></div>
+      <div className="hero-beams" aria-hidden="true"><span/><span/><span/></div>
+      <div><p className="eyebrow">CULUA / FAN ARCHIVE</p><h1 className="shimmer-text">{c.tagline}</h1><p>{c.intro}</p><span className="unofficial-label">{c.unofficial}</span></div>
       <div className="hub-search-box"><Music2 size={28}/><h2>{c.archive}</h2><form action="/songs" onSubmit={event => { event.preventDefault(); const q = String(new FormData(event.currentTarget).get('q') || ''); router.push(`/songs?q=${encodeURIComponent(q)}`); }}><label className="sr-only" htmlFor="home-search">{c.search}</label><div className="hub-search"><input id="home-search" name="q" placeholder={c.search}/><button aria-label={c.search}><Search size={20}/></button></div></form><Link href="/songs">{c.songs}<ArrowUpRight size={16}/></Link></div>
     </section>
     <div className="hub-overview">
-      <section className="hub-section"><Heading title={c.news} label="01 / NEWS" href="/news"/><NewsList items={data.news.slice(0, 3)} failed={failed('news')}/></section>
-      <section className="hub-section coming-up"><Heading title={c.upcomingTitle} label="02 / EVENTS" href="/timeline"/><EventList items={upcoming.slice(0, 3)} empty={failed('events') ? c.unavailable : c.noUpcoming}/><p className="subtle">{c.zone}</p></section>
+      <section className="hub-section"><Heading title={c.news} label="01 / NEWS" href="/news" icon={Newspaper}/><NewsList items={data.news.slice(0, 3)} failed={failed('news')}/></section>
+      <section className="hub-section coming-up"><Heading title={c.upcomingTitle} label="02 / EVENTS" href="/timeline" icon={CalendarDays}/><EventList items={upcoming.slice(0, 3)} empty={failed('events') ? c.unavailable : c.noUpcoming}/><p className="subtle">{c.zone}</p></section>
     </div>
-    <section className="hub-section"><Heading title={c.curated} label="03 / ORIGINAL MUSIC" href="/discography"/><div className="hub-work-grid">{selectWorks(culuaWorks, data.selections).slice(0, 4).map(w => <ReleaseCard key={w.id} work={w}/>)}</div>{!culuaWorks.length && <Empty failed={failed('works', 'CULUA')}/>}</section>
-    {data.fanPosts.length > 0 && <section className="hub-section"><Heading title={c.fanart} label="04 / COMMUNITY" href="/fanart"/><FanList data={data} limit={3} artist="all" failed={failed('fanart')}/></section>}
+    <section className="hub-section"><Heading title={c.curated} label="03 / ORIGINAL MUSIC" href="/discography" icon={Disc3}/><div className="hub-work-grid">{selectWorks(culuaWorks, data.selections).slice(0, 4).map(w => <ReleaseCard key={w.id} work={w}/>)}</div>{!culuaWorks.length && <Empty failed={failed('works', 'CULUA')}/>}</section>
+    {data.fanPosts.length > 0 && <section className="hub-section"><Heading title={c.fanart} label="04 / COMMUNITY" href="/fanart" icon={Heart}/><FanList data={data} limit={3} artist="all" failed={failed('fanart')}/></section>}
     <Sources sources={data.sources}/>
   </main>;
   const title = view === 'news' ? c.news : view === 'works' ? c.works : view === 'timeline' ? c.events : c.fanart;
   const intro = view === 'news' ? c.newsIntro : view === 'works' ? c.worksIntro : view === 'timeline' ? c.eventIntro : c.fanIntro;
-  return <main className="hub-page hub-detail"><header className="hub-page-heading"><p className="eyebrow">CULUA / {view.toUpperCase()}</p><h1>{title}</h1><p>{intro}</p></header>
+  return <main className="hub-page hub-detail" onPointerMove={spotlight}><header className="hub-page-heading"><p className="eyebrow">CULUA / {view.toUpperCase()}</p><h1>{title}</h1><p>{intro}</p></header>
     {view === 'news' && <><TalentFilter value={artist} onChange={setArtist}/><NewsList items={data.news.filter(n => artist === 'all' || n.artists.some(a => a === artist))} failed={failed('news')}/></>}
     {view === 'works' && <><div className="hub-filters"><TalentFilter value={artist} onChange={setArtist}/><label className="hub-search"><Search size={18}/><input aria-label={c.search} placeholder={c.search} value={query} onChange={e => setQuery(e.target.value)}/></label><select aria-label={c.works} value={sort} onChange={e => setSort(e.target.value as typeof sort)}><option value="date">{c.latest}</option><option value="name">A–Z</option></select></div>{artist !== 'CULUA' && <p className="subtle">{c.setlistScope}</p>}<div className="hub-work-grid">{works.map(w => <ReleaseCard key={w.id} work={w}/>)}</div>{!works.length && <Empty failed={failed('works')}/>}</>}
     {view === 'timeline' && <><div className="hub-filters"><div className="hub-tabs">{(['upcoming', 'history'] as const).map(p => <button key={p} aria-pressed={period === p} onClick={() => setPeriod(p)}>{c[p]}</button>)}</div><TalentFilter value={artist} onChange={setArtist}/><select aria-label={c.events} value={kind} onChange={e => setKind(e.target.value as typeof kind)}><option value="all">{c.every}</option><option value="event">{c.event}</option><option value="release">{c.release}</option></select></div><p className="subtle">{c.zone}</p><EventList items={timeline} empty={failed('timeline') ? c.unavailable : period === 'upcoming' ? c.noUpcoming : c.empty}/></>}
@@ -51,9 +63,9 @@ export default function HubContent({ data, view, today }: { data: Content; view:
     <Sources sources={data.sources.filter(s => view === 'news' ? s.name.includes('News') : view === 'works' ? !s.name.includes('News') && !s.name.startsWith('X') : view === 'fanart' ? s.name.startsWith('X') : !s.name.includes('Selection'))}/>
   </main>;
 }
-function Heading({ title, label, href }: { title: string; label: string; href: string }) {
+function Heading({ title, label, href, icon: Icon }: { title: string; label: string; href: string; icon: LucideIcon }) {
   const { lang } = useLanguage();
-  return <div className="hub-heading"><div><p className="eyebrow">{label}</p><h2>{title}</h2></div><Link href={href}>{hubCopy[lang].all}<ArrowUpRight size={16}/></Link></div>;
+  return <div className="hub-heading"><div><p className="eyebrow"><Icon size={13} aria-hidden="true"/>{label}</p><h2>{title}</h2></div><Link href={href}>{hubCopy[lang].all}<ArrowUpRight size={16}/></Link></div>;
 }
 function Empty({ failed = false }: { failed?: boolean }) { const { lang } = useLanguage(); return <p className="hub-empty">{failed ? hubCopy[lang].unavailable : hubCopy[lang].empty}</p>; }
 function NewsList({ items, failed }: { items: NewsItem[]; failed: boolean }) {

@@ -19,6 +19,13 @@
           "expect": "header a.brand[href='/']"
         },
         {
+          "expect": ".hub-hero .hero-beams[aria-hidden=true]",
+          "state": "attached"
+        },
+        {
+          "expect": ".hub-hero h1.shimmer-text"
+        },
+        {
           "expect": "link[rel=canonical]",
           "state": "attached"
         },
@@ -29,10 +36,6 @@
         {
           "expect": "footer.site-footer a[href='/admin']",
           "state": "attached"
-        },
-        {
-          "expect": "header a[href='/live-house']",
-          "state": "detached"
         },
         {
           "expect": "header a[href='/fanart']",
@@ -74,6 +77,48 @@
         },
         {
           "screenshot": "songs-list"
+        }
+      ]
+    },
+    {
+      "id": "songs-search",
+      "names": {
+        "zh": "歌曲搜尋（假名、全形、拼錯）",
+        "ja": "曲検索（かな・全角・表記ゆれ）",
+        "en": "song search (kana, full-width, typos)"
+      },
+      "steps": [
+        {
+          "goto": "/songs?q=よるしか"
+        },
+        {
+          "expect": ".songs-all-content .grid > button",
+          "text": "ヨルシカ"
+        },
+        {
+          "expect": ".songs-all-content [role=status]",
+          "state": "detached"
+        },
+        {
+          "goto": "/songs?q=ＹＯＡＳＯＢＩ"
+        },
+        {
+          "expect": ".songs-all-content .grid > button",
+          "text": "YOASOBI"
+        },
+        {
+          "goto": "/songs?q=yoasbi"
+        },
+        {
+          "expect": ".songs-all-content [role=status]",
+          "text": "拼法相近"
+        },
+        {
+          "expect": ".songs-all-content .grid > button",
+          "text": "YOASOBI"
+        },
+        {
+          "screenshot": "songs-search"
         }
       ]
     },
@@ -211,10 +256,6 @@
         {
           "expect": ".player-bar .transport button",
           "min": 3
-        },
-        {
-          "expect": "a.player-original",
-          "state": "attached"
         },
         {
           "screenshot": "player"
@@ -491,29 +532,6 @@
       ]
     },
     {
-      "id": "live-house",
-      "names": {
-        "zh": "Live House",
-        "ja": "ライブハウス",
-        "en": "live house stage"
-      },
-      "steps": [
-        {
-          "goto": "/live-house"
-        },
-        {
-          "expect": ".lh-header h1"
-        },
-        {
-          "expect": "meta[name=robots][content*=noindex]",
-          "state": "attached"
-        },
-        {
-          "screenshot": "live-house"
-        }
-      ]
-    },
-    {
       "id": "lyric-stage",
       "names": {
         "zh": "歌詞舞台",
@@ -654,7 +672,11 @@
           "click": ".ls-start"
         },
         {
-          "expect": ".ls-play"
+          "expect": "aside.stage-player .player-bar"
+        },
+        {
+          "expect": ".player-track strong",
+          "text": "同じ夜にいよう"
         },
         {
           "screenshot": "lyric-stage-playing"
