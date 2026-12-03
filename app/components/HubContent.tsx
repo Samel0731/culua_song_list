@@ -10,6 +10,7 @@ import type { HubContent as Content, NewsItem, OfficialWork, TimelineItem, Sourc
 import { mvSongName, selectWorks, unavailable, worksBy } from '@/utils/contentSelectors';
 import { videoId } from '@/utils/featuredWorks';
 import FanPostEmbed from './FanPostEmbed';
+import TalentFilter from './TalentFilter';
 import Image from 'next/image';
 import { talents } from '@/utils/talents';
 
@@ -43,16 +44,12 @@ export default function HubContent({ data, view, today }: { data: Content; view:
   const title = view === 'news' ? c.news : view === 'works' ? c.works : view === 'timeline' ? c.events : c.fanart;
   const intro = view === 'news' ? c.newsIntro : view === 'works' ? c.worksIntro : view === 'timeline' ? c.eventIntro : c.fanIntro;
   return <main className="hub-page hub-detail"><header className="hub-page-heading"><p className="eyebrow">CULUA / {view.toUpperCase()}</p><h1>{title}</h1><p>{intro}</p></header>
-    {view === 'news' && <><ArtistFilter value={artist} onChange={setArtist}/><NewsList items={data.news.filter(n => artist === 'all' || n.artists.some(a => a === artist))} failed={failed('news')}/></>}
-    {view === 'works' && <><div className="hub-filters"><ArtistFilter value={artist} onChange={setArtist}/><label className="hub-search"><Search size={18}/><input aria-label={c.search} placeholder={c.search} value={query} onChange={e => setQuery(e.target.value)}/></label><select aria-label={c.works} value={sort} onChange={e => setSort(e.target.value as typeof sort)}><option value="date">{c.latest}</option><option value="name">A–Z</option></select></div>{artist !== 'CULUA' && <p className="subtle">{c.setlistScope}</p>}<div className="hub-work-grid">{works.map(w => <ReleaseCard key={w.id} work={w}/>)}</div>{!works.length && <Empty failed={failed('works')}/>}</>}
-    {view === 'timeline' && <><div className="hub-filters"><div className="hub-tabs">{(['upcoming', 'history'] as const).map(p => <button key={p} aria-pressed={period === p} onClick={() => setPeriod(p)}>{c[p]}</button>)}</div><ArtistFilter value={artist} onChange={setArtist}/><select aria-label={c.events} value={kind} onChange={e => setKind(e.target.value as typeof kind)}><option value="all">{c.every}</option><option value="event">{c.event}</option><option value="release">{c.release}</option></select></div><p className="subtle">{c.zone}</p><EventList items={timeline} empty={failed('timeline') ? c.unavailable : period === 'upcoming' ? c.noUpcoming : c.empty}/></>}
-    {view === 'fanart' && <><ArtistFilter value={artist} onChange={setArtist}/><FanList data={{ ...data, fanPosts: data.fanPosts.filter(p => artist === 'all' || p.artists.some(a => a === artist)) }} artist={artist} failed={failed('fanart')}/></>}
+    {view === 'news' && <><TalentFilter value={artist} onChange={setArtist}/><NewsList items={data.news.filter(n => artist === 'all' || n.artists.some(a => a === artist))} failed={failed('news')}/></>}
+    {view === 'works' && <><div className="hub-filters"><TalentFilter value={artist} onChange={setArtist}/><label className="hub-search"><Search size={18}/><input aria-label={c.search} placeholder={c.search} value={query} onChange={e => setQuery(e.target.value)}/></label><select aria-label={c.works} value={sort} onChange={e => setSort(e.target.value as typeof sort)}><option value="date">{c.latest}</option><option value="name">A–Z</option></select></div>{artist !== 'CULUA' && <p className="subtle">{c.setlistScope}</p>}<div className="hub-work-grid">{works.map(w => <ReleaseCard key={w.id} work={w}/>)}</div>{!works.length && <Empty failed={failed('works')}/>}</>}
+    {view === 'timeline' && <><div className="hub-filters"><div className="hub-tabs">{(['upcoming', 'history'] as const).map(p => <button key={p} aria-pressed={period === p} onClick={() => setPeriod(p)}>{c[p]}</button>)}</div><TalentFilter value={artist} onChange={setArtist}/><select aria-label={c.events} value={kind} onChange={e => setKind(e.target.value as typeof kind)}><option value="all">{c.every}</option><option value="event">{c.event}</option><option value="release">{c.release}</option></select></div><p className="subtle">{c.zone}</p><EventList items={timeline} empty={failed('timeline') ? c.unavailable : period === 'upcoming' ? c.noUpcoming : c.empty}/></>}
+    {view === 'fanart' && <><TalentFilter value={artist} onChange={setArtist}/><FanList data={{ ...data, fanPosts: data.fanPosts.filter(p => artist === 'all' || p.artists.some(a => a === artist)) }} artist={artist} failed={failed('fanart')}/></>}
     <Sources sources={data.sources.filter(s => view === 'news' ? s.name.includes('News') : view === 'works' ? !s.name.includes('News') && !s.name.startsWith('X') : view === 'fanart' ? s.name.startsWith('X') : !s.name.includes('Selection'))}/>
   </main>;
-}
-function ArtistFilter({ value, onChange }: { value: string; onChange: (value: string) => void }) {
-  const { lang } = useLanguage(); const c = hubCopy[lang];
-  return <select className="artist-filter" aria-label={c.talent} value={value} onChange={e => onChange(e.target.value)}><option value="all">{c.every}</option>{talents.map(talent => <option key={talent.name} value={talent.name}>{talent.name}（{talent.reading}）</option>)}</select>;
 }
 function Heading({ title, label, href }: { title: string; label: string; href: string }) {
   const { lang } = useLanguage();

@@ -5,7 +5,7 @@ import {parseSetlist,parseTimestamp,reconcileSetlists,videoIdFromUrl,validateIma
 import {parseSheet,groupSheetRows} from '../utils/archive/sheet.mjs';
 import {encryptBackup,decryptBackup} from '../utils/archive/backup.mjs';
 import {youtubeClient,YouTubeError,BudgetExceeded,isoDuration} from '../utils/archive/youtube.mjs';
-import {checkStreamVideo,scanFailure,StreamProblem} from '../utils/archive/worker.mjs';
+import {checkStreamVideo,isSingingStream,scanFailure,StreamProblem} from '../utils/archive/worker.mjs';
 const fixtures=JSON.parse(await readFile(new URL('./fixtures/culua-comments.json',import.meta.url)));
 const catalogFor=comments=>parseSetlist(comments[0].text).map((s,i)=>({...s,id:`song-${i}`}));
 
@@ -98,4 +98,21 @@ test('a stream that cannot be scanned stops its own retry instead of failing eve
   // Quota, network and server failures still fail the run and leave the retry untouched.
   for(const error of [new YouTubeError('YouTube 403: quotaExceeded','quotaExceeded',403),new YouTubeError('YouTube 503: backendError','backendError',503),new Error('fetch failed')])
     assert.deepEqual(scanFailure(error),{status:'error',retry:null,fails:true,warn:false});
+});
+test('each talent has its own singing-stream title rule; Shorts and premieres are excluded by length',()=>{
+  const video=(channelId,title,{duration='PT1H30M',ended=true}={})=>({snippet:{channelId,title},contentDetails:{duration},liveStreamingDetails:ended?{actualEndTime:'2026-12-01T15:00:00Z'}:{}});
+  const neun='UCFWD2vvDJqjimIzhjEvogNQ',meda='UC0HX1e5jJnhN5Xn0epV2wzA',culua='UCn1Zf28m6WbhMDjMjdIjOIA';
+  assert.equal(isSingingStream(video(neun,'[ SINGING ] 神にちわ～ [ NEUN ]'),'neun'),true);
+  assert.equal(isSingingStream(video(neun,'[SINGING] レツゴー'),'neun'),true);
+  assert.equal(isSingingStream(video(neun,'此処 / のあ - Cover【NEUN / RK Music】'),'neun'),false,'covers are not streams');
+  assert.equal(isSingingStream(video(meda,'【#歌枠】れべるあ～っぷ！！！【MEDA / RK Music】'),'meda'),true);
+  assert.equal(isSingingStream(video(meda,'【#色づく夜の歌枠リレー】染脳！【MEDA / RK Music】'),'meda'),true);
+  assert.equal(isSingingStream(video(meda,'【生歌】#歌枠 切り抜き #Shorts',{duration:'PT58S'}),'meda'),false,'a Short is too short');
+  assert.equal(isSingingStream(video(meda,'【#歌枠】予定',{ended:false}),'meda'),false,'not ended yet');
+  assert.equal(isSingingStream(video(meda,'【#歌枠】ちょうど20分',{duration:'PT20M'}),'meda'),true);
+  assert.equal(isSingingStream(video(meda,'【#歌枠】19分59秒',{duration:'PT19M59S'}),'meda'),false);
+  assert.equal(isSingingStream(video(neun,'【#歌枠】'),'meda'),false,'another talent channel');
+  assert.equal(isSingingStream(video(culua,'【歌枠】新曲出ました｜Culua′s PlayList 31【CULUA】'),'culua'),true);
+  assert.equal(isSingingStream(video(culua,'[ SINGING ] x'),'culua'),false);
+  assert.equal(isSingingStream(video(culua,'【歌枠】'),'unknown'),false);
 });
