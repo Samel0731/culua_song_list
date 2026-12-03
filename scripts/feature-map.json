@@ -38,10 +38,6 @@
           "state": "attached"
         },
         {
-          "expect": "header a[href='/live-house']",
-          "state": "detached"
-        },
-        {
           "expect": "header a[href='/fanart']",
           "state": "detached"
         },
@@ -260,14 +256,6 @@
         {
           "expect": ".player-bar .transport button",
           "min": 3
-        },
-        {
-          "expect": "a.player-original",
-          "state": "attached"
-        },
-        {
-          "expect": "a.player-original",
-          "state": "hidden"
         },
         {
           "screenshot": "player"
@@ -540,29 +528,6 @@
         },
         {
           "screenshot": "about"
-        }
-      ]
-    },
-    {
-      "id": "live-house",
-      "names": {
-        "zh": "Live House",
-        "ja": "ライブハウス",
-        "en": "live house stage"
-      },
-      "steps": [
-        {
-          "goto": "/live-house"
-        },
-        {
-          "expect": ".lh-header h1"
-        },
-        {
-          "expect": "meta[name=robots][content*=noindex]",
-          "state": "attached"
-        },
-        {
-          "screenshot": "live-house"
         }
       ]
     },

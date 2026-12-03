@@ -32,13 +32,12 @@ function load(file) {
 }
 const scenes = load('utils/lyricStage/scenes.ts');
 const timeline = load('utils/lyricStage/timeline.ts');
-const { youtubeUrl } = load('utils/liveHouse/model.ts');
 
 test('lyric scenes use Japanese lyrics at ordered MV times, link official videos, and have copy in every language', () => {
   const names = scenes.lyricScenes.map(s => s.songName);
   assert.equal(new Set(names).size, names.length);
   for (const scene of scenes.lyricScenes) {
-    assert.equal(youtubeUrl(scene.officialVideoUrl), scene.officialVideoUrl);
+    assert.match(scene.officialVideoUrl, /^https:\/\/www\.youtube\.com\/watch\?v=[A-Za-z0-9_-]{11}$/);
     assert.ok(scene.zones.length >= 1);
     assert.equal(new Set(scene.zones.map(z => z.id)).size, scene.zones.length);
     for (const [i, line] of scene.lyrics.entries()) {
