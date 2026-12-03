@@ -2,6 +2,7 @@
 
 import React, { useMemo, useState, useEffect } from 'react';
 import { usePlayer } from '@/context/PlayerContext';
+import { songsBy } from '@/utils/talentScope';
 import { useLanguage } from '@/context/LanguageContext';
 import { translations } from '@/utils/translations';
 import {
@@ -84,9 +85,10 @@ const StatsSkeleton = () => (
   </div>
 );
 
-export default function StatsPage() {
+export default function StatsPage({ talent = 'all' }: { talent?: string }) {
   const { t } = useLanguage();
-  const { allSongs, loading } = usePlayer();
+  const { allSongs: everySong, loading } = usePlayer();
+  const allSongs = useMemo(() => songsBy(everySong, talent), [everySong, talent]);
   const [isMounted, setIsMounted] = useState(false);
   const [userStartDate, setUserStartDate] = useState("");
   const [userEndDate, setUserEndDate] = useState("");
@@ -178,6 +180,7 @@ export default function StatsPage() {
   const currentYear = new Date().getFullYear();
   const lastYear = currentYear - 1;
 
+  if (isMounted && !loading && everySong.length && !allSongs.length) return <p className="p-8 text-center text-slate-400">{t.songs_talent_empty}</p>;
   if (!isMounted || loading || !stats) return <StatsSkeleton />;
 
   return (

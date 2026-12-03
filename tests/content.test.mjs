@@ -4,10 +4,13 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import { createRequire } from 'node:module';
 import ts from 'typescript';
+import { fileURLToPath } from 'node:url';
 const require = createRequire(import.meta.url);
+// Relative imports resolve from utils/, like the compiled module would.
+const local = name => name.startsWith('@/utils/') ? load(name.slice(8)) : require(name.startsWith('.') ? fileURLToPath(new URL(name, new URL('../utils/', import.meta.url))) : name);
 function load(name) {
   const code = ts.transpileModule(fs.readFileSync(new URL(`../utils/${name}.ts`, import.meta.url), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: true } }).outputText;
-  const module = { exports: {} }; vm.runInThisContext(`(function(require,module,exports){${code}\n})`)(require, module, module.exports); return module.exports;
+  const module = { exports: {} }; vm.runInThisContext(`(function(require,module,exports){${code}\n})`)(local, module, module.exports); return module.exports;
 }
 const p = load('contentParsers');
 const { selectWorks, worksBy, mvSongName } = load('contentSelectors');
@@ -40,11 +43,15 @@ test('event cast and date are read from heading sections as well as table rows',
   assert.deepEqual(p.eventPerformers('<main><h1>Live</h1><h3>出演者</h3><p>HACHI<br>XIDEN</p></main>'), []);
   assert.throws(() => p.eventPerformers('<html>layout changed</html>'));
 });
-test('channel feed lists singing streams by the worker title rule and keeps the feed size for scope', () => {
-  const entry = (title, id, channel = 'UCn1Zf28m6WbhMDjMjdIjOIA') => `<entry><title>${title}</title><yt:videoId>${id}</yt:videoId><yt:channelId>${channel}</yt:channelId></entry>`;
+test('each talent channel feed lists singing streams by that talent title rule, with publish time and feed size', () => {
+  const entry = (title, id, channel = 'UCn1Zf28m6WbhMDjMjdIjOIA') => `<entry><title>${title}</title><yt:videoId>${id}</yt:videoId><yt:channelId>${channel}</yt:channelId><published>2026-12-01T03:00:27+00:00</published></entry>`;
   const xml = `<feed xmlns:yt="http://www.youtube.com/xml/schemas/2015"><title>CULUA</title>${entry('【AceeeZ主催歌枠リレー】うたいます', '_BXHlP4-C54')}${entry('CULUA「同じ夜にいよう」Official Music Video', '8nv2z9xC2CM')}${entry('【歌枠】fake', 'aaaaaaaaaaa', 'other')}</feed>`;
-  assert.deepEqual(p.parseChannelStreams(xml), { status: 'ready', feedSize: 3, streams: [{ videoId: '_BXHlP4-C54', title: '【AceeeZ主催歌枠リレー】うたいます' }] });
+  assert.deepEqual(p.parseChannelStreams(xml), { status: 'ready', talent: 'CULUA', feedSize: 3, streams: [{ videoId: '_BXHlP4-C54', title: '【AceeeZ主催歌枠リレー】うたいます', published: '2026-12-01T03:00:27+00:00' }] });
   assert.throws(() => p.parseChannelStreams('<feed><title>Other</title></feed>'));
+  const neun = 'UCFWD2vvDJqjimIzhjEvogNQ';
+  const neunXml = `<feed xmlns:yt="http://www.youtube.com/xml/schemas/2015"><title>NEUN</title>${entry('[ SINGING ] 神にちわ～ [ NEUN ]', 'NEUNsing001', neun)}${entry('此処 / のあ - Cover【NEUN / RK Music】', 'NEUNcover01', neun)}</feed>`;
+  assert.deepEqual(p.parseChannelStreams(neunXml, 'neun').streams.map(s => s.videoId), ['NEUNsing001']);
+  assert.throws(() => p.parseChannelStreams(neunXml), 'a feed is only read as the talent it belongs to');
 });
 test('dates validate actual calendar values without inventing a day from a year', () => {
   assert.equal(p.dateFromText('2026年2月30日'), null);
@@ -102,4 +109,17 @@ test('works filter by cohort talent and credit the performing talent, not CULUA 
   assert.equal(mvSongName('NEUN×MEDA「Duet」Official Music Video', work('mn', ['NEUN', 'MEDA'], 'Duet')), 'Duet');
   assert.equal(mvSongName('MEDA「Keep CULUA」', work('m', ['MEDA'], 'x')), 'Keep CULUA');
   assert.equal(mvSongName('Official Music Video', work('c', ['CULUA'], 'Fallback')), 'Fallback');
+});
+test('talent scope keeps each version with its singer and states coverage per talent', () => {
+  const { songsBy, singersOf, coverageLines } = load('talentScope');
+  const v = (talent, date) => ({ date, streamUrl: 'https://www.youtube.com/watch?v=GzB_HSosjw8', streamTitle: 'x', timestamp: '1:00', timestampSeconds: 60, songLink: '', ...(talent ? { talent } : {}) });
+  const songs = [{ songName: 'Lemon', artist: '米津玄師', versions: [v(undefined, '2026-01-01'), v('NEUN', '2026-12-03')] }, { songName: '群青', artist: 'YOASOBI', versions: [v('MEDA', '2026-12-04')] }];
+  assert.deepEqual(songsBy(songs, 'CULUA').map(s => [s.songName, s.versions.length]), [['Lemon', 1]], 'versions without a talent are CULUA');
+  assert.deepEqual(songsBy(songs, 'NEUN').map(s => s.songName), ['Lemon']);
+  assert.equal(songsBy(songs, 'all'), songs);
+  assert.equal(songsBy(songs, 'nobody'), songs, 'an unknown talent does not hide the archive');
+  assert.deepEqual(singersOf(songs[0]), ['CULUA', 'NEUN']);
+  assert.deepEqual(coverageLines('zh', [{ name: 'CULUA', since: null }, { name: 'NEUN', since: '2026-12-02' }]).lines,
+    ['CULUA：收錄匯入的歷史直播與之後的新直播', 'NEUN：收錄 2026-12-02 起的直播，之前的直播未收錄', 'MEDA：歌單尚未收錄']);
+  assert.match(coverageLines('en', null).lines[0], /could not be confirmed/);
 });

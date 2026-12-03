@@ -6,18 +6,20 @@ import { Mic2, Search, ChevronRight } from 'lucide-react';
 import { matchesText } from '@/utils/searchText';
 import { useLanguage } from '@/context/LanguageContext';
 import { usePlayer } from '@/context/PlayerContext';
+import { songsBy } from '@/utils/talentScope';
 
 interface ArtistGroup {
   name: string;
   songs: GroupedSong[];
 }
 
-export default function ArtistsPage() {
+export default function ArtistsPage({ talent = 'all' }: { talent?: string }) {
   const { t } = useLanguage();
-  const { allSongs, loading, playSong, currentSong } = usePlayer();
+  const { allSongs: everySong, loading, playSong, currentSong } = usePlayer();
+  const allSongs = useMemo(() => songsBy(everySong, talent), [everySong, talent]);
 
   const [searchTerm, setSearchTerm] = useState('');
-  const [selectedArtist, setSelectedArtist] = useState<ArtistGroup | null>(null);
+  const [picked, setSelectedArtist] = useState<ArtistGroup | null>(null);
 
   const [visibleArtistCount, setVisibleArtistCount] = useState(30);
   const artistLoaderRef = useRef<HTMLDivElement>(null);
@@ -39,6 +41,8 @@ export default function ArtistsPage() {
       .sort((a, b) => b.songs.length - a.songs.length);
   }, [allSongs]);
 
+  // The selection follows the talent filter: only that talent's songs by the picked artist remain.
+  const selectedArtist = picked ? artistGroups.find(g => g.name === picked.name) ?? null : null;
   const filteredArtists = useMemo(() => {
     if (!searchTerm) return artistGroups;
     return artistGroups.filter(g =>

@@ -10,6 +10,7 @@ import { Music, Search, SortAsc, SortDesc, User } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageContext';
 import { usePlayer } from '@/context/PlayerContext';
 import { searchSongs } from '@/utils/searchText';
+import { songsBy, versionTalent } from '@/utils/talentScope';
 import { stageCopy } from '@/utils/stageCopy';
 import { jsonLd as serializeJsonLd } from '@/utils/seo';
 
@@ -35,11 +36,13 @@ const AudioEqualizer = () => (
   </div>
 );
 
-export default function SongsPage({ initialQuery = "", channel }: { initialQuery?: string; channel?: ChannelCheck }) {
+export default function SongsPage({ initialQuery = "", talent = 'all', channels }: { initialQuery?: string; talent?: string; channels?: ChannelCheck[] }) {
   const { t, lang } = useLanguage();
   const params = useSearchParams(); const c = experienceCopy[lang];
   const streamView = params.get('view') === 'streams';
-  const { allSongs, loading, playSong, currentSong } = usePlayer();
+  const { allSongs: everySong, loading, playSong, currentSong } = usePlayer();
+  const allSongs = useMemo(() => songsBy(everySong, talent), [everySong, talent]);
+  const singers = talent !== 'all' ? talent : [...new Set(everySong.flatMap(s => s.versions.map(versionTalent)))].join('・') || 'CULUA';
 
   const [searchTerm, setSearchTerm] = useState(initialQuery);
   const [sortBy, setSortBy] = useState<'name' | 'count'>('name');
@@ -84,8 +87,8 @@ export default function SongsPage({ initialQuery = "", channel }: { initialQuery
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "ItemList",
-    "name": "Culua YouTube 演唱歌曲完整列表",
-    "description": "Culua 歷年於 YouTube 直播與發布的所有歌曲清單，包含翻唱與原創曲。",
+    "name": "CULUA・NEUN・MEDA 歌回演唱歌曲列表",
+    "description": "粉絲整理的 YouTube 直播演唱紀錄；各藝人的收錄範圍不同，以頁面上的說明為準。",
     "numberOfItems": allSongs.length,
     "itemListElement": allSongs.slice(0, 100).map((song, index) => ({
       "@type": "ListItem",
@@ -104,8 +107,8 @@ export default function SongsPage({ initialQuery = "", channel }: { initialQuery
   return (
     <div className="flex flex-col h-full w-full bg-slate-900 text-slate-100 overflow-hidden">
 
-      <nav className="stream-view-tabs" aria-label={c.streams}><Link href="/songs" aria-current={!streamView ? 'page' : undefined}>{c.all}</Link><Link href="/songs?view=streams" aria-current={streamView ? 'page' : undefined}>{c.streams}</Link></nav>
-      {streamView && <StreamSetlists channel={channel}/>}
+      <nav className="stream-view-tabs" aria-label={c.streams}><Link href={talent === 'all' ? '/songs' : `/songs?talent=${encodeURIComponent(talent)}`} aria-current={!streamView ? 'page' : undefined}>{c.all}</Link><Link href={`/songs?view=streams${talent === 'all' ? '' : `&talent=${encodeURIComponent(talent)}`}`} aria-current={streamView ? 'page' : undefined}>{c.streams}</Link></nav>
+      {streamView && <StreamSetlists talent={talent} channels={channels}/>}
       <div hidden={streamView} className="songs-all-content">
       {/* 注入 JSON-LD */}
       <script
@@ -119,7 +122,7 @@ export default function SongsPage({ initialQuery = "", channel }: { initialQuery
         </h1>
 
         <p className="text-xs text-slate-400 leading-relaxed">
-           {t.songs_authority_desc_prefix} <span className="text-slate-200 font-bold">{allSongs.length}</span> {t.songs_authority_desc_suffix}
+           {t.songs_authority_desc_prefix.replace('{talent}', singers)} <span className="text-slate-200 font-bold">{allSongs.length}</span> {t.songs_authority_desc_suffix.replace('{talent}', singers)}
         </p>
 
         <div className="flex gap-2">
@@ -195,7 +198,7 @@ export default function SongsPage({ initialQuery = "", channel }: { initialQuery
             )}
           </div>
         ) : (
-          <div className="text-center text-slate-500 py-10">{allSongs.length ? t.no_results : stageCopy[lang].empty}</div>
+          <div className="text-center text-slate-500 py-10">{allSongs.length ? t.no_results : everySong.length ? t.songs_talent_empty : stageCopy[lang].empty}</div>
         )}
       </div>
       </div>
