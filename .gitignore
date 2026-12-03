@@ -45,6 +45,5 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-# runtime verification output
-/artifacts/verify/
-/artifacts/review/
+# local verification, review and scratch output
+/artifacts/
