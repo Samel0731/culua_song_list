@@ -51,6 +51,13 @@ async function runStep(page, step, memory, screenshots) {
     await page.locator(step.click).first().click({ timeout });
   } else if (step.select) {
     await page.locator(step.select).first().selectOption(step.value, { timeout });
+  } else if (step.setRange) {
+    await page.locator(step.setRange).evaluate((element, value) => {
+      if (!(element instanceof HTMLInputElement) || element.type !== 'range') throw new Error('setRange requires a range input');
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(element, String(value));
+      element.dispatchEvent(new Event('input', { bubbles: true }));
+      element.dispatchEvent(new Event('change', { bubbles: true }));
+    }, step.value, { timeout });
   } else if (step.expect) {
     const locator = page.locator(step.expect);
     await locator.first().waitFor({ state: step.state ?? 'visible', timeout });
