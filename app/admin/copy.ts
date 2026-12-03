@@ -112,6 +112,7 @@ export const adminCopy = {
   '儲存待審內容':['確認待ちの内容を保存','Save for review'],
   '發布已儲存版本':['保存済みの内容を公開','Publish saved version'],
   '排除此候選':['この曲を除外','Exclude this review item'],
+  '批次排除重複候選':['重複した候補をまとめて除外','Exclude duplicate review items'],
   '搜尋歌曲':['曲を検索','Search songs'],
   '歌曲':['曲','Song'],
   '新增歌曲':['曲を追加','Add song'],

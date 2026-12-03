@@ -754,6 +754,60 @@
           "screenshot": "admin-demo"
         }
       ]
+    },
+    {
+      "id": "admin-bulk-reject",
+      "names": {
+        "zh": "批次排除重複候選",
+        "ja": "重複候補の一括除外",
+        "en": "bulk exclude duplicate review items"
+      },
+      "steps": [
+        {
+          "goto": "/admin/demo"
+        },
+        {
+          "expect": "h1"
+        },
+        {
+          "click": "details.admin-demo-controls > summary"
+        },
+        {
+          "select": "details.admin-demo-controls select >> nth=0",
+          "value": "owner"
+        },
+        {
+          "click": "section.admin-batch button >> text=預覽重複候選"
+        },
+        {
+          "expect": ".admin-batch-table tbody tr",
+          "text": "深海少女"
+        },
+        {
+          "screenshot": "admin-bulk-reject-preview"
+        },
+        {
+          "click": "section.admin-batch button >> text=排除這 1 筆候選"
+        },
+        {
+          "expect": "dialog",
+          "text": "前台內容不變"
+        },
+        {
+          "click": "dialog button >> text=確認"
+        },
+        {
+          "expect": "section.admin-batch [role=status]",
+          "text": "已排除 1 筆"
+        },
+        {
+          "expect": "section.admin-batch",
+          "text": "目前沒有可批次排除的重複候選"
+        },
+        {
+          "screenshot": "admin-bulk-reject"
+        }
+      ]
     }
   ]
 }
