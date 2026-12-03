@@ -221,6 +221,8 @@ button:disabled { cursor: default; opacity: .5; }
 .mode-button { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 38px; font-size: 11px; color: #d4b7fa; }
 .stage-player.expanded .player-panel { height: min(65dvh, 560px); }
 .stage-player.expanded .player-video { width: 55%; height: auto; aspect-ratio: 16/9; align-self: flex-start; }
+/* Live House shows this link in its theater layout; elsewhere the expanded panel carries the original-video link. */
+.player-original { display: none; }
 .player-status { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; padding: 8px 4.5%; font-size: 12px; color: #d4b7fa; }
 .player-status button, .player-status a { text-decoration: underline; }
 @media (min-width: 900px) {

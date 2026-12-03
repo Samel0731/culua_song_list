@@ -134,7 +134,6 @@
 .lh-editor-top h2 { font-size: 16px; margin: 0; }
 .lh-missing { background: #472335; border: 1px solid #e39cb4; padding: 12px; border-radius: 8px; font-size: 13px; }
 .lh-missing button { margin: 5px 5px 0 0; }
-.player-original { display: none; }
 .live-house-shell .stage-player { position: absolute; inset: 177px 28px auto auto; width: calc(clamp(228px, 18vw, 270px) - 24px); z-index: 20; border: 0; box-shadow: none; background: #14101c; backdrop-filter: none; }
 .live-house-shell .stage-player .player-panel { position: static; display: flex; flex-direction: column; height: auto; max-height: none; padding: 0; gap: 10px; overflow: visible; }
 .live-house-shell .stage-player .player-video { width: 100%; min-width: 200px; height: 202px; min-height: 202px; aspect-ratio: auto; border: 0; margin: 0; }

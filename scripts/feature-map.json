@@ -161,6 +161,10 @@
           "state": "attached"
         },
         {
+          "expect": "a.player-original",
+          "state": "hidden"
+        },
+        {
           "screenshot": "player"
         }
       ]
