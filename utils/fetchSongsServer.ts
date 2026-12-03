@@ -2,8 +2,11 @@ import { unstable_cache } from 'next/cache';
 import type { GroupedSong } from '@/utils/dataProcessor';
 import { parseSheet, groupSheetRows, SHEET_URL } from '@/utils/archive/sheet.mjs';
 import bundled from '@/utils/archive/legacy-snapshot.json';
+import type { TalentCoverage } from '@/utils/talentScope';
 
-type Snapshot={songs:GroupedSong[];aliases:{from:string;to:string}[]};
+// talents is absent only on the bundled fallback, whose coverage cannot be confirmed.
+type Snapshot={songs:GroupedSong[];aliases:{from:string;to:string}[];talents?:TalentCoverage[]};
+const culuaOnly: TalentCoverage[]=[{name:'CULUA',since:null}];
 let lastSuccess: Snapshot | null=null;
 
 async function readSnapshot(): Promise<Snapshot> {
@@ -14,29 +17,33 @@ async function readSnapshot(): Promise<Snapshot> {
       const res=await fetch(`${url}/rest/v1/rpc/archive_public_snapshot`,{method:'POST',headers:{apikey:key,'Content-Type':'application/json'},body:'{}',cache:'no-store',signal:AbortSignal.timeout(15000)});
       if(!res.ok)throw new Error(`Archive snapshot unavailable (${res.status})`);
       snapshot=await res.json();
+      // A database without the talents migration holds CULUA only.
+      if(snapshot && !Array.isArray(snapshot.talents))snapshot.talents=culuaOnly;
     } else {
       const res=await fetch(SHEET_URL,{cache:'no-store',signal:AbortSignal.timeout(15000)});
       if(!res.ok)throw new Error(`Sheet unavailable (${res.status})`);
       const parsed=parseSheet(await res.text());
       if(parsed.errors.length)throw new Error('Sheet validation failed');
       if(!parsed.rows.length)throw new Error('Sheet contains no playable records');
-      snapshot={songs:groupSheetRows(parsed.rows),aliases:[]};
+      snapshot={songs:groupSheetRows(parsed.rows),aliases:[],talents:culuaOnly};
     }
     if(!snapshot || !Array.isArray(snapshot.songs) || !Array.isArray(snapshot.aliases))throw new Error('Published snapshot missing');
     lastSuccess=snapshot;
     return snapshot;
 }
 
-const readCached=unstable_cache(readSnapshot,['song-archive-v3'],{revalidate:300,tags:['song-archive']});
+const readCached=unstable_cache(readSnapshot,['song-archive-v4'],{revalidate:300,tags:['song-archive']});
 export async function fetchArchiveSnapshot(): Promise<Snapshot> {
   try { return await readCached(); } catch(error) {
     console.error('Song archive read failed; retaining successful snapshot:',error instanceof Error?error.message:error);
     if(lastSuccess)return lastSuccess;
-    if(bundled.songs.length)return bundled as Snapshot;
+    if(bundled.songs.length)return {songs:bundled.songs as GroupedSong[],aliases:bundled.aliases as Snapshot['aliases']};
     throw error;
   }
 }
 export async function fetchSongsServer(): Promise<GroupedSong[]> {return (await fetchArchiveSnapshot()).songs;}
+/** Collected talents, or null when only the bundled fallback could be read. */
+export async function fetchArchiveCoverage(): Promise<TalentCoverage[] | null> {return (await fetchArchiveSnapshot()).talents ?? null;}
 export async function resolveSongName(name: string) {
   const snapshot=await fetchArchiveSnapshot();
   if(snapshot.songs.some(s=>s.songName===name))return name;
