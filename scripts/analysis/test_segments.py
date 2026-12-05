@@ -4,7 +4,7 @@ import sys
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from segments import classify_error, segments_from_scores, speech_windows  # noqa: E402
+from segments import classify_error, per_second, segments_from_scores, speech_windows  # noqa: E402
 
 
 class Segments(unittest.TestCase):
@@ -28,6 +28,11 @@ class Segments(unittest.TestCase):
     def test_all_silence_and_all_music(self):
         self.assertEqual(segments_from_scores(self.score('.' * 10), 0.5, 8, 3), [])
         self.assertEqual([(s, e) for s, e, _ in segments_from_scores(self.score('#' * 10), 0.5, 8, 3)], [(0, 10)])
+
+
+class PerSecond(unittest.TestCase):
+    def test_max_per_whole_second(self):
+        self.assertEqual(per_second([0.1, 0.4, 0.2, 0.3, 0.9], 2), [0.4, 0.3])
 
 
 class SpeechWindows(unittest.TestCase):

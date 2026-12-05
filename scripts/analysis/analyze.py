@@ -17,7 +17,7 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from segments import classify_error, segments_from_scores, speech_windows  # noqa: E402
+from segments import classify_error, per_second, segments_from_scores, speech_windows  # noqa: E402
 
 THRESHOLD, MAX_GAP, MIN_LENGTH = 0.5, 8, 60
 CHUNK_SECONDS, PREROLL_SECONDS = 600, 5
@@ -118,24 +118,27 @@ def ensure_panns_files():
 
 
 def music_segments(wav32):
-    import numpy as np
+    """Returns (segments, per-second scores). The scores are kept so calibration can try other rules without downloading again."""
     import soundfile
     import torch
     from panns_inference import SoundEventDetection, labels
     model = SoundEventDetection(checkpoint_path=None, device='cuda')  # Cnn14_DecisionLevelMax
-    columns = [labels.index('Music'), labels.index('Singing')]
+    classes = {'music': labels.index('Music'), 'singing': labels.index('Singing'), 'speech': labels.index('Speech')}
     total = soundfile.info(wav32).frames // 32000
-    scores = []
+    scores = {name: [] for name in classes}
     for start in range(0, total, CHUNK_SECONDS):
         # Each chunk starts 5 s early and the overlap is dropped, so no second is scored only at an edge.
         lead = min(PREROLL_SECONDS, start)
         audio, _ = soundfile.read(wav32, start=(start - lead) * 32000, stop=min(start + CHUNK_SECONDS, total) * 32000, dtype='float32')
-        frames = model.inference(audio[None, :])[0][:, columns].max(axis=1)  # 100 frames per second
-        per_second = [float(frames[i * 100:(i + 1) * 100].max()) for i in range(len(frames) // 100)]
-        scores.extend(per_second[lead:])
+        frames = model.inference(audio[None, :])[0]  # 100 frames per second
+        for name, column in classes.items():
+            scores[name].extend(per_second(frames[:, column].tolist(), 100)[lead:])
     del model
     torch.cuda.empty_cache()
-    return segments_from_scores(np.asarray(scores[:total]).tolist(), THRESHOLD, MAX_GAP, MIN_LENGTH)
+    scores = {name: values[:total] for name, values in scores.items()}
+    combined = [max(m, s) for m, s in zip(scores['music'], scores['singing'])]  # full precision, as before
+    saved = {name: [round(float(v), 3) for v in values] for name, values in scores.items()}
+    return segments_from_scores(combined, THRESHOLD, MAX_GAP, MIN_LENGTH), saved
 
 
 def intro_lines(wav16, segments):
@@ -186,7 +189,7 @@ def analyze(video_id, out, yt_version):
         run('ffmpeg', '-v', 'error', '-i', audio, '-ac', '1', '-ar', '32000', wav32)
         run('ffmpeg', '-v', 'error', '-i', audio, '-ac', '1', '-ar', '16000', wav16)
         clock = time.monotonic()
-        segments = music_segments(wav32)
+        segments, scores = music_segments(wav32)
         timing['segment'] = round(time.monotonic() - clock)
         clock = time.monotonic()
         intros = intro_lines(wav16, segments)
@@ -207,6 +210,7 @@ def analyze(video_id, out, yt_version):
         'timing_seconds': timing,
         'segments': [{'start': float(s), 'end': float(e), 'music_score': round(score, 3), 'intro_text': i, 'ocr_text': o}
                      for (s, e, score), i, o in zip(segments, intros, screens)],
+        'scores': scores,  # per second from 0: PANNs Music, Singing, Speech; local only, not sent to the database
     })
 
 

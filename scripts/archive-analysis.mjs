@@ -8,7 +8,7 @@ import { readFile, readdir, writeFile, mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createClient } from '@supabase/supabase-js';
-import { analysisCandidates, calibrate, calibrationTotals, meetsThresholds } from '../utils/archive/analysis.mjs';
+import { analysisCandidates, calibrate, calibrationTotals, meetsThresholds, evidenceResult } from '../utils/archive/analysis.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const base = path.join(root, 'artifacts/stream-analysis');
@@ -113,7 +113,7 @@ if (command === 'queue') {
       if (!stream) { console.log(`${id}: refused (stream not in archive)`); continue; }
       if (stream.talent_id === 'culua') { console.log(`${id}: refused (CULUA streams are for calibration only)`); continue; }
       const candidates = analysisCandidates(result, catalog, aliases, stream.duration);
-      const data = await check(client.rpc('archive_apply_analysis', { vid: id, analysis: { result, candidates } }));
+      const data = await check(client.rpc('archive_apply_analysis', { vid: id, analysis: { result: evidenceResult(result), candidates } }));
       console.log(`${id}: ${JSON.stringify(data)}`);
     } catch (error) {
       if (error.code === 'PT409') { console.log(`${id}: refused (${error.message})`); continue; }

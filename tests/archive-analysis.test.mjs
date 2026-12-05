@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {backfillBacklog,nearestSegment,canAdoptEnd,startFlag,titleIndex,titleGuesses,analysisCandidates,calibrate,calibrationTotals,meetsThresholds} from '../utils/archive/analysis.mjs';
+import {backfillBacklog,nearestSegment,canAdoptEnd,startFlag,titleIndex,titleGuesses,analysisCandidates,calibrate,calibrationTotals,meetsThresholds,evidenceResult} from '../utils/archive/analysis.mjs';
 
 test('backfillBacklog counts backfilled streams by bucket; capped and finished scans only in total',()=>{
   const hidden=over=>({listed:false,retry_requested:false,scan_cursor:null,scan_count:0,scan_complete:false,scan_status:'pending',...over});
@@ -90,4 +90,9 @@ test('calibrate on a hand-computed result',()=>{
   const extra=calibrate({result:{duration_seconds:3600,segments:[{start:120,end:300,intro_text:[{text:'Lemon'}],ocr_text:[]},{start:900,end:1100,intro_text:[{text:'アイドル'}],ocr_text:[]}]},
     truth:[truth[0]],catalog,aliases,endTolerance:5});
   assert.deepEqual([extra.title_hits,extra.wrong_titles,extra.extra],[1,1,1],'a titled guess on an extra segment is a wrong title');
+});
+test('evidenceResult keeps the score curves out of the database',()=>{
+  const stored=evidenceResult({...result,scores:{music:[0.9],singing:[0.8],speech:[0.1]}});
+  assert.equal('scores' in stored,false);
+  assert.deepEqual(stored.segments,result.segments);
 });

@@ -102,6 +102,13 @@ export function analysisCandidates(result, catalog, aliases, duration) {
   });
 }
 
+/** The result as stored in media evidence: the per-second score curves stay on the owner's PC. */
+export function evidenceResult(result) {
+  const stored = { ...result };
+  delete stored.scores;
+  return stored;
+}
+
 const median = values => {
   if (!values.length) return null;
   const sorted = [...values].sort((a, b) => a - b), mid = sorted.length >> 1;

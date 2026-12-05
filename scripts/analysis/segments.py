@@ -87,3 +87,8 @@ def speech_windows(segments, before):
         windows.append([max(previous_end, start - before), start])
         previous_end = end
     return windows
+
+
+def per_second(frames, fps):
+    """Frame scores -> the highest score in each whole second (a trailing partial second is dropped)."""
+    return [max(frames[i * fps:(i + 1) * fps]) for i in range(len(frames) // fps)]
