@@ -32,7 +32,7 @@ const seconds = value => value.split(':').reduce((total, part) => total * 60 + N
 const catalogOf = async client => [await all(() => client.from('archive_songs').select('id,name,artist'), 'id'), await all(() => client.from('archive_aliases').select('song_id,name,artist'), 'id')];
 
 // Calibration approves one analyzer configuration; the analyzer commit and yt-dlp version may differ.
-const sameSettings = (a, b) => ['whisper_model', 'tagger', 'smoothing'].every(key => JSON.stringify(a?.[key]) === JSON.stringify(b?.[key]));
+const sameSettings = (a, b) => ['whisper_model', 'tagger', 'smoothing', 'capture'].every(key => JSON.stringify(a?.[key]) === JSON.stringify(b?.[key]));
 
 const [command, ...args] = process.argv.slice(2);
 if (command === 'queue') {

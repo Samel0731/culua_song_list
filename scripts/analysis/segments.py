@@ -78,3 +78,12 @@ def classify_error(cause, seen_403):
         return 'unavailable'
     return 'other'
 
+
+def speech_windows(segments, before):
+    """[(start, end, score)] -> one [a, b] talk window per segment: up to `before` seconds ending at
+    the song start, never reaching back into the previous song. Whisper hallucinates over music."""
+    windows, previous_end = [], 0
+    for start, end, _ in segments:
+        windows.append([max(previous_end, start - before), start])
+        previous_end = end
+    return windows

@@ -59,6 +59,13 @@ test('analysisCandidates: start order, reasons per case, end clamped to duration
     {name:'未辨識的歌曲',artist:'',song_id:null,timestamp_seconds:1400,end_seconds:1650,reasons:['機器分析，未經留言確認','未能辨識歌名']},
     {name:'未辨識的歌曲',artist:'',song_id:null,timestamp_seconds:3300,end_seconds:3600,reasons:['機器分析，未經留言確認','未能辨識歌名']},
   ]);
+  // Overlays keep listing songs already sung: an OCR title used earlier is skipped, the next guess wins; a spoken one still counts.
+  const overlay=analysisCandidates({segments:[
+    {start:10,end:200,intro_text:[],ocr_text:[{text:'Lemon'}]},
+    {start:300,end:500,intro_text:[],ocr_text:[{text:'Lemon'},{text:'群青'}]},
+    {start:600,end:800,intro_text:[],ocr_text:[{text:'Lemon'}]},
+    {start:900,end:1100,intro_text:[{text:'Lemon'}],ocr_text:[]}]},catalog,aliases,3600);
+  assert.deepEqual(overlay.map(c=>c.name),['Lemon','群青','未辨識的歌曲','Lemon']);
   const shared=analysisCandidates({segments:[{start:10,end:200,intro_text:[{text:'ハルカ'}],ocr_text:[]}]},catalog,aliases,3600);
   assert.deepEqual(shared[0],{name:'ハルカ',artist:'',song_id:null,timestamp_seconds:10,end_seconds:200,reasons:['機器分析，未經留言確認','同名歌曲有多位歌手']});
 });

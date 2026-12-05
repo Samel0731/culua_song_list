@@ -17,11 +17,11 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from segments import classify_error, segments_from_scores  # noqa: E402
+from segments import classify_error, segments_from_scores, speech_windows  # noqa: E402
 
 THRESHOLD, MAX_GAP, MIN_LENGTH = 0.5, 8, 60
 CHUNK_SECONDS, PREROLL_SECONDS = 600, 5
-INTRO_BEFORE, INTRO_AFTER = 90, 20
+INTRO_BEFORE, MAX_HEIGHT = 90, 720
 OCR_SECONDS, OCR_EVERY = 30, 2
 WHISPER_MODEL = 'large-v3'
 TAIWAN = dt.timezone(dt.timedelta(hours=8))  # no daylight saving; avoids needing tzdata on Windows
@@ -91,7 +91,7 @@ def download(video_id, work):
     with yt_dlp.YoutubeDL({**common, 'format': 'ba', 'outtmpl': os.path.join(work, 'audio.%(ext)s')}) as ydl:
         info = ydl.extract_info(url, download=True)
         audio = ydl.prepare_filename(info)
-    with yt_dlp.YoutubeDL({**common, 'format': 'bv*[height<=360]/bv*[height<=480]', 'outtmpl': os.path.join(work, 'video.%(ext)s')}) as ydl:
+    with yt_dlp.YoutubeDL({**common, 'format': f'bv*[height<={MAX_HEIGHT}]', 'outtmpl': os.path.join(work, 'video.%(ext)s')}) as ydl:
         video = ydl.prepare_filename(ydl.extract_info(url, download=True))
     return audio, video, info.get('duration')
 
@@ -141,22 +141,17 @@ def music_segments(wav32):
 def intro_lines(wav16, segments):
     import torch
     from faster_whisper import WhisperModel
-    windows = []
-    for start, _, _ in segments:
-        a, b = max(0, start - INTRO_BEFORE), start + INTRO_AFTER
-        if windows and a <= windows[-1][1]:
-            windows[-1][1] = max(windows[-1][1], b)
-        else:
-            windows.append([a, b])
-    if not windows:
+    windows = speech_windows(segments, INTRO_BEFORE)
+    clips = [t for a, b in windows if b - a >= 1 for t in (a, b)]
+    if not clips:
         return [[] for _ in segments]
     model = WhisperModel(WHISPER_MODEL, device='cuda', compute_type='float16')
-    # Only the windows around song starts are transcribed; vad_filter would drop singing.
-    pieces, _ = model.transcribe(wav16, language='ja', vad_filter=False, clip_timestamps=[t for w in windows for t in w])
+    # Only the talk before each song is transcribed; over music Whisper invents lines, and vad_filter would not help.
+    pieces, _ = model.transcribe(wav16, language='ja', vad_filter=False, clip_timestamps=clips)
     lines = [(p.start, p.text.strip()) for p in pieces if p.text.strip()]
     del model
     torch.cuda.empty_cache()
-    return [[{'t': round(t, 1), 'text': text} for t, text in lines if start - INTRO_BEFORE <= t <= start + INTRO_AFTER] for start, _, _ in segments]
+    return [[{'t': round(t, 1), 'text': text} for t, text in lines if a <= t < b] for a, b in windows]
 
 
 def screen_lines(video, work, segments):
@@ -206,7 +201,9 @@ def analyze(video_id, out, yt_version):
         'schema': 1, 'video_id': video_id, 'duration_seconds': duration, 'status': 'ok',
         'tool': {'analyzer': commit(), 'yt_dlp': yt_version, 'whisper_model': WHISPER_MODEL, 'tagger': 'panns-cnn14',
                  'ocr': f'rapidocr-{package_version("rapidocr-onnxruntime")}',
-                 'smoothing': {'threshold': THRESHOLD, 'max_gap': MAX_GAP, 'min_length': MIN_LENGTH}},
+                 'smoothing': {'threshold': THRESHOLD, 'max_gap': MAX_GAP, 'min_length': MIN_LENGTH},
+                 # Changing what is transcribed or the frame size changes the results: calibrate again.
+                 'capture': {'talk_before_song': INTRO_BEFORE, 'max_height': MAX_HEIGHT, 'ocr_seconds': OCR_SECONDS, 'ocr_every': OCR_EVERY}},
         'timing_seconds': timing,
         'segments': [{'start': float(s), 'end': float(e), 'music_score': round(score, 3), 'intro_text': i, 'ocr_text': o}
                      for (s, e, score), i, o in zip(segments, intros, screens)],

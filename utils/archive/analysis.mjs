@@ -78,11 +78,16 @@ export function titleGuesses(segment, index) {
   return guesses;
 }
 
-/** One review candidate per segment, in start order; the RPC assigns positions. */
+/**
+ * One review candidate per segment, in start order; the RPC assigns positions. An on-screen title
+ * already given to an earlier segment is skipped: stream overlays keep listing songs already sung.
+ */
 export function analysisCandidates(result, catalog, aliases, duration) {
   const index = titleIndex(catalog, aliases);
+  const assigned = new Set();
   return [...(result.segments || [])].sort((a, b) => a.start - b.start).map(segment => {
-    const [first] = titleGuesses(segment, index);
+    const first = titleGuesses(segment, index).find(g => g.source !== 'ocr' || !g.songs.some(song => assigned.has(song.id)));
+    first?.songs.forEach(song => assigned.add(song.id));
     const reasons = [MACHINE_REASON];
     let name = UNKNOWN_NAME, artist = '', song_id = null;
     if (!first) reasons.push(UNKNOWN_REASON);

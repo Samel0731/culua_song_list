@@ -4,7 +4,7 @@ import sys
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from segments import classify_error, segments_from_scores  # noqa: E402
+from segments import classify_error, segments_from_scores, speech_windows  # noqa: E402
 
 
 class Segments(unittest.TestCase):
@@ -28,6 +28,15 @@ class Segments(unittest.TestCase):
     def test_all_silence_and_all_music(self):
         self.assertEqual(segments_from_scores(self.score('.' * 10), 0.5, 8, 3), [])
         self.assertEqual([(s, e) for s, e, _ in segments_from_scores(self.score('#' * 10), 0.5, 8, 3)], [(0, 10)])
+
+
+class SpeechWindows(unittest.TestCase):
+    def test_windows_stop_at_song_start_and_skip_previous_song(self):
+        segments = [(30, 300, 0.9), (330, 600, 0.9), (800, 900, 0.9)]
+        self.assertEqual(speech_windows(segments, 90), [[0, 30], [300, 330], [710, 800]])
+
+    def test_back_to_back_songs_give_empty_window(self):
+        self.assertEqual(speech_windows([(0, 100, 1), (100, 200, 1)], 90), [[0, 0], [100, 100]])
 
 
 class HTTPError(Exception):
