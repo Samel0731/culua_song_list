@@ -108,6 +108,38 @@ worker 只掃描 `archive_talents` 中已開始收錄的歌手頻道；CULUA 保
 
 後台工作台的「補抓直播」一行只計算 `listed=false` 的直播：等待留言掃描（已要求重掃，或有游標且未滿 1000 則）、留言已關閉、已停止（掃描錯誤後停止重試，需手動要求重掃），「共」為全部補抓直播，含已掃完與已達 1000 則上限者。
 
+#### 本機影音分析（結束時間，僅供審核）
+
+`scripts/analysis/analyze.py` 只在 owner 的電腦執行（RTX 3060 等 CUDA 顯示卡）：下載補抓直播的音訊與 ≤360p 畫面、找出唱歌區段、轉錄區段開頭前後的口白並辨識畫面文字，寫出 `artifacts/stream-analysis/results/<id>.json`。媒體只在 `work/<id>/` 暫存並於每部結束時刪除；保留的只有結果 JSON 與資料庫中的 `media` 證據。機器結果只建立待審候選，永不自動發布。
+
+一次性安裝（Windows，安裝前先確認版本，結果記到下方驗證紀錄）：
+
+```powershell
+winget install Gyan.FFmpeg
+py -3.11 -m venv .venv-analysis
+.venv-analysis\Scripts\pip install -r scripts/analysis/requirements.txt
+.venv-analysis\Scripts\python -c "import torch;print(torch.cuda.is_available())"
+```
+
+`.env.local` 另加 `ARCHIVE_SITE_URL`（正式網址）供校準讀取公開歌單。`requirements.txt` 的版本為 2026-12-05 當日最新版（torch 取 cu124 索引）。yt-dlp 讀取 YouTube 需要 JavaScript runtime；`analyze.py` 使用專案已要求的 Node.js 22+，不需安裝 Deno。ffmpeg 安裝後需開新的終端機才會在 PATH 上。第一次執行會下載 PANNs 模型（約 330 MB，`~/panns_data`）與 Whisper large-v3（約 3 GB，`~/.cache/huggingface`）；Windows 未開開發人員模式時 Hugging Face 會警告無法使用 symlink，不影響執行。
+
+執行順序：
+
+1. 套用 `20261206000000_stream_analysis.sql`，以 `select segments from archive_evidence limit 1` 確認成功後才合併 PR B。
+2. 先寫好 `artifacts/stream-analysis/calibration/thresholds.json`，例如 `{"min_starts_within_3s":0.9,"max_median_start_error":2,"end_tolerance_seconds":5,"min_ends_within_tolerance":0.8,"min_title_hit_rate":0.7,"max_wrong_title_rate":0.05}`（六項皆必填，缺一項即不通過；沒有人工結束時間時結束時間一項也不通過）；需要結束時間驗證時，在 `calibration/end-times.csv`（`video_id,position,end`，`end` 為 `h:mm:ss`）記錄人工量測值。
+3. 分析校準用 CULUA 直播與 `npm run archive:analysis -- queue meda --validate` 列出的 3–5 部 MEDA 驗證直播，再執行 `npm run archive:analysis -- calibrate --calibration <id>... --validation <id>...`，閱讀 `calibration/report.json`。兩組都通過才可送出。
+4. 等「補抓直播」一行的留言掃描完成；第一次 `submit` 當天另行合併 PR C（`llms.txt` 第 12 行）。
+5. `npm run archive:analysis -- queue meda` → `.venv-analysis\Scripts\python scripts/analysis/analyze.py <ids>` → `npm run archive:analysis -- submit <ids>`（或 `--all`）。
+6. 在後台審核：先「採用結束時間」，再發布。
+
+`submit` 只接受留言已掃完（含已達 1000 則或留言關閉）、14 天前且為補抓（`listed=false`）的直播；已有留言、編輯或圖片歌單時只保存證據。尚未審核的機器候選重跑會整組取代；任一筆被人處理後重跑會被拒絕（PT409），不寫入任何資料。逾時時結果不明，直接重跑即可。
+
+錯誤與停止規則（`analyze.py` 結束代碼）：0 全部完成；1 至少一部失敗（其他照常執行，下次再試）；2 疑似被 YouTube 限流（429、機器人驗證或同一輪第二部 403），寫入 `state.json` 並停到隔天（台灣時間）；3 `state.json` 尚未到可執行日；4 yt-dlp 超過 60 天未更新；5 缺 ffmpeg、CUDA 或套件。第一次 403 只略過該部；會員限定、年齡限制、私人、已移除與地區限制寫成 `unavailable` 後不再排入，要重試請手動刪除該結果檔。
+
+下載 YouTube 影片違反其服務條款，即使檔案用後即刪。owner 接受這項風險：僅限本機、非商業、不使用 cookies 或登入。
+
+Python 測試：`py -3.11 -m unittest scripts/analysis/test_segments.py`。
+
 預算目標 NT$0、每月上限 NT$100。每月核對 Supabase DB／Storage／egress、Netlify 及 Actions／artifact 用量；接近額度先減少或停用工作，不自動升級或加值，不啟用付費 AI OCR／X API。
 
 ```sh
@@ -145,6 +177,15 @@ CLI restore 額外需要有效 `SUPABASE_OWNER_ACCESS_TOKEN` 及 publishable key
 上線後檢查正式域名的 robots、sitemap、canonical，再到 [Google Search Console](https://search.google.com/search-console/) 提交 sitemap 與檢查代表歌曲頁。用連續 28 天的曝光／點擊／CTR 比較，未取得數據不得聲稱已提升流量或知道下降原因。`scripts/verify-site.mjs` 歷史 sitemap 預期值為 646，數量不同須先調查合法資料變更。
 
 ## 驗證與尚待完成
+
+### 2026-12-05 本機影音分析首次實機測試（AI 執行）
+
+- 環境：RTX 3060 12 GB、Ryzen 5800X、16 GB RAM、Python 3.11.5、Node.js 24.12.0、ffmpeg 9.1（winget Gyan.FFmpeg）。依 `scripts/analysis/requirements.txt` 安裝成功：yt-dlp 2026.11.23（含 yt-dlp-ejs 0.8.0）、faster-whisper 1.2.1（ctranslate2 4.9.2）、torch 2.6.0+cu124、panns-inference 0.1.1、rapidocr-onnxruntime 1.4.4、numpy 2.4.6、nvidia-cublas-cu12 12.9.2.10、nvidia-cudnn-cu12 9.29.0.40；`torch.cuda.is_available()` 為 True。
+- yt-dlp 2026.11.23 沒有 JavaScript runtime 會警告並缺少格式；支援 deno／node／bun／quickjs，node 最低 22，因此改用 Node，不裝 Deno。錯誤句子已對照 `yt_dlp/extractor/youtube/_video.py`：會員、年齡、私人、移除為 YouTube 原文經 `ExtractorError(expected=True)` 傳出，地區限制為 `GeoRestrictedError`；另加入 yt-dlp 自己的兩句限流訊息。
+- panns-inference 以外部 `wget` 下載模型與標籤，Windows 沒有；`analyze.py` 改為自行下載到相同路徑。
+- 測試直播 `SNcpoS4cs_g`（CULUA 歌枠接力，29 分 28 秒，6 首已發布）：第二次（模型已快取）總時間 172 秒，下載 10、分段 7、轉錄 112、OCR 33 秒，約每小時直播 5.8 分鐘；第一次含 Whisper 模型下載，轉錄 334 秒。結束後 `work/` 為空，結果檔 16 KB，只含時間與文字。兩次結果相同；未遇到限流。
+- 對照公開歌單：6 段對 6 首，無遺漏與多餘；4/6 開頭差 3 秒內（中位數 1.5 秒，另兩首差 13、20 秒）；曲名命中 0/6。Whisper 在音樂處大量產生「ご視聴ありがとうございました」幻覺，口白中只聽出「ハリバレ」（實為ハレバレ）；360p 畫面 OCR 只讀到殘缺曲名（「少自信、」「F/真夜中」）。結束時間未人工量測。這只是一部直播，不是校準結果；正式門檻仍待校準集與驗證集。
+- 資料庫、`submit` 與正式環境均未執行。
 
 ### 2026-12-03 批次排除重複候選（本機）
 

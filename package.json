@@ -11,6 +11,7 @@
     "test:arch": "node --test tests/architecture.test.mjs",
     "archive:sync": "node scripts/archive-sync.mjs",
     "archive:backfill": "node --env-file=.env.local scripts/archive-backfill.mjs",
+    "archive:analysis": "node --env-file=.env.local scripts/archive-analysis.mjs",
     "archive:snapshot": "node scripts/archive-snapshot.mjs",
     "archive:backup": "node scripts/archive-backup.mjs backup archive-backup.enc",
     "verify:ui": "node scripts/drive.mjs",

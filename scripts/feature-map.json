@@ -856,6 +856,44 @@
           "screenshot": "admin-backfill-backlog"
         }
       ]
+    },
+    {
+      "id": "admin-analysis-adopt",
+      "names": {
+        "zh": "採用機器結束時間",
+        "ja": "機械の終了時刻を採用",
+        "en": "adopt machine end time"
+      },
+      "steps": [
+        {
+          "goto": "/admin/demo"
+        },
+        {
+          "expect": "h1"
+        },
+        {
+          "click": "button.admin-row >> nth=0"
+        },
+        {
+          "expect": "button.admin-adopt-end"
+        },
+        {
+          "click": ".admin-machine > p"
+        },
+        {
+          "screenshot": "admin-analysis-adopt-before"
+        },
+        {
+          "click": "button.admin-adopt-end"
+        },
+        {
+          "expect": "details.admin-song-item summary",
+          "text": "12:33 – 16:52"
+        },
+        {
+          "screenshot": "admin-analysis-adopt"
+        }
+      ]
     }
   ]
 }

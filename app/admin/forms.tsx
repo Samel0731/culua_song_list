@@ -3,7 +3,8 @@ import { experienceCopy } from '@/utils/archive/experienceCopy';
 import { useContext, useEffect, useState } from 'react';
 import { browserClient } from '@/utils/archive/supabaseBrowser';
 import { parseTimestamp } from '@/utils/archive/ingestion.mjs';
-import type { Dashboard, Candidate, Song, Performance, Evidence, Alias } from '@/utils/archive/types';
+import type { Dashboard, Candidate, Song, Performance, Evidence, Alias, Stream, AnalysisSegment } from '@/utils/archive/types';
+import { nearestSegment, canAdoptEnd, startFlag, UNKNOWN_NAME } from '@/utils/archive/analysis.mjs';
 import { boundedFetch } from '@/utils/archive/adminRequest.mjs';
 import { importHealth } from '@/utils/archive/importHealth';
 import { useAdminCopy, DraftContext, DraftForm, readResponse, values, timestamp, Status, Technical, Comparison, usePinned, useDraftText, RecordPreview, OcrRows, type Command, type Run } from './ui';
@@ -21,12 +22,24 @@ export function CandidateForm({ candidate: incoming, video, command, run, durati
     const [dirty, setDirty] = useState(false);
     const [invalid,setInvalid]=useState(false);
     const [newId] = useState(() => crypto.randomUUID());
-    return <DraftForm data-record={c?.id} data-version={c?.version} className="admin-card admin-grid" onInput={() => setDirty(true)} onChange={() => setDirty(true)} onSubmit={e => { e.preventDefault(); const f = values(e.currentTarget); const seconds = f.time ? parseTimestamp(String(f.time)) : null; if (f.time && seconds === null){setInvalid(true);(e.currentTarget.elements.namedItem('time') as HTMLInputElement).focus();return;}setInvalid(false); run(() => command('candidate_save', { id: c?.id || newId, create: !c, version: c?.version, video_id: video, name: f.name, artist: f.artist, position: Number(f.position), timestamp_seconds: seconds })).then(ok => { if (ok)
+    return <DraftForm data-record={c?.id} data-version={c?.version} className="admin-card admin-grid" onInput={() => setDirty(true)} onChange={() => setDirty(true)} onSubmit={e => { e.preventDefault(); const f = values(e.currentTarget); const seconds = f.time ? parseTimestamp(String(f.time)) : null; if (f.time && seconds === null){setInvalid(true);(e.currentTarget.elements.namedItem('time') as HTMLInputElement).focus();return;}setInvalid(false); run(() => command('candidate_save', { id: c?.id || newId, create: !c, version: c?.version, video_id: video, name: f.name, artist: f.artist, position: Number(f.position), timestamp_seconds: seconds, ...(c?.end_seconds != null && seconds !== c.timestamp_seconds ? { end_seconds: null } : {}) })).then(ok => { if (ok)
         setDirty(false); }); }}>
-    <h2>{c ? `${c.position}. ${c.name}` : t("新增歌曲候選")}</h2>{c && <p><Status value={c.status}/> {c.reasons.map(reason => <span key={reason} className="admin-reason">{known(reason)}</span>)}</p>}
+    <h2>{c ? `${c.position}. ${c.name === UNKNOWN_NAME ? t(UNKNOWN_NAME) : c.name}` : t("新增歌曲候選")}</h2>{c && <p><Status value={c.status}/> {c.reasons.map(reason => <span key={reason} className="admin-reason">{known(reason)}</span>)}</p>}
     <label>{t("演唱順序")}<input name="position" type="number" min="1" required defaultValue={c?.position || 1}/></label><label>{t("曲名")}<input name="name" required maxLength={300} defaultValue={c?.name}/></label><label>{t("歌手")}<input name="artist" maxLength={300} defaultValue={c?.artist}/></label><label>{t("時間（可暫留空）")}<input name="time" placeholder="12:34" defaultValue={timestamp(c?.timestamp_seconds ?? null)} aria-invalid={invalid} aria-describedby={invalid ? `time-error-${newId}` : undefined}/>{invalid&&<span id={`time-error-${newId}`} role="alert">{t("時間格式需為 mm:ss 或 hh:mm:ss")}</span>}</label>
     {dirty && <p>{t("修改尚未儲存，請先儲存再發布。")}</p>}<button>{t("儲存待審內容")}</button>{c?.status === 'review' && <><p>{occupied ? (lang === 'zh' ? '演唱順序已被使用，請修改既有演唱或改用其他順序。' : lang === 'ja' ? '歌唱順が使用済みです。既存の記録を編集するか、別の順番にしてください。' : 'This position is already used. Edit the existing performance or choose another position.') : dirty || !c.artist.trim() || c.timestamp_seconds === null || !duration || c.timestamp_seconds >= duration ? experienceCopy[lang].blocked : experienceCopy[lang].ready}</p><button disabled={dirty || occupied || !c.name.trim() || !c.artist.trim() || c.timestamp_seconds === null || !duration || c.timestamp_seconds >= duration} type="button" onClick={() => run(() => command('candidate_publish', { id: c.id, version: c.version }))}>{t("發布已儲存版本")}</button><button disabled={dirty} type="button" onClick={() => run(() => command('candidate_reject', { id: c.id, version: c.version }))}>{t("排除此候選")}</button></>}
   </DraftForm>;
+}
+/** The analyzer's nearest song segment for a candidate, and adopting its end time into the review candidate. */
+export function MachineEnd({ candidate: c, stream, segments, command, run }: { candidate: Candidate; stream: Stream; segments: AnalysisSegment[]; command: Command; run: Run }) {
+    const { t } = useAdminCopy();
+    const near = nearestSegment(c.timestamp_seconds, segments);
+    if (!near) return null;
+    const end = Math.min(Math.round(near.segment.end), stream.duration ?? Infinity);
+    const difference = Math.round(near.difference * 10) / 10;
+    const line = t('機器分段：開始 {start}、結束 {end}、相差 {difference} 秒').replace('{start}', timestamp(Math.round(near.segment.start))).replace('{end}', timestamp(Math.round(near.segment.end))).replace('{difference}', `${difference > 0 ? '+' : ''}${difference}`);
+    return <div className="admin-machine"><p>{line}{startFlag(c, near.segment) && <span className="admin-warning"> {t('開始時間相差超過 3 秒')}</span>}</p>
+      {canAdoptEnd(c, stream) ? <button type="button" className="admin-adopt-end" onClick={() => run(() => command('candidate_save', { id: c.id, version: c.version, video_id: c.video_id, name: c.name, artist: c.artist, position: c.position, timestamp_seconds: c.timestamp_seconds, end_seconds: end }))}>{t('採用結束時間')}</button>
+        : <p className="admin-muted">{t(c.status !== 'review' ? '只有待審候選可採用結束時間' : '留言重新掃描尚未完成')}</p>}</div>;
 }
 export function SongManager({ songs, aliases, command, run, recordKey, selected, setSelected }: {
     songs: Song[];

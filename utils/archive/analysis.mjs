@@ -1,3 +1,5 @@
+import { normalizeName } from './ingestion.mjs';
+
 /**
  * Comment-scan progress of backfilled (listed=false) streams, for the admin backlog line.
  * Each stream lands in at most one bucket; finished and capped scans count only in total.
@@ -13,4 +15,148 @@ export function backfillBacklog(streams) {
     else if (!s.scan_complete && !capped) counts.stopped++;
   }
   return counts;
+}
+
+// ---- Machine analysis (local analyzer results). Pure: no I/O, safe for client and server. ----
+
+export const MACHINE_REASON = '機器分析，未經留言確認';
+export const OCR_ONLY_REASON = '只有畫面文字，未確認';
+export const UNKNOWN_REASON = '未能辨識歌名';
+export const SHARED_TITLE_REASON = '同名歌曲有多位歌手';
+export const UNKNOWN_NAME = '未辨識的歌曲';
+
+/** The segment whose start is closest to startSeconds; ties go to the earlier segment. */
+export function nearestSegment(startSeconds, segments) {
+  if (startSeconds == null || !segments?.length) return null;
+  let best = null;
+  for (const segment of segments) {
+    const difference = startSeconds - segment.start;
+    if (!best || Math.abs(difference) < Math.abs(best.difference) || (Math.abs(difference) === Math.abs(best.difference) && segment.start < best.segment.start)) best = { segment, difference };
+  }
+  return best;
+}
+
+/** Mirrors archive_comment_scan_finished (minus the 14-day age, which cannot regress): a rescan reopens the scan. */
+export const canAdoptEnd = (candidate, stream) => candidate.status === 'review' && stream?.retry_requested === false
+  && (stream.scan_complete === true || (stream.scan_count ?? 0) >= 1000 || stream.scan_status === 'comments_disabled');
+
+/** True when the machine start and the candidate start differ by more than 3 s. */
+export const startFlag = (candidate, segment) => candidate.timestamp_seconds != null && segment?.start != null && Math.abs(candidate.timestamp_seconds - segment.start) > 3;
+
+const fold = value => normalizeName(value).toLowerCase().replace(/\s+/g, '');
+
+/** Name-only index: folded title → the distinct catalog songs it can mean (aliases resolve to their song). */
+export function titleIndex(catalog, aliases) {
+  const byId = new Map(catalog.map(s => [s.id, s]));
+  const index = new Map();
+  const add = (name, song) => {
+    const key = fold(name);
+    if (!key || !song) return;
+    const songs = index.get(key) || [];
+    if (!songs.some(s => s.id === song.id)) songs.push(song);
+    index.set(key, songs);
+  };
+  for (const s of catalog) add(s.name, s);
+  for (const a of aliases) add(a.name, byId.get(a.song_id));
+  return index;
+}
+
+/** Index matches in a segment's intro lines, then its OCR lines; at most one per line (longest key, then earliest). */
+export function titleGuesses(segment, index) {
+  const guesses = [];
+  for (const [source, lines] of [['intro', segment.intro_text || []], ['ocr', segment.ocr_text || []]]) {
+    for (const line of lines) {
+      const text = fold(line.text || '');
+      let best = null;
+      for (const [key, songs] of index) {
+        const at = key.length >= 3 ? text.indexOf(key) : text === key ? 0 : -1;
+        if (at >= 0 && (!best || key.length > best.key.length || (key.length === best.key.length && at < best.at))) best = { key, at, songs };
+      }
+      if (best) guesses.push({ source, songs: best.songs });
+    }
+  }
+  return guesses;
+}
+
+/** One review candidate per segment, in start order; the RPC assigns positions. */
+export function analysisCandidates(result, catalog, aliases, duration) {
+  const index = titleIndex(catalog, aliases);
+  return [...(result.segments || [])].sort((a, b) => a.start - b.start).map(segment => {
+    const [first] = titleGuesses(segment, index);
+    const reasons = [MACHINE_REASON];
+    let name = UNKNOWN_NAME, artist = '', song_id = null;
+    if (!first) reasons.push(UNKNOWN_REASON);
+    else {
+      name = first.songs[0].name;
+      if (first.songs.length > 1) reasons.push(SHARED_TITLE_REASON);
+      else artist = first.songs[0].artist;
+      if (first.source === 'ocr') reasons.push(OCR_ONLY_REASON);
+      else if (first.songs.length === 1) song_id = first.songs[0].id;
+    }
+    return { name, artist, song_id, timestamp_seconds: Math.round(segment.start), end_seconds: Math.min(Math.round(segment.end), duration), reasons };
+  });
+}
+
+const median = values => {
+  if (!values.length) return null;
+  const sorted = [...values].sort((a, b) => a - b), mid = sorted.length >> 1;
+  return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+};
+const rate = (count, total) => total ? count / total : null;
+
+/**
+ * Compares one result with a known setlist. Each truth song pairs with the nearest unused segment
+ * start within 60 s. Counts are returned with the rates so several streams can be totalled.
+ */
+export function calibrate({ result, truth, endTimes = [], catalog, aliases, endTolerance }) {
+  const segments = [...(result.segments || [])].sort((a, b) => a.start - b.start);
+  const candidates = analysisCandidates({ segments }, catalog, aliases, result.duration_seconds ?? Infinity);
+  const used = new Set(), errors = [];
+  let within3 = 0, hits = 0, wrong = 0, endsChecked = 0, endsWithin = 0, missed = 0;
+  for (const song of truth) {
+    let pick = -1;
+    segments.forEach((segment, i) => {
+      const d = Math.abs(song.timestamp_seconds - segment.start);
+      if (!used.has(i) && d <= 60 && (pick < 0 || d < Math.abs(song.timestamp_seconds - segments[pick].start))) pick = i;
+    });
+    if (pick < 0) { missed++; continue; }
+    used.add(pick);
+    const error = Math.abs(song.timestamp_seconds - segments[pick].start);
+    errors.push(error);
+    if (error <= 3) within3++;
+    const guess = candidates[pick];
+    const hit = song.song_id ? guess.song_id === song.song_id : fold(guess.name) === fold(song.name);
+    if (hit) hits++;
+    else if (guess.name !== UNKNOWN_NAME) wrong++;
+    const end = endTimes.find(e => e.position === song.position);
+    if (end) { endsChecked++; if (Math.abs(segments[pick].end - end.end) <= endTolerance) endsWithin++; }
+  }
+  // A titled guess on a segment with no real song is a wrong title too.
+  candidates.forEach((guess, i) => { if (!used.has(i) && guess.name !== UNKNOWN_NAME) wrong++; });
+  return {
+    truth: truth.length, start_errors: errors, title_hits: hits, wrong_titles: wrong, ends_checked: endsChecked, ends_within: endsWithin,
+    starts_within_3s: rate(within3, truth.length), median_start_error: median(errors), ends_within_tolerance: rate(endsWithin, endsChecked),
+    title_hit_rate: rate(hits, truth.length), wrong_title_rate: rate(wrong, truth.length), missed, extra: segments.length - used.size,
+  };
+}
+
+/** Totals over several calibrate() results, with the same metric names. */
+export function calibrationTotals(streams) {
+  const sum = key => streams.reduce((n, s) => n + s[key], 0);
+  const errors = streams.flatMap(s => s.start_errors), truth = sum('truth');
+  return {
+    truth, starts_within_3s: rate(errors.filter(e => e <= 3).length, truth), median_start_error: median(errors),
+    ends_within_tolerance: rate(sum('ends_within'), sum('ends_checked')), title_hit_rate: rate(sum('title_hits'), truth),
+    wrong_title_rate: rate(sum('wrong_titles'), truth), missed: sum('missed'), extra: sum('extra'),
+  };
+}
+
+/** min_* pass when the metric is >= the threshold, max_* when <=. Every threshold is required; a metric with no data fails. */
+export function meetsThresholds(totals, thresholds) {
+  if (!totals.truth) return false;
+  const checks = {
+    min_starts_within_3s: totals.starts_within_3s, max_median_start_error: totals.median_start_error,
+    min_ends_within_tolerance: totals.ends_within_tolerance, min_title_hit_rate: totals.title_hit_rate, max_wrong_title_rate: totals.wrong_title_rate,
+  };
+  return Object.entries(checks).every(([key, value]) => typeof thresholds[key] === 'number' && (value != null && (key.startsWith('min_') ? value >= thresholds[key] : value <= thresholds[key])));
 }

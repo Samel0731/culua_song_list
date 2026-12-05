@@ -283,6 +283,100 @@ test('restoring a backup made before listed existed leaves listed null (visible)
   await db.exec('reset role');
   assert.deepEqual((await db.query('select distinct listed from public.archive_streams')).rows.map(r=>r.listed),[null]);
 });
+test('candidate_save keeps end_seconds unless the key is sent, and validates it before writing',async()=>{
+  await db.exec('reset role');
+  await db.exec("insert into public.archive_streams(video_id,title,stream_date,duration,talent_id) values('ENDTIME0001','歌枠','2025-02-01',600,'meda')");
+  await login(editor);
+  const created=await command('candidate_save',{video_id:'ENDTIME0001',position:1,name:'深海少女',artist:'ゆうゆ',timestamp_seconds:60,end_seconds:300});
+  assert.equal(created.end_seconds,300);
+  const withoutEnd={...created};delete withoutEnd.end_seconds;
+  const renamed=await command('candidate_save',{...withoutEnd,name:'深海少女 (edit)'});
+  assert.equal(renamed.end_seconds,300,'a save without the key keeps the stored end time');
+  const invalid=async(input,version)=>{
+    const error=await command('candidate_save',{...input,version}).then(()=>null,e=>e);
+    assert.ok(error,'expected a validation error');
+    assert.match(error.message,/End time must be after the start and inside the video/);
+    assert.equal(error.code,'P0001');
+  };
+  const renamedNoEnd={...renamed};delete renamedNoEnd.end_seconds;
+  await invalid({...renamedNoEnd,end_seconds:60},renamed.version);
+  await invalid({...renamedNoEnd,end_seconds:601},renamed.version);
+  await invalid({...renamedNoEnd,timestamp_seconds:null,end_seconds:300},renamed.version);
+  await invalid({...renamedNoEnd,timestamp_seconds:300},renamed.version);
+  const cleared=await command('candidate_save',{...renamedNoEnd,end_seconds:null});
+  assert.equal(cleared.end_seconds,null);
+});
+test('archive_comment_scan_finished: complete, capped or comments disabled, not retrying, older than 14 days',async()=>{
+  await db.exec('reset role');
+  const rows=[['FIN_COMPL01',true,0,'ready',false,'2025-01-01',true],['FIN_CAPPED1',false,1000,'incomplete',false,'2025-01-01',true],
+    ['FIN_DISABL1',false,0,'comments_disabled',false,'2025-01-01',true],['FIN_RETRY01',true,0,'ready',true,'2025-01-01',false],
+    ['FIN_RECENT1',true,0,'ready',false,null,false],['FIN_STOPPD1',false,10,'error',false,'2025-01-01',false]];
+  for(const [vid,complete,count,status,retry,date] of rows)
+    await db.query("insert into public.archive_streams(video_id,title,stream_date,duration,scan_complete,scan_count,scan_status,retry_requested,talent_id,listed) values($1,'歌枠',coalesce($6,to_char(now() at time zone 'Asia/Taipei','YYYY-MM-DD')),600,$2,$3,$4,$5,'meda',false)",[vid,complete,count,status,retry,date]);
+  const result=(await db.query("select video_id,public.archive_comment_scan_finished(v) f from public.archive_streams v where video_id like 'FIN_%'")).rows;
+  assert.deepEqual(Object.fromEntries(result.map(r=>[r.video_id,r.f])),Object.fromEntries(rows.map(r=>[r[0],r[6]])));
+});
+test('archive_apply_analysis: service role only, backfilled finished streams only, replaces untouched machine rows as a set',async()=>{
+  await db.exec('reset role');
+  const song=(await db.query('select * from public.archive_songs limit 1')).rows[0];
+  const stream=(vid,over='')=>db.exec(`insert into public.archive_streams(video_id,title,stream_date,duration,scan_complete,scan_status,retry_requested,talent_id,listed) values('${vid}','歌枠','2025-03-01',1000,true,'ready',false,'meda',false)${over}`);
+  for(const vid of ['ANALYSIS001','ANALYSIS002','ANALYSIS003'])await stream(vid);
+  await db.exec("insert into public.archive_streams(video_id,title,stream_date,duration,scan_complete,scan_status,retry_requested,talent_id,listed) values('ANALYUNFIN1','歌枠','2025-03-01',1000,false,'incomplete',true,'meda',false),('ANALYREGUL1','歌枠','2025-03-01',1000,true,'ready',false,'meda',true)");
+  const cand=(t,end,over={})=>({name:song.name,artist:song.artist,song_id:song.id,timestamp_seconds:t,end_seconds:end,reasons:['機器分析，未經留言確認'],...over});
+  const analysis=(vid,candidates)=>({result:{schema:1,video_id:vid,segments:candidates.map(c=>({start:c.timestamp_seconds,end:c.end_seconds}))},candidates});
+  const apply=(vid,input)=>db.query('select public.archive_apply_analysis($1,$2::jsonb) data',[vid,JSON.stringify(input)]).then(r=>r.rows[0].data);
+  const count=async(sql,args=[])=>(await db.query(sql,args)).rows[0].n;
+  await login(editor);
+  await assert.rejects(apply('ANALYSIS001',analysis('ANALYSIS001',[cand(10,100)])),/Forbidden|permission denied/);
+  await login('', 'service_role');
+  for(const vid of ['ANALYUNFIN1','ANALYREGUL1'])await assert.rejects(apply(vid,analysis(vid,[cand(10,100)])),e=>e.code==='PT409');
+  await assert.rejects(apply('ANALYSIS001',analysis('ANALYSIS002',[cand(10,100)])),/Invalid analysis input/);
+  await assert.rejects(apply('ANALYSIS001',analysis('ANALYSIS001',[cand(10,10)])),/Invalid analysis input/);
+  await assert.rejects(apply('ANALYSIS001',analysis('ANALYSIS001',[{...cand(10,100),extra:1}])),/Invalid analysis input/);
+  assert.equal(await count("select count(*)::integer n from public.archive_evidence where kind='media'"),0,'refusals write nothing');
+  // The analyzer rounds a last segment up past the whole-second duration; the RPC clamps it.
+  let out=await apply('ANALYSIS001',analysis('ANALYSIS001',[cand(900,1001),cand(10,100,{song_id:null,name:'未辨識的歌曲',artist:'',reasons:['未能辨識歌名']})]));
+  assert.equal(out.candidates,2);
+  let rows=(await db.query("select source_key,position,timestamp_seconds,end_seconds,status from public.archive_candidates where video_id='ANALYSIS001' order by position")).rows;
+  assert.deepEqual(rows.map(r=>[r.source_key,r.position,r.timestamp_seconds,r.end_seconds,r.status]),[['analysis:ANALYSIS001:1',1,10,100,'review'],['analysis:ANALYSIS001:2',2,900,1000,'review']]);
+  assert.equal(await count("select count(*)::integer n from public.archive_performances where video_id='ANALYSIS001'"),0);
+  out=await apply('ANALYSIS001',analysis('ANALYSIS001',[cand(20,120),cand(300,400),cand(600,700)]));
+  assert.equal(out.candidates,3);
+  assert.deepEqual((await db.query("select position,timestamp_seconds from public.archive_candidates where video_id='ANALYSIS001' order by position")).rows.map(r=>[r.position,r.timestamp_seconds]),[[1,20],[2,300],[3,600]]);
+  assert.equal(await count("select count(*)::integer n from public.archive_evidence where kind='media' and video_id='ANALYSIS001'"),1,'a rerun replaces the evidence row');
+  const evidence=(await db.query("select segments from public.archive_evidence where kind='media' and video_id='ANALYSIS001'")).rows[0].segments;
+  assert.equal(evidence.segments.length,3);
+  // Once a person handled one machine row, a rerun is refused and changes nothing.
+  await db.exec("reset role;update public.archive_candidates set human_edited=true where source_key='analysis:ANALYSIS001:2'");
+  await login('', 'service_role');
+  await assert.rejects(apply('ANALYSIS001',analysis('ANALYSIS001',[cand(30,130)])),e=>e.code==='PT409'&&/already reviewed/.test(e.message));
+  assert.equal(await count("select count(*)::integer n from public.archive_candidates where video_id='ANALYSIS001'"),3);
+  assert.equal((await db.query("select jsonb_array_length(segments->'segments') n from public.archive_evidence where kind='media' and video_id='ANALYSIS001'")).rows[0].n,3);
+  // A comment setlist appearing later does not reopen it: the reviewed row's evidence stays as it was.
+  await db.exec("reset role;insert into public.archive_candidates(video_id,source_key,position,name) values('ANALYSIS001','youtube:ANALYSIS001:1',1,'x')");
+  await login('', 'service_role');
+  await assert.rejects(apply('ANALYSIS001',analysis('ANALYSIS001',[cand(40,140)])),e=>e.code==='PT409'&&/already reviewed/.test(e.message));
+  assert.equal((await db.query("select jsonb_array_length(segments->'segments') n from public.archive_evidence where kind='media' and video_id='ANALYSIS001'")).rows[0].n,3);
+  // An editor-made setlist also stops machine candidates (M7).
+  await db.exec("reset role;insert into public.archive_candidates(video_id,source_key,position,name) values('ANALYSIS002','manual:x',1,'x')");
+  await login('', 'service_role');
+  out=await apply('ANALYSIS002',analysis('ANALYSIS002',[cand(40,140)]));
+  assert.equal(out.reason,'setlist');
+  assert.equal(await count("select count(*)::integer n from public.archive_candidates where video_id='ANALYSIS002' and source_key like 'analysis:%'"),0);
+  assert.equal(await count("select count(*)::integer n from public.archive_evidence where kind='media' and video_id='ANALYSIS002'"),1);
+  // A position already published gets a reason, never a performance.
+  await db.exec(`reset role;insert into public.archive_performances(video_id,position,song_id,timestamp_seconds) values('ANALYSIS003',1,'${song.id}',5)`);
+  await login('', 'service_role');
+  await apply('ANALYSIS003',analysis('ANALYSIS003',[cand(40,140)]));
+  assert.deepEqual((await db.query("select reasons from public.archive_candidates where source_key='analysis:ANALYSIS003:1'")).rows[0].reasons,['機器分析，未經留言確認','位置與已發布演唱重複']);
+  await db.exec('reset role');
+  await assert.rejects(db.exec("insert into public.archive_evidence(video_id,kind) values('ANALYSIS003','video')"),/archive_evidence_kind_check/);
+  // Media evidence never expires.
+  await db.exec("update public.archive_evidence set expires_at=now()-interval '1 day' where kind='media'");
+  await login('', 'service_role');await db.query('select public.archive_expire_evidence()');
+  await db.exec('reset role');
+  assert.equal(await count("select count(*)::integer n from public.archive_evidence where kind='media' and segments is not null"),3);
+});
 test('owner-only receipts stay hidden from non-owners, including restore and talent activation',async()=>{
   await db.exec('reset role');
   const qual=(await db.query("select qual from pg_policies where tablename='archive_requests' and policyname='own_request_receipts'")).rows[0].qual;

@@ -409,6 +409,48 @@ test('409 preserves submitted draft and exposes current version without a second
   assert.equal(writes,1);assert.equal(form.elements.namedItem('name').value,'Local draft');
  }finally{await app.close();}
 });
+test('machine segment: Adopt sends exactly the candidate fields plus the end time; an end-time error is not a conflict',async()=>{
+ const withMedia=(retry)=>{const data=dashboard('editor');data.streams[0].retry_requested=retry;
+  data.evidence=[{id:'media',video_id:'GzB_HSosjw8',kind:'media',status:'ready',source_url:null,storage_path:null,raw_text:null,submitted_by:null,
+   segments:{schema:1,video_id:'GzB_HSosjw8',duration_seconds:4414,status:'ok',tool:{},timing_seconds:{},segments:[{start:748.6,end:1012.6,music_score:0.9,intro_text:[],ocr_text:[]}]}}];return data;};
+ let app=await mount({authenticated:true,allowed:true},'editor',withMedia(true));
+ try{
+  await chooseStream();
+  assert.equal(document.querySelector('button.admin-adopt-end'),null);
+  assert.match(document.body.textContent,/留言重新掃描尚未完成/);
+ }finally{await app.close();}
+ app=await mount({authenticated:true,allowed:true},'editor',withMedia(false));
+ try{
+  await chooseStream();
+  assert.match(document.body.textContent,/機器分段：開始 12:29、結束 16:53、相差 \+4\.4 秒/);
+  assert.match(document.body.textContent,/開始時間相差超過 3 秒/);
+  assert.match(document.querySelector('details.admin-song-item summary').textContent,/沒有結束時間/);
+  const posts=[];
+  globalThis.fetch=async(url,options)=>{if(options?.method==='POST'){posts.push(JSON.parse(options.body));return new Response(JSON.stringify({error:'End time must be after the start and inside the video'}),{status:400});}return new Response(JSON.stringify(withMedia(false)));};
+  await act(async()=>document.querySelector('button.admin-adopt-end').click());
+  assert.equal(posts.length,1);
+  const {request_id,...input}=posts[0].input;
+  assert.equal(posts[0].command,'candidate_save');assert.match(request_id,/^[a-f0-9-]{36}$/);
+  assert.deepEqual(input,{id:'candidate',version:2,video_id:'GzB_HSosjw8',name:'深海少女',artist:'ゆうゆ',position:1,timestamp_seconds:753,end_seconds:1013});
+  assert.match(document.querySelector('[role=alert].admin-warning').textContent,/結束時間必須晚於開始時間，並在影片長度內。/);
+  assert.equal(document.querySelector('.admin-conflict'),null);
+ }finally{await app.close();}
+});
+test('a candidate form save keeps the end time on other edits and clears it when the start changes',async()=>{
+ const data=dashboard('editor');data.candidates[0].end_seconds=1000;
+ const app=await mount({authenticated:true,allowed:true},'editor',data);
+ try{
+  await chooseStream();
+  const posts=[];
+  globalThis.fetch=async(url,options)=>{if(options?.method==='POST'){posts.push(JSON.parse(options.body).input);return new Response(JSON.stringify({result:{...data.candidates[0],version:3}}));}return new Response(JSON.stringify(data));};
+  let form=candidateForm();form.elements.namedItem('name').value='深海少女 (edit)';
+  await act(async()=>form.dispatchEvent(new window.Event('submit',{bubbles:true,cancelable:true})));
+  assert.equal('end_seconds' in posts[0],false);
+  form=candidateForm();form.elements.namedItem('time').value='20:00';
+  await act(async()=>form.dispatchEvent(new window.Event('submit',{bubbles:true,cancelable:true})));
+  assert.equal(posts.at(-1).timestamp_seconds,1200);assert.equal(posts.at(-1).end_seconds,null);
+ }finally{await app.close();}
+});
 test('workbench shows whether the daily import is running and the notes from its latest run',async()=>{
  const ImportStatus=loadModule(path.join(repo,'app/admin/ImportStatus.tsx')).default;
  const dom=new JSDOM('<div id="root"></div>',{url:'http://localhost:3000'});

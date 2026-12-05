@@ -23,8 +23,10 @@ export async function GET(request: Request) {
     const tables = ['streams','songs','aliases','candidates','evidence','performances','revisions','jobs','settings','unavailable','talents', ...(role === 'owner' ? ['members'] : [])];
     const data: Record<string, unknown> = { role, members: [] };
     await Promise.all(tables.map(async table => {
-      let query = db.from(`archive_${table}`).select('*');
+      // The full analysis result is large: the overview lists the latest evidence without it.
+      let query = db.from(`archive_${table}`).select(table === 'evidence' && !vid ? 'id,video_id,kind,source_url,storage_path,raw_text,status,submitted_by,created_at' : '*');
       if (vid && ['candidates','evidence','performances'].includes(table)) query = query.eq('video_id',vid);
+      if (table === 'evidence' && !vid) query = query.order('created_at',{ascending:false});
       if (table==='streams') query = query.order('stream_date',{ascending:false});
       if (['revisions','jobs'].includes(table)) query = query.order(table==='jobs'?'started_at':'id',{ascending:false});
       if (table==='songs' || table==='streams' || table==='aliases') {
