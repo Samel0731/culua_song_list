@@ -79,6 +79,17 @@ test('four menu sections have distinct titles, content and focus in every langua
  }
 });
 
+test('backfill backlog line states its scope and is absent without backfilled streams',async()=>{
+ let app=await mount({authenticated:true,allowed:true});
+ try{assert.equal(document.querySelector('.admin-backlog'),null);}finally{await app.close();}
+ app=await mount({authenticated:true,allowed:true,demo:true});
+ try{
+  assert.equal(document.querySelector('.admin-backlog').textContent,'補抓直播：1 部等待留言掃描、1 部留言已關閉、0 部已停止，共 2 部');
+  const language=document.querySelector('.admin-shell select[aria-label="Language"]');
+  await act(async()=>{language.value='en';language.dispatchEvent(new window.Event('change',{bubbles:true}));});
+  assert.equal(document.querySelector('.admin-backlog').textContent,'Backfilled streams: 1 waiting for comment scan, 1 comments disabled, 0 stopped, of 2');
+ }finally{await app.close();}
+});
 test('saved confirmation stays in its own section and reappears when returning',async()=>{
  const app=await mount({authenticated:true,allowed:true,demo:true});
  try {
@@ -112,6 +123,22 @@ test('public projection includes newest empty stream but never unpublished rows 
  const projected=projectStreams(streams,performances,[{id:'song',name:'Test',artist:'Artist',email:'secret'}]);
  assert.equal(projected[0].videoId,'newstream01');assert.equal(projected[0].count,0);
  assert.deepEqual(projected[1].songs.map(p=>p.position),[1,2]);assert.doesNotMatch(JSON.stringify(projected),/secret|storage_path|last_error|email/);
+});
+
+test('quality does not flag hidden backfilled streams as empty; visible ones still are',()=>{
+ const {inspectQuality}=loadModule(path.join(repo,'utils/archive/quality.ts'));
+ const stream=(video_id,listed)=>({video_id,title:video_id,stream_date:'2025-01-01',duration:3600,scan_status:'ready',scan_complete:true,last_error:null,version:1,listed});
+ const report=inspectQuality({streams:[stream('hidden00001',false),stream('visible0001',true),stream('nulllisted1',null)],candidates:[],performances:[],unavailable:[],songs:[]});
+ assert.deepEqual(report.items.filter(i=>i.entity==='stream').map(i=>[i.id,i.codes]).sort(),[['nulllisted1',['empty']],['visible0001',['empty']]]);
+});
+test('public projection hides backfilled streams until a song is published',()=>{
+ const {projectStreams}=loadModule(path.join(repo,'utils/archive/publicStreams.ts'));
+ const streams=[{video_id:'hiddenempty',title:'A',stream_date:'2026-01-01',listed:false},{video_id:'hiddensong1',title:'B',stream_date:'2026-01-02',listed:false},
+  {video_id:'nulllisted1',title:'C',stream_date:'2026-01-03',listed:null},{video_id:'truelisted1',title:'D',stream_date:'2026-01-04',listed:true}];
+ const performances=[{id:'p',video_id:'hiddensong1',position:1,song_id:'song',timestamp_seconds:30,song_link:'',published:true}];
+ const projected=projectStreams(streams,performances,[{id:'song',name:'Test',artist:'Artist'}]);
+ assert.deepEqual(projected.map(s=>s.videoId),['truelisted1','nulllisted1','hiddensong1']);
+ assert.ok(projected.every(s=>!("listed" in s)));
 });
 
 test('timeout receipt locates a newly created song without a second write',async()=>{

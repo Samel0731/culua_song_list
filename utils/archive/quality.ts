@@ -40,7 +40,8 @@ export function inspectQuality(data: QualityData): QualityReport {
     const codes: IssueCode[] = [];
     if (!s.duration) codes.push('duration');
     if (s.last_error || ['failed', 'error', 'incomplete'].includes(s.scan_status)) codes.push('scan');
-    if (!publicVideos.has(s.video_id)) codes.push('empty');
+    // Backfilled streams are tracked by the admin backlog line, not as empty public streams.
+    if (!publicVideos.has(s.video_id) && s.listed !== false) codes.push('empty');
     if (codes.length) items.push({ id: s.video_id, entity: 'stream', video: s.video_id, title: s.title, codes });
   }
   for (const u of data.unavailable) if (!u.resolved_video_id) items.push({ id: u.id, entity: 'unavailable', video: '', title: String(u.raw_data['曲名'] || '—'), codes: ['legacy'] });

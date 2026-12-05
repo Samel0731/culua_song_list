@@ -9,7 +9,7 @@ export async function GET() {
   try {
     const { db } = await requireMember();
     const columns = {
-      streams: 'video_id,title,duration,scan_status,last_error',
+      streams: 'video_id,title,duration,scan_status,last_error,listed',
       candidates: 'id,video_id,position,name,artist,timestamp_seconds,status,reasons,version',
       performances: 'id,video_id,position,published,song_id',
       songs: 'id,name,artist',

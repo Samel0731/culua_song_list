@@ -3,7 +3,7 @@ import { createClient } from '@supabase/supabase-js';
 import { reconcileSetlists, parseSetlist } from '../utils/archive/ingestion.mjs';
 import { youtubeClient, isoDuration, BudgetExceeded } from '../utils/archive/youtube.mjs';
 import { cleanupUploads } from '../utils/archive/storage.mjs';
-import { checkStreamVideo, isSingingStream, scanFailure } from '../utils/archive/worker.mjs';
+import { checkStreamVideo, isSingingStream, scanFailure, streamDate, freshScanState, pageScanState, failureState } from '../utils/archive/worker.mjs';
 import { talentById } from '../utils/archive/talentRules.mjs';
 
 const env=name=>{const value=process.env[name];if(!value)throw new Error(`Missing ${name}`);return value;};
@@ -18,7 +18,6 @@ const jobKey=process.env.ARCHIVE_JOB_KEY||`daily:${new Date().toISOString().slic
 const job=await result(db.rpc('archive_job_claim',{key:jobKey}));
 if(!job){console.log('Already completed or another worker holds the lease');process.exit(0);}
 const errors=[], warnings=[], stats={discovered:0,scanned:0,published:0,deferred:0}, discoveredBy={};
-const streamDate=value=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(value));
 
 // Each collected talent keeps its own channel, cursor and activation time in archive_talents.
 async function discover(talent) {
@@ -42,13 +41,14 @@ async function discover(talent) {
 }
 
 async function scan(stream,catalog,aliases,channels) {
-  let cursor=stream.scan_cursor,count=stream.scan_count,generation=stream.scan_generation;
+  let cursor=stream.scan_cursor,count=stream.scan_count,generation=stream.scan_generation,clearRetry=false;
   if(!cursor) {
+    clearRetry=true;
     const videos=await yt.get('videos',{part:'snippet,contentDetails,liveStreamingDetails',id:stream.video_id});
     const video=videos.items?.[0];
     checkStreamVideo(video,stream.channel_id||channels.get(stream.talent_id));
     stream.duration=isoDuration(video.contentDetails.duration);count=0;generation=randomUUID();
-    await result(db.from('archive_streams').update({duration:stream.duration,scan_generation:generation,scan_count:0,scan_complete:false,scan_status:'incomplete',retry_requested:false,last_error:null}).eq('video_id',stream.video_id));
+    await result(db.from('archive_streams').update(freshScanState(stream.duration,generation)).eq('video_id',stream.video_id));
   }
   while(count<1000) {
     const page=await yt.get('commentThreads',{part:'snippet',videoId:stream.video_id,maxResults:100,textFormat:'plainText',order:'time',pageToken:cursor});
@@ -61,7 +61,8 @@ async function scan(stream,catalog,aliases,channels) {
     if(evidence.length)await result(db.from('archive_evidence').upsert(evidence,{onConflict:'video_id,comment_id'}));
     count+=comments.length;cursor=page.nextPageToken||null;
     const complete=!cursor;
-    await result(db.from('archive_streams').update({scan_cursor:cursor,scan_count:count,scan_complete:complete,scan_status:complete?'ready':'incomplete',last_checked_at:new Date().toISOString()}).eq('video_id',stream.video_id));
+    await result(db.from('archive_streams').update(pageScanState(cursor,count,clearRetry,new Date())).eq('video_id',stream.video_id));
+    clearRetry=false;
     if(complete||count>=1000) {
       const stored=await all('archive_evidence',q=>q.eq('video_id',stream.video_id).eq('kind','youtube').eq('scan_generation',generation));
       const candidates=reconcileSetlists(stored.filter(c=>c.raw_text&&c.author_id).map(c=>({id:c.comment_id,author_id:c.author_id,text:c.raw_text})),catalog,aliases,stream.duration,complete);
@@ -82,7 +83,7 @@ try {
     catch(error){if(error instanceof BudgetExceeded){stats.deferred++;break;}errors.push(`discovery ${talent.id}: ${error.message}`);}
   }
   const cutoff=new Date(Date.now()-14*86400000).toISOString().slice(0,10);
-  const streams=await all('archive_streams',q=>q.or(`retry_requested.eq.true,stream_date.gte.${cutoff},scan_cursor.not.is.null`).order('last_checked_at',{ascending:true,nullsFirst:true}));
+  const streams=await all('archive_streams',q=>q.or(`retry_requested.eq.true,stream_date.gte.${cutoff},scan_cursor.not.is.null`).order('listed',{ascending:false,nullsFirst:true}).order('last_checked_at',{ascending:true,nullsFirst:true}).order('video_id'));
   for(const stream of streams) {
     // A capped 1,000-comment scan remains review-only; a manual retry starts a fresh scan.
     if(stream.scan_count>=1000 && !stream.retry_requested && !stream.scan_complete)continue;
@@ -90,9 +91,7 @@ try {
     catch(error){
       if(error instanceof BudgetExceeded){stats.deferred++;break;}
       const failure=scanFailure(error);
-      // A stopped retry also drops a partial cursor so the stream is not reselected every run.
-      const stop=failure.retry===false?{retry_requested:false,scan_cursor:null}:{};
-      await result(db.from('archive_streams').update({scan_status:failure.status,last_error:error.message,last_checked_at:new Date().toISOString(),scan_complete:false,...stop}).eq('video_id',stream.video_id));
+      await result(db.from('archive_streams').update(failureState(failure,error.message,new Date())).eq('video_id',stream.video_id));
       if(failure.fails)errors.push(`${stream.video_id}: ${error.message}`);
       else if(failure.warn)warnings.push(`${stream.video_id}: ${error.message}`);
     }

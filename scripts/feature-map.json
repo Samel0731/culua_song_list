@@ -830,6 +830,32 @@
           "screenshot": "admin-bulk-reject"
         }
       ]
+    },
+    {
+      "id": "admin-backfill-backlog",
+      "names": {
+        "zh": "補抓直播進度",
+        "ja": "補完配信の進捗",
+        "en": "backfill progress"
+      },
+      "steps": [
+        {
+          "goto": "/admin/demo"
+        },
+        {
+          "expect": "h1"
+        },
+        {
+          "expect": "p.admin-backlog",
+          "text": "共 2 部"
+        },
+        {
+          "click": "p.admin-backlog"
+        },
+        {
+          "screenshot": "admin-backfill-backlog"
+        }
+      ]
     }
   ]
 }

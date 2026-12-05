@@ -1,5 +1,5 @@
 export type Member = { id: string; user_id: string | null; email: string; role: 'owner' | 'editor'; active: boolean };
-export type Stream = { video_id: string; title: string; stream_date: string; duration: number | null; scan_status: string; scan_complete: boolean; last_checked_at: string | null; last_error: string | null; version: number; talent_id?: string };
+export type Stream = { video_id: string; title: string; stream_date: string; duration: number | null; scan_status: string; scan_complete: boolean; last_checked_at: string | null; last_error: string | null; version: number; talent_id?: string; listed?: boolean | null; retry_requested?: boolean; scan_count?: number; scan_cursor?: string | null };
 export type Talent = { id: string; name: string; channel_id: string; activation_at: string | null; coverage_since: string | null; version: number };
 export type Song = { id: string; name: string; artist: string; version: number };
 export type Alias = { id:string;song_id:string;name:string;artist:string;route_alias:boolean };

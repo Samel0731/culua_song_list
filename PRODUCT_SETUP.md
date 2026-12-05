@@ -69,7 +69,8 @@
 | ARCHIVE_SITE_URL | worker 即時更新快取的部署 origin |
 | FANART_SHEET_CSV_URL、FEATURED_WORKS_SHEET_CSV_URL | 選填的公開策展 CSV；空白時停用來源 |
 
-新 Supabase 專案才按本地 migration 檔名順序建立，開啟 Google provider、設定 callback，再以經授權的 Google 信箱建立唯一 owner。既有專案已完成 owner 與 migrations，不重播、不重新首次匯入。遠端前九筆 migration 的版本號與本機檔名全部不同（早期 worker migration 也拆成兩筆），因此**不得使用 `supabase db push`**：它只比對版本號，會把早已套用的舊 migration 全部重播。新增 migration 時：在 Supabase SQL Editor 只執行該檔，頭尾以 `begin;`／`commit;` 包住；若 migration 會比對既有函式原文，比對前先去掉 ``（Windows 工作區 `core.autocrlf=true` 與 SQL Editor 都可能帶入 CRLF，跨行原文會對不上）。成功後以 `supabase migration repair <版本> --status applied --remote` 記錄，再用 `supabase migration list --remote` 核對。Supabase CLI 3.x 預設連本機資料庫，查正式專案必須加 `--remote`。
+新 Supabase 專案才按本地 migration 檔名順序建立，開啟 Google provider、設定 callback，再以經授權的 Google 信箱建立唯一 owner。既有專案已完成 owner 與 migrations，不重播、不重新首次匯入。遠端前九筆 migration 的版本號與本機檔名全部不同（早期 worker migration 也拆成兩筆），因此**不得使用 `supabase db push`**：它只比對版本號，會把早已套用的舊 migration 全部重播。新增 migration 時：在 Supabase SQL Editor 只執行該檔，頭尾以 `begin;`／`commit;` 包住；若 migration 會比對既有函式原文，比對前先去掉 `
+`（Windows 工作區 `core.autocrlf=true` 與 SQL Editor 都可能帶入 CRLF，跨行原文會對不上）。成功後以 `supabase migration repair <版本> --status applied --remote` 記錄，再用 `supabase migration list --remote` 核對。Supabase CLI 3.x 預設連本機資料庫，查正式專案必須加 `--remote`。
 
 目前專案 `culua-song-list`／`akmktondfagxhsksnsbz` 位於 Tokyo。Google authorized redirect URI 為 `https://akmktondfagxhsksnsbz.supabase.co/auth/v1/callback`；Supabase redirect allowlist 包含 `http://localhost:3000/auth/callback` 與 `https://culuasonglist.netlify.app/auth/callback`。非預設連接埠需同步配置，勿用正式 origin 測本機登入。
 
@@ -90,6 +91,22 @@ worker 只掃描 `archive_talents` 中已開始收錄的歌手頻道；CULUA 保
 1. `20261202000000_archive_talents.sql` 已於 2026-12-03 由 owner 套用到正式專案並記入遠端歷史（見下方同日紀錄）；它必須在部署依賴它的程式之前套用。
 2. 部署包含本變更的版本後（前台已能依藝人顯示），由 owner 在「管理 → 收錄對象」按「從現在開始收錄」。只收這之後的新歌枠，不補收過去直播；前台以收錄開始日說明範圍。目前不能停用，需停用時再新增 migration。
 3. 隔天 `gh run list --workflow archive-sync.yml` 確認成功，工作 details 的 `discoveredBy` 顯示各歌手發現數。候選照常人工審核；MEDA 約每天 1–2 場，審核量會增加。
+
+#### 補抓過去直播（MEDA）
+
+補抓的直播以 `listed=false` 寫入：前台在它有已發布歌曲之前不列出，每日 worker 只用公開直播掃完後剩下的配額掃留言，留言候選照常建立但永不自動發布。`listed` 為 NULL（舊備份還原）視為公開。
+
+依此順序執行：
+
+1. owner 先把 `20261205000000_stream_backfill.sql` 套用到正式專案，並在 SQL editor 執行 `select listed from archive_streams limit 1` 確認成功；欄位不存在時 worker 的排序查詢會失敗。
+2. 合併 PR A。
+3. 在「管理 → 收錄對象」啟用 MEDA。必須先啟用再補抓：補抓的上限是 `activation_at`（未啟用則為執行當下），若先補抓、之後才啟用，兩者之間上傳的直播補抓與每日 worker 都不會收；未啟用時前台也會在已發布的 MEDA 歌曲旁顯示「歌單尚未收錄」。
+4. 先確認 MEDA 上傳影片數量（每 50 部約 2 單位配額），再執行 `npm run archive:backfill -- meda <出道日 YYYY-MM-DD>`。只寫入起始日（台灣時間）到 MEDA `activation_at` 之前的歌枠；已存在的直播不更動，不取得工作鎖。結束代碼 2 表示本輪配額用完，重跑是安全的。
+5. 留言掃描後照常人工審核與發布。
+
+補抓輸出的 JSON：`failedTitleRule` 是長度足夠的直播存檔但標題不符歌枠規則（請人工判斷規則），`descriptionsWithSetlist` 是說明欄含歌單的數量（日後決定是否使用說明欄資料）。
+
+後台工作台的「補抓直播」一行只計算 `listed=false` 的直播：等待留言掃描（已要求重掃，或有游標且未滿 1000 則）、留言已關閉、已停止（掃描錯誤後停止重試，需手動要求重掃），「共」為全部補抓直播，含已掃完與已達 1000 則上限者。
 
 預算目標 NT$0、每月上限 NT$100。每月核對 Supabase DB／Storage／egress、Netlify 及 Actions／artifact 用量；接近額度先減少或停用工作，不自動升級或加值，不啟用付費 AI OCR／X API。
 
@@ -140,9 +157,11 @@ CLI restore 額外需要有效 `SUPABASE_OWNER_ACCESS_TOKEN` 及 publishable key
 ### 2026-12-03 套用 archive_talents migration（owner 操作）
 
 - `supabase migration list --remote` 顯示遠端九筆舊 migration 與本機檔名全部對不上，只有 `20261202000000` 未套用，因此不用 `db push`，改在 SQL Editor 執行以 `begin;`／`commit;` 包住的單一檔案。
-- 前兩次執行都回報 `Talent command anchors missing` 並整筆退回，正式資料未變。原因是貼上的 SQL 帶 CRLF，與遠端函式的 LF 跨行原文對不上；以 PGlite 依 LF 建立舊 migration 後重現（CRLF 版失敗、LF 版成功）。改為比對前去掉 `` 的版本後，在 PGlite 以 LF 與 CRLF 貼上皆套用成功，`talent_activate`、備份 talents 清單與快照 `talents` 均存在。
+- 前兩次執行都回報 `Talent command anchors missing` 並整筆退回，正式資料未變。原因是貼上的 SQL 帶 CRLF，與遠端函式的 LF 跨行原文對不上；以 PGlite 依 LF 建立舊 migration 後重現（CRLF 版失敗、LF 版成功）。改為比對前去掉 `
+` 的版本後，在 PGlite 以 LF 與 CRLF 貼上皆套用成功，`talent_activate`、備份 talents 清單與快照 `talents` 均存在。
 - 第三次在正式專案執行成功（最後一句 `archive_refresh_snapshot()` 有結果）。`supabase migration repair 20261202000000 --status applied --remote` 後，`migration list --remote` 該筆兩欄皆有。owner 尚未回報 `archive_talents` 三列的查詢結果。
-- 本 PR 檔案內的 migration 未改；正式專案實際執行的是內容相同、只多了去 `` 比對的版本。尚未合併、部署或開始收錄 NEUN／MEDA。
+- 本 PR 檔案內的 migration 未改；正式專案實際執行的是內容相同、只多了去 `
+` 比對的版本。尚未合併、部署或開始收錄 NEUN／MEDA。
 
 ### 2026-12-01 NEUN／MEDA 歌單收錄
 

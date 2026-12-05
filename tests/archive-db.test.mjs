@@ -255,6 +255,34 @@ test('talents: owner-only activation starts dated collection; streams and snapsh
   await db.query("insert into public.archive_streams(video_id,title,stream_date,channel_id,talent_id) values('MEDAstream1','歌枠','2026-12-02','UC0HX1e5jJnhN5Xn0epV2wzA',null)");
   assert.equal((await db.query("select talent_id from public.archive_streams where video_id='MEDAstream1'")).rows[0].talent_id,'meda');
 });
+test('backfilled streams get comment candidates but never auto-publish; regular streams still do',async()=>{
+  await db.exec('reset role');
+  const song=(await db.query('select * from public.archive_songs limit 1')).rows[0];
+  await db.exec(`update public.archive_settings set dry_run_started_at=now()-interval '8 days',auto_publish=true;
+    insert into public.archive_streams(video_id,title,stream_date,duration,scan_complete,scan_generation,talent_id,listed) values
+     ('BACKFILL001','歌枠','2025-01-01',3600,true,'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','meda',false),
+     ('REGULAR0001','歌枠','2025-01-02',3600,true,'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','meda',default);`);
+  assert.equal((await db.query("select listed from public.archive_streams where video_id='REGULAR0001'")).rows[0].listed,true);
+  for(const [vid,generation] of [['BACKFILL001','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'],['REGULAR0001','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb']])
+    await db.query("insert into public.archive_evidence(video_id,kind,comment_id,author_id,expires_at,scan_generation) values($1,'youtube',$1||'a','author-a',now()+interval '30 days',$2),($1,'youtube',$1||'b','author-b',now()+interval '30 days',$2)",[vid,generation]);
+  const input=vid=>[{position:1,name:song.name,artist:song.artist,song_id:song.id,timestamp_seconds:60,reasons:[],auto_publish:true,
+    votes:[vid+'a',vid+'b'].map(comment_id=>({comment_id,name:song.name,artist:song.artist,timestamp_seconds:60}))}];
+  await login('', 'service_role');
+  assert.equal((await db.query('select public.archive_apply_scan($1,$2::jsonb) n',['BACKFILL001',JSON.stringify(input('BACKFILL001'))])).rows[0].n,0);
+  assert.equal((await db.query('select public.archive_apply_scan($1,$2::jsonb) n',['REGULAR0001',JSON.stringify(input('REGULAR0001'))])).rows[0].n,1);
+  await db.exec('reset role');
+  assert.deepEqual((await db.query("select status from public.archive_candidates where video_id='BACKFILL001'")).rows.map(r=>r.status),['review']);
+  assert.equal((await db.query("select count(*)::integer n from public.archive_performances where video_id='BACKFILL001'")).rows[0].n,0);
+  await db.exec("update public.archive_settings set auto_publish=false");
+});
+test('restoring a backup made before listed existed leaves listed null (visible)',async()=>{
+  await login(owner);
+  const backup=(await db.query('select public.archive_export_backup() data')).rows[0].data;
+  for(const row of backup.streams) delete row.listed;
+  await db.query('select public.archive_restore_backup($1::jsonb)',[JSON.stringify(backup)]);
+  await db.exec('reset role');
+  assert.deepEqual((await db.query('select distinct listed from public.archive_streams')).rows.map(r=>r.listed),[null]);
+});
 test('owner-only receipts stay hidden from non-owners, including restore and talent activation',async()=>{
   await db.exec('reset role');
   const qual=(await db.query("select qual from pg_policies where tablename='archive_requests' and policyname='own_request_receipts'")).rows[0].qual;

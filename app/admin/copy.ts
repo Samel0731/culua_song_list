@@ -184,6 +184,7 @@ export const adminCopy = {
   '整理歌曲':['曲を整理','Organize songs'],
   '檢查與發布':['確認と公開','Check and publish'],
   '儲存不會公開。確認曲名、歌手與時間後，再逐首發布。':['保存だけでは公開されません。曲名、アーティスト、時刻を確認して1曲ずつ公開してください。','Saving does not make songs public. Check the title, artist and timestamp, then publish each song.'],
+  '補抓直播：{waiting} 部等待留言掃描、{commentsDisabled} 部留言已關閉、{stopped} 部已停止，共 {total} 部':['補完配信：コメント確認待ち {waiting} 本、コメント無効 {commentsDisabled} 本、停止 {stopped} 本、計 {total} 本','Backfilled streams: {waiting} waiting for comment scan, {commentsDisabled} comments disabled, {stopped} stopped, of {total}'],
   '目前載入範圍':['現在読み込んだ範囲','Currently loaded records'],
   '最近待審歌曲':['最近の確認待ちの曲','Recent review items'],
   '沒有待處理資料':['対応が必要なデータはありません','No items to handle'],
