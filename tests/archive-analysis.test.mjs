@@ -1,7 +1,8 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {backfillBacklog,nearestSegment,canAdoptEnd,startFlag,titleIndex,titleGuesses,analysisCandidates,calibrate,calibrationTotals,meetsThresholds,evidenceResult} from '../utils/archive/analysis.mjs';
+import {backfillBacklog,nearestSegment,canAdoptEnd,startFlag,titleIndex,titleGuesses,analysisCandidates,descriptionCandidates,calibrate,calibrationTotals,meetsThresholds,evidenceResult} from '../utils/archive/analysis.mjs';
+import {parseDescriptionSetlist,parseSetlist} from '../utils/archive/ingestion.mjs';
 
 test('backfillBacklog counts backfilled streams by bucket; capped and finished scans only in total',()=>{
   const hidden=over=>({listed:false,retry_requested:false,scan_cursor:null,scan_count:0,scan_complete:false,scan_status:'pending',...over});
@@ -105,6 +106,40 @@ test('calibrate on a hand-computed result',()=>{
   const extra=calibrate({result:{duration_seconds:3600,segments:[{start:120,end:300,intro_text:[{text:'Lemon'}],ocr_text:[]},{start:900,end:1100,intro_text:[{text:'アイドル'}],ocr_text:[]}]},
     truth:[truth[0]],catalog,aliases,endTolerance:5});
   assert.deepEqual([extra.title_hits,extra.wrong_titles,extra.extra],[1,1,1],'a titled guess on an extra segment is a wrong title');
+});
+// Shaped like MEDA's own descriptions (B2FSSELP6B8, s5csHTGJuiw): talk and announcement lines carry times but no number.
+const description=['☾ TIME STAMP','00:00:00 START','00:03:54 01. 群青日和／東京事変','00:07:37 オープニングトーク','00:24:05 02. 女の子は誰でも／東京事変',
+  '00:28:00 アナウンス','00:28:46 03. 空と君のあいだに／中島みゆき','00:30:00 声入り','00:37:55 05. 猫／DISH//','01:58:00 エンディングトーク','1:23 Lemon / 米津玄師'].join('\r\n');
+test('parseDescriptionSetlist keeps only numbered lines; comments keep parseSetlist',()=>{
+  assert.deepEqual(parseDescriptionSetlist(description).map(s=>[s.position,s.number,s.name,s.artist,s.timestamp_seconds]),[
+    [1,1,'群青日和','東京事変',234],[2,2,'女の子は誰でも','東京事変',1445],[3,3,'空と君のあいだに','中島みゆき',1726],[4,5,'猫','DISH//',2275]]);
+  assert.deepEqual(parseSetlist(description).map(s=>s.name).slice(0,4),['群青日和','オープニングトーク','女の子は誰でも','アナウンス'],'the comment parser is unchanged');
+  assert.deepEqual(parseDescriptionSetlist('no setlist here'),[]);
+  assert.deepEqual(parseDescriptionSetlist('00:02:51 01. 1/3の純情な感情／SIAM SHADE').map(s=>[s.name,s.artist]),[['1/3の純情な感情','SIAM SHADE']],'a / inside the title survives');
+  assert.deepEqual(parseDescriptionSetlist('00:02:51 01. Lemon / 米津玄師').map(s=>[s.name,s.artist]),[['Lemon','米津玄師']]);
+  assert.deepEqual(parseDescriptionSetlist('00:02:51 01. 1/3の純情な感情 / SIAM SHADE').map(s=>[s.name,s.artist]),[['1/3の純情な感情','SIAM SHADE']]);
+  assert.deepEqual(parseDescriptionSetlist('00:02:51 01. ハロ／ハワユ / ナノウ\n00:06:00 02. ハロ／ハワユ／ナノウ').map(s=>[s.name,s.artist]),[['ハロ/ハワユ','ナノウ'],['ハロ/ハワユ','ナノウ']]);
+});
+test('descriptionCandidates: description titles and starts, analyzer ends and cross-checks',()=>{
+  const songs=parseDescriptionSetlist(description);
+  const segments=[{start:1446.4,end:1649.2},{start:1731.2,end:2047},{start:2100,end:2200},{start:2276,end:2500}];
+  const meda=[...catalog,{id:'gunjo-biyori',name:'群青日和',artist:'東京事変'}];
+  const D='曲目與開始時間取自影片說明欄，結束時間為機器分析，未經確認',U='曲名或歌手尚未核准';
+  assert.deepEqual(descriptionCandidates({segments},songs,meda,aliases,2400),[
+    {name:'群青日和',artist:'東京事変',song_id:'gunjo-biyori',timestamp_seconds:234,end_seconds:1445,reasons:[D,'機器分析找不到這首歌，結束時間暫定為下一首開始']},
+    {name:'女の子は誰でも',artist:'東京事変',song_id:null,timestamp_seconds:1445,end_seconds:1649,reasons:[D,U]},
+    {name:'空と君のあいだに',artist:'中島みゆき',song_id:null,timestamp_seconds:1726,end_seconds:2047,reasons:[D,U,'說明欄與機器分析的開始時間相差超過 3 秒','機器分析在這首歌之後找到說明欄沒有的音樂段落']},
+    {name:'猫',artist:'DISH//',song_id:null,timestamp_seconds:2275,end_seconds:2400,reasons:[D,'說明欄的編號或時間順序不連續',U]},
+  ]);
+  const merged=descriptionCandidates({segments:[{start:235,end:2000}]},songs.slice(0,2),meda,aliases,2400);
+  assert.equal(merged[0].end_seconds,1445,'an end never runs past the next described song');
+  const unordered=descriptionCandidates({segments:[{start:100,end:350}]},[{number:1,name:'a',artist:'x',timestamp_seconds:100},{number:2,name:'b',artist:'x',timestamp_seconds:400},{number:3,name:'c',artist:'x',timestamp_seconds:200}],[],[],600);
+  assert.deepEqual(unordered.map(c=>c.end_seconds),[200,600,400],'the cap is the next later start, as the RPC orders by start');
+  const late=descriptionCandidates({segments:[{start:100,end:190},{start:480,end:580}]},[{number:1,name:'a',artist:'x',timestamp_seconds:100},{number:2,name:'b',artist:'x',timestamp_seconds:400},{number:3,name:'c',artist:'x',timestamp_seconds:200}],[],[],600);
+  assert.equal(late[1].reasons.includes('機器分析在這首歌之後找到說明欄沒有的音樂段落'),true,'flagged on the song just before in time');
+  assert.equal(late[2].reasons.includes('機器分析在這首歌之後找到說明欄沒有的音樂段落'),false);
+  const opening=descriptionCandidates({segments:[{start:0,end:150},{start:300,end:500}]},[{number:1,name:'a',artist:'x',timestamp_seconds:300}],[],[],600);
+  assert.deepEqual(opening[0].reasons.slice(-1),['機器分析在第一首之前找到說明欄沒有的音樂段落']);
 });
 test('evidenceResult keeps the score curves out of the database',()=>{
   const stored=evidenceResult({...result,scores:{music:[0.9],singing:[0.8],speech:[0.1]}});

@@ -30,15 +30,17 @@ export function CandidateForm({ candidate: incoming, video, command, run, durati
   </DraftForm>;
 }
 /** The analyzer's nearest song segment for a candidate, and adopting its end time into the review candidate. */
-export function MachineEnd({ candidate: c, stream, segments, command, run }: { candidate: Candidate; stream: Stream; segments: AnalysisSegment[]; command: Command; run: Run }) {
+export function MachineEnd({ candidate: c, others, stream, segments, command, run }: { candidate: Candidate; others: Candidate[]; stream: Stream; segments: AnalysisSegment[]; command: Command; run: Run }) {
     const { t } = useAdminCopy();
     const near = nearestSegment(c.timestamp_seconds, segments);
     if (!near) return null;
-    const end = Math.min(Math.round(near.segment.end), stream.duration ?? Infinity);
+    // A segment can run over two songs: the adopted end never passes the next song's start. Same-position rows are alternatives, not the next song.
+    const next = Math.min(...others.flatMap(o => o.status !== 'rejected' && o.position !== c.position && o.timestamp_seconds != null && c.timestamp_seconds != null && o.timestamp_seconds > c.timestamp_seconds ? [o.timestamp_seconds] : []));
+    const end = Math.min(Math.round(near.segment.end), stream.duration ?? Infinity, next);
     const difference = Math.round(near.difference * 10) / 10;
     const line = t('機器分段：開始 {start}、結束 {end}、相差 {difference} 秒').replace('{start}', timestamp(Math.round(near.segment.start))).replace('{end}', timestamp(Math.round(near.segment.end))).replace('{difference}', `${difference > 0 ? '+' : ''}${difference}`);
     return <div className="admin-machine"><p>{line}{startFlag(c, near.segment) && <span className="admin-warning"> {t('開始時間相差超過 3 秒')}</span>}</p>
-      {canAdoptEnd(c, stream) ? <button type="button" className="admin-adopt-end" onClick={() => run(() => command('candidate_save', { id: c.id, version: c.version, video_id: c.video_id, name: c.name, artist: c.artist, position: c.position, timestamp_seconds: c.timestamp_seconds, end_seconds: end }))}>{t('採用結束時間')}</button>
+      {canAdoptEnd(c, stream) ? <button type="button" className="admin-adopt-end" onClick={() => run(() => command('candidate_save', { id: c.id, version: c.version, video_id: c.video_id, name: c.name, artist: c.artist, position: c.position, timestamp_seconds: c.timestamp_seconds, end_seconds: end }))}>{t('採用結束時間')} {timestamp(end)}</button>
         : <p className="admin-muted">{t(c.status !== 'review' ? '只有待審候選可採用結束時間' : '留言重新掃描尚未完成')}</p>}</div>;
 }
 export function SongManager({ songs, aliases, command, run, recordKey, selected, setSelected }: {

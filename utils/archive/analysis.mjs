@@ -98,8 +98,11 @@ function songsNamedIn(segment, index) {
   return ids;
 }
 
-/** Bump when analysisCandidates changes how titles are chosen: a calibration report only approves the rules it measured. */
-export const CANDIDATE_RULES = 2;
+/**
+ * Bump when analysisCandidates or descriptionCandidates changes how titles are chosen: a calibration report only
+ * approves the rules it was made under. Description titles come from the channel and are not scored by calibrate.
+ */
+export const CANDIDATE_RULES = 3;
 
 /**
  * One review candidate per segment, in start order; the RPC assigns positions. A title found anywhere
@@ -129,6 +132,66 @@ export function analysisCandidates(result, catalog, aliases, duration) {
   });
 }
 
+export const DESCRIPTION_REASON = '曲目與開始時間取自影片說明欄，結束時間為機器分析，未經確認';
+export const UNAPPROVED_REASON = '曲名或歌手尚未核准';
+export const NO_SEGMENT_REASON = '機器分析找不到這首歌，結束時間暫定為下一首開始';
+export const START_DIFF_REASON = '說明欄與機器分析的開始時間相差超過 3 秒';
+export const EXTRA_SEGMENT_REASON = '機器分析在這首歌之後找到說明欄沒有的音樂段落';
+export const EARLY_SEGMENT_REASON = '機器分析在第一首之前找到說明欄沒有的音樂段落';
+export const ORDER_REASON ='說明欄的編號或時間順序不連續';
+
+/** For each start, in order, the index of the nearest unused segment start within 60 s, or -1. */
+export function pairStarts(starts, segments) {
+  const used = new Set();
+  return starts.map(start => {
+    let pick = -1;
+    segments.forEach((segment, i) => {
+      const d = Math.abs(start - segment.start);
+      if (!used.has(i) && d <= 60 && (pick < 0 || d < Math.abs(start - segments[pick].start))) pick = i;
+    });
+    if (pick >= 0) used.add(pick);
+    return pick;
+  });
+}
+
+/**
+ * Review candidates from a description setlist (parseDescriptionSetlist): titles and starts from the
+ * description, ends from the paired segment, never past the next described song. The analyzer cross-checks:
+ * a song with no segment, a start more than 3 s off, and a segment with no described song (flagged on the
+ * song before it, so positions stay the description's numbers) each add a reason. Songs must start before duration.
+ */
+export function descriptionCandidates(result, songs, catalog, aliases, duration) {
+  const key = (name, artist) => `${normalizeName(name)}\0${normalizeName(artist)}`;
+  const lookup = new Map();
+  for (const s of catalog) lookup.set(key(s.name, s.artist), s.id);
+  for (const a of aliases) lookup.set(key(a.name, a.artist), a.song_id);
+  const segments = [...(result.segments || [])].sort((a, b) => a.start - b.start);
+  const pairs = pairStarts(songs.map(s => s.timestamp_seconds), segments);
+  const candidates = songs.map((song, i) => {
+    const segment = segments[pairs[i]];
+    // The RPC orders candidates by start, so the cap is the next later start, not the next row.
+    const limit = Math.min(duration, ...songs.map(s => s.timestamp_seconds).filter(t => t > song.timestamp_seconds));
+    const reasons = [DESCRIPTION_REASON];
+    if (song.number !== i + 1 || (i > 0 && song.timestamp_seconds <= songs[i - 1].timestamp_seconds)) reasons.push(ORDER_REASON);
+    const song_id = lookup.get(key(song.name, song.artist)) ?? null;
+    const canonical = catalog.find(s => s.id === song_id);
+    if (!song_id) reasons.push(UNAPPROVED_REASON);
+    if (!segment) reasons.push(NO_SEGMENT_REASON);
+    else if (startFlag(song, segment)) reasons.push(START_DIFF_REASON);
+    return { name: canonical?.name || song.name, artist: canonical?.artist ?? song.artist, song_id, timestamp_seconds: song.timestamp_seconds,
+      end_seconds: segment && Math.round(segment.end) > song.timestamp_seconds ? Math.min(Math.round(segment.end), limit) : limit, reasons };
+  });
+  segments.forEach((segment, i) => {
+    if (pairs.includes(i) || !candidates.length) return;
+    // By time, not row order: the description's rows may be out of order.
+    const before = candidates.filter(c => c.timestamp_seconds <= segment.start);
+    const [target, reason] = before.length ? [before.reduce((a, b) => b.timestamp_seconds > a.timestamp_seconds ? b : a), EXTRA_SEGMENT_REASON]
+      : [candidates.reduce((a, b) => b.timestamp_seconds < a.timestamp_seconds ? b : a), EARLY_SEGMENT_REASON];
+    if (!target.reasons.includes(reason)) target.reasons.push(reason);
+  });
+  return candidates;
+}
+
 /** The result as stored in media evidence: the per-second score curves stay on the owner's PC. */
 export function evidenceResult(result) {
   const stored = { ...result };
@@ -150,16 +213,11 @@ const rate = (count, total) => total ? count / total : null;
 export function calibrate({ result, truth, endTimes = [], catalog, aliases, endTolerance }) {
   const segments = [...(result.segments || [])].sort((a, b) => a.start - b.start);
   const candidates = analysisCandidates({ segments }, catalog, aliases, result.duration_seconds ?? Infinity);
-  const used = new Set(), errors = [];
+  const pairs = pairStarts(truth.map(song => song.timestamp_seconds), segments), used = new Set(pairs.filter(p => p >= 0)), errors = [];
   let within3 = 0, hits = 0, wrong = 0, endsChecked = 0, endsWithin = 0, missed = 0;
-  for (const song of truth) {
-    let pick = -1;
-    segments.forEach((segment, i) => {
-      const d = Math.abs(song.timestamp_seconds - segment.start);
-      if (!used.has(i) && d <= 60 && (pick < 0 || d < Math.abs(song.timestamp_seconds - segments[pick].start))) pick = i;
-    });
-    if (pick < 0) { missed++; continue; }
-    used.add(pick);
+  truth.forEach((song, t) => {
+    const pick = pairs[t];
+    if (pick < 0) { missed++; return; }
     const error = Math.abs(song.timestamp_seconds - segments[pick].start);
     errors.push(error);
     if (error <= 3) within3++;
@@ -169,7 +227,7 @@ export function calibrate({ result, truth, endTimes = [], catalog, aliases, endT
     else if (guess.name !== UNKNOWN_NAME) wrong++;
     const end = endTimes.find(e => e.position === song.position);
     if (end) { endsChecked++; if (Math.abs(segments[pick].end - end.end) <= endTolerance) endsWithin++; }
-  }
+  });
   // A titled guess on a segment with no real song is a wrong title too.
   candidates.forEach((guess, i) => { if (!used.has(i) && guess.name !== UNKNOWN_NAME) wrong++; });
   return {

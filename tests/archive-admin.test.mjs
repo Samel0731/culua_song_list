@@ -435,6 +435,18 @@ test('machine segment: Adopt sends exactly the candidate fields plus the end tim
   assert.match(document.querySelector('[role=alert].admin-warning').textContent,/結束時間必須晚於開始時間，並在影片長度內。/);
   assert.equal(document.querySelector('.admin-conflict'),null);
  }finally{await app.close();}
+ // A segment running into the next song: the adopted end stops at the next candidate's start; rejected rows do not count.
+ const merged=withMedia(false);const base=merged.candidates[0];
+ merged.candidates.push({...base,id:'alternative',position:1,timestamp_seconds:756},{...base,id:'rejected',position:2,timestamp_seconds:850,status:'rejected'},{...base,id:'next',position:3,timestamp_seconds:900});
+ app=await mount({authenticated:true,allowed:true},'editor',merged);
+ try{
+  await chooseStream();
+  const posts=[];
+  globalThis.fetch=async(url,options)=>{if(options?.method==='POST'){posts.push(JSON.parse(options.body));return new Response(JSON.stringify({error:'End time must be after the start and inside the video'}),{status:400});}return new Response(JSON.stringify(merged));};
+  await act(async()=>document.querySelector('button.admin-adopt-end').click());
+  assert.match(document.querySelector('button.admin-adopt-end').textContent,/15:00/,'the button shows the end it will save');
+  assert.equal(posts[0].input.end_seconds,900);
+ }finally{await app.close();}
 });
 test('a candidate form save keeps the end time on other edits and clears it when the start changes',async()=>{
  const data=dashboard('editor');data.candidates[0].end_seconds=1000;

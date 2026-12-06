@@ -8,7 +8,8 @@ import { readFile, readdir, writeFile, mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createClient } from '@supabase/supabase-js';
-import { analysisCandidates, calibrate, calibrationTotals, meetsThresholds, evidenceResult, CANDIDATE_RULES } from '../utils/archive/analysis.mjs';
+import { analysisCandidates, descriptionCandidates, calibrate, calibrationTotals, meetsThresholds, evidenceResult, CANDIDATE_RULES } from '../utils/archive/analysis.mjs';
+import { parseDescriptionSetlist } from '../utils/archive/ingestion.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const base = path.join(root, 'artifacts/stream-analysis');
@@ -113,7 +114,11 @@ if (command === 'queue') {
       const [stream] = await check(client.from('archive_streams').select('talent_id,duration').eq('video_id', id));
       if (!stream) { console.log(`${id}: refused (stream not in archive)`); continue; }
       if (stream.talent_id === 'culua') { console.log(`${id}: refused (CULUA streams are for calibration only)`); continue; }
-      const candidates = analysisCandidates(result, catalog, aliases, stream.duration);
+      // A numbered description setlist gives titles and starts; the analyzer then gives ends and cross-checks.
+      const described = parseDescriptionSetlist(result.description?.text || '');
+      if (described.some(s => s.timestamp_seconds >= stream.duration)) { console.log(`${id}: refused (a description time is past the video length; check the description by hand)`); continue; }
+      const candidates = described.length ? descriptionCandidates(result, described, catalog, aliases, stream.duration) : analysisCandidates(result, catalog, aliases, stream.duration);
+      console.log(`${id}: titles from ${described.length ? `the description (read ${result.description.read_at})` : 'the analyzer'}`);
       const data = await check(client.rpc('archive_apply_analysis', { vid: id, analysis: { result: evidenceResult(result), candidates } }));
       console.log(`${id}: ${JSON.stringify(data)}`);
     } catch (error) {

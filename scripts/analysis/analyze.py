@@ -91,9 +91,11 @@ def download(video_id, work):
     with yt_dlp.YoutubeDL({**common, 'format': 'ba', 'outtmpl': os.path.join(work, 'audio.%(ext)s')}) as ydl:
         info = ydl.extract_info(url, download=True)
         audio = ydl.prepare_filename(info)
+        # The description can be edited after the stream: keep when it was read.
+        description = {'text': info.get('description') or '', 'read_at': dt.datetime.now(TAIWAN).isoformat(timespec='seconds')}
     with yt_dlp.YoutubeDL({**common, 'format': f'bv*[height<={MAX_HEIGHT}]', 'outtmpl': os.path.join(work, 'video.%(ext)s')}) as ydl:
         video = ydl.prepare_filename(ydl.extract_info(url, download=True))
-    return audio, video, info.get('duration')
+    return audio, video, info.get('duration'), description
 
 
 # panns_inference fetches these with an external `wget`, which Windows lacks; fetch them here instead.
@@ -183,7 +185,7 @@ def analyze(video_id, out, yt_version):
     timing = {}
     try:
         clock = time.monotonic()
-        audio, video, duration = download(video_id, work)
+        audio, video, duration, description = download(video_id, work)
         timing['download'] = round(time.monotonic() - clock)
         wav32, wav16 = os.path.join(work, 'audio32.wav'), os.path.join(work, 'audio16.wav')
         run('ffmpeg', '-v', 'error', '-i', audio, '-ac', '1', '-ar', '32000', wav32)
@@ -208,6 +210,7 @@ def analyze(video_id, out, yt_version):
                  # Changing what is transcribed or the frame size changes the results: calibrate again.
                  'capture': {'talk_before_song': INTRO_BEFORE, 'max_height': MAX_HEIGHT, 'ocr_seconds': OCR_SECONDS, 'ocr_every': OCR_EVERY}},
         'timing_seconds': timing,
+        'description': description,
         'segments': [{'start': float(s), 'end': float(e), 'music_score': round(score, 3), 'intro_text': i, 'ocr_text': o}
                      for (s, e, score), i, o in zip(segments, intros, screens)],
         'scores': scores,  # per second from 0: PANNs Music, Singing, Speech; local only, not sent to the database
