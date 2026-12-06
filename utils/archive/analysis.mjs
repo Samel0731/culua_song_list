@@ -79,15 +79,42 @@ export function titleGuesses(segment, index) {
 }
 
 /**
- * One review candidate per segment, in start order; the RPC assigns positions. An on-screen title
- * already given to an earlier segment is skipped: stream overlays keep listing songs already sung.
+ * Ids of every catalog song named anywhere in a segment's text, not only each line's best match.
+ * A title found only inside a longer matched title (シンデレラ in ロミオとシンデレラ) is not counted.
+ */
+function songsNamedIn(segment, index) {
+  const ids = new Set();
+  for (const line of [...(segment.intro_text || []), ...(segment.ocr_text || [])]) {
+    const text = fold(line.text || '');
+    const found = [];
+    for (const [key, songs] of index) {
+      if (key.length < 3) { if (text === key) found.push({ at: 0, end: key.length, songs }); continue; }
+      for (let at = text.indexOf(key); at >= 0; at = text.indexOf(key, at + 1)) found.push({ at, end: at + key.length, songs });
+    }
+    for (const m of found) {
+      if (!found.some(o => o !== m && o.end - o.at > m.end - m.at && o.at <= m.at && m.end <= o.end)) m.songs.forEach(song => ids.add(song.id));
+    }
+  }
+  return ids;
+}
+
+/** Bump when analysisCandidates changes how titles are chosen: a calibration report only approves the rules it measured. */
+export const CANDIDATE_RULES = 2;
+
+/**
+ * One review candidate per segment, in start order; the RPC assigns positions. A title found anywhere
+ * in the previous segment's text is skipped (the screen and the talk still name the song just sung),
+ * and so is an on-screen title already given to an earlier segment (overlays list songs already sung).
  */
 export function analysisCandidates(result, catalog, aliases, duration) {
   const index = titleIndex(catalog, aliases);
   const assigned = new Set();
+  let previous = new Set();
   return [...(result.segments || [])].sort((a, b) => a.start - b.start).map(segment => {
-    const first = titleGuesses(segment, index).find(g => g.source !== 'ocr' || !g.songs.some(song => assigned.has(song.id)));
+    const guesses = titleGuesses(segment, index);
+    const first = guesses.find(g => !g.songs.some(song => previous.has(song.id)) && (g.source !== 'ocr' || !g.songs.some(song => assigned.has(song.id))));
     first?.songs.forEach(song => assigned.add(song.id));
+    previous = songsNamedIn(segment, index);
     const reasons = [MACHINE_REASON];
     let name = UNKNOWN_NAME, artist = '', song_id = null;
     if (!first) reasons.push(UNKNOWN_REASON);

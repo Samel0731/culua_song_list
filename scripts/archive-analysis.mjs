@@ -8,7 +8,7 @@ import { readFile, readdir, writeFile, mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createClient } from '@supabase/supabase-js';
-import { analysisCandidates, calibrate, calibrationTotals, meetsThresholds, evidenceResult } from '../utils/archive/analysis.mjs';
+import { analysisCandidates, calibrate, calibrationTotals, meetsThresholds, evidenceResult, CANDIDATE_RULES } from '../utils/archive/analysis.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const base = path.join(root, 'artifacts/stream-analysis');
@@ -80,7 +80,7 @@ if (command === 'queue') {
       return rows.map(({ position, name, artist, song_id, timestamp_seconds }) => ({ position, name, artist, song_id, timestamp_seconds }));
     },
   };
-  const report = { settings: null };
+  const report = { settings: null, candidate_rules: CANDIDATE_RULES };
   for (const [set, ids] of [['calibration', calibrationIds], ['validation', validationIds]]) {
     const streams = {};
     for (const id of ids) {
@@ -99,6 +99,7 @@ if (command === 'queue') {
 } else if (command === 'submit') {
   const report = await readJson(path.join(calibrationDir, 'report.json')).catch(() => null);
   if (!report?.calibration?.pass || !report?.validation?.pass) { console.error('Refused: calibration/report.json must pass for both the calibration and validation sets.'); process.exit(1); }
+  if (report.candidate_rules !== CANDIDATE_RULES) { console.error('Refused: the title rules changed since calibration/report.json was made; rerun calibrate.'); process.exit(1); }
   const ids = args.includes('--all') ? await resultIds() : args;
   if (!ids.length) usage();
   const client = db();

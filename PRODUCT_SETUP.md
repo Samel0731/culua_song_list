@@ -110,7 +110,7 @@ worker 只掃描 `archive_talents` 中已開始收錄的歌手頻道；CULUA 保
 
 #### 本機影音分析（結束時間，僅供審核）
 
-`scripts/analysis/analyze.py` 只在 owner 的電腦執行（RTX 3060 等 CUDA 顯示卡）：下載補抓直播的音訊與 ≤720p 畫面、找出唱歌區段、只轉錄每首歌開始前（上一首結束後、最多 90 秒）的口白並辨識畫面文字，寫出 `artifacts/stream-analysis/results/<id>.json`。媒體只在 `work/<id>/` 暫存並於每部結束時刪除；保留的只有結果 JSON 與資料庫中的 `media` 證據。機器結果只建立待審候選，永不自動發布。畫面文字讀到的歌名若已分給同一場較早的段落即略過（直播畫面的 Set List 會持續列出唱過的歌）；同一場真的重唱時，只有口白能讓第二次得到同名，否則交由人工審查。結果檔記錄轉錄範圍與畫面解析度（`tool.capture`），改動後必須重新校準才能 `submit`。唱歌區段的判定：每秒 Music 或 Singing ≥ 0.5 算音樂，但 Speech ≥ 0.5 且沒有 Singing 的秒數不算（談話墊 BGM）；8 秒內的空檔補起，短於 90 秒的區段捨去。結果檔另存每秒的 PANNs Music／Singing／Speech 分數（`scores`），供校準時離線試不同判斷規則而不必重新下載；`submit` 不會把這些分數送進資料庫。
+`scripts/analysis/analyze.py` 只在 owner 的電腦執行（RTX 3060 等 CUDA 顯示卡）：下載補抓直播的音訊與 ≤720p 畫面、找出唱歌區段、只轉錄每首歌開始前（上一首結束後、最多 90 秒）的口白並辨識畫面文字，寫出 `artifacts/stream-analysis/results/<id>.json`。媒體只在 `work/<id>/` 暫存並於每部結束時刪除；保留的只有結果 JSON 與資料庫中的 `media` 證據。機器結果只建立待審候選，永不自動發布。前一段的口白或畫面文字中出現過的歌名一律略過（畫面與口白常仍是剛唱完的那首），畫面文字讀到的歌名若已分給同一場較早的段落也略過（直播畫面的 Set List 會持續列出唱過的歌）；同一場真的重唱時，只有口白且前一段未提到該曲才能讓第二次得到同名，否則交由人工審查。結果檔記錄轉錄範圍與畫面解析度（`tool.capture`），改動後必須重新校準才能 `submit`；選歌名的規則改動時遞增 `utils/archive/analysis.mjs` 的 `CANDIDATE_RULES`，舊的校準報告即不再放行。唱歌區段的判定：每秒 Music 或 Singing ≥ 0.5 算音樂，但 Speech ≥ 0.5 且沒有 Singing 的秒數不算（談話墊 BGM）；8 秒內的空檔補起，短於 90 秒的區段捨去。結果檔另存每秒的 PANNs Music／Singing／Speech 分數（`scores`），供校準時離線試不同判斷規則而不必重新下載；`submit` 不會把這些分數送進資料庫。
 
 一次性安裝（Windows，安裝前先確認版本，結果記到下方驗證紀錄）：
 
