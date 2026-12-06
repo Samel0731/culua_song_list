@@ -17,9 +17,9 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from segments import classify_error, per_second, segments_from_scores, speech_windows  # noqa: E402
+from segments import classify_error, music_score, per_second, segments_from_scores, speech_windows  # noqa: E402
 
-THRESHOLD, MAX_GAP, MIN_LENGTH = 0.5, 8, 60
+THRESHOLD, MAX_GAP, MIN_LENGTH, SPEECH_VETO = 0.5, 8, 90, 0.5  # A2 + 90 s, see PRODUCT_SETUP
 CHUNK_SECONDS, PREROLL_SECONDS = 600, 5
 INTRO_BEFORE, MAX_HEIGHT = 90, 720
 OCR_SECONDS, OCR_EVERY = 30, 2
@@ -136,7 +136,7 @@ def music_segments(wav32):
     del model
     torch.cuda.empty_cache()
     scores = {name: values[:total] for name, values in scores.items()}
-    combined = [max(m, s) for m, s in zip(scores['music'], scores['singing'])]  # full precision, as before
+    combined = [music_score(m, s, p, SPEECH_VETO) for m, s, p in zip(scores['music'], scores['singing'], scores['speech'])]  # full precision
     saved = {name: [round(float(v), 3) for v in values] for name, values in scores.items()}
     return segments_from_scores(combined, THRESHOLD, MAX_GAP, MIN_LENGTH), saved
 
@@ -204,7 +204,7 @@ def analyze(video_id, out, yt_version):
         'schema': 1, 'video_id': video_id, 'duration_seconds': duration, 'status': 'ok',
         'tool': {'analyzer': commit(), 'yt_dlp': yt_version, 'whisper_model': WHISPER_MODEL, 'tagger': 'panns-cnn14',
                  'ocr': f'rapidocr-{package_version("rapidocr-onnxruntime")}',
-                 'smoothing': {'threshold': THRESHOLD, 'max_gap': MAX_GAP, 'min_length': MIN_LENGTH},
+                 'smoothing': {'threshold': THRESHOLD, 'max_gap': MAX_GAP, 'min_length': MIN_LENGTH, 'speech_veto': SPEECH_VETO},
                  # Changing what is transcribed or the frame size changes the results: calibrate again.
                  'capture': {'talk_before_song': INTRO_BEFORE, 'max_height': MAX_HEIGHT, 'ocr_seconds': OCR_SECONDS, 'ocr_every': OCR_EVERY}},
         'timing_seconds': timing,

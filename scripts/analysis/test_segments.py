@@ -4,7 +4,7 @@ import sys
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from segments import classify_error, per_second, segments_from_scores, speech_windows  # noqa: E402
+from segments import classify_error, music_score, per_second, segments_from_scores, speech_windows  # noqa: E402
 
 
 class Segments(unittest.TestCase):
@@ -28,6 +28,15 @@ class Segments(unittest.TestCase):
     def test_all_silence_and_all_music(self):
         self.assertEqual(segments_from_scores(self.score('.' * 10), 0.5, 8, 3), [])
         self.assertEqual([(s, e) for s, e, _ in segments_from_scores(self.score('#' * 10), 0.5, 8, 3)], [(0, 10)])
+
+
+class MusicScore(unittest.TestCase):
+    def test_talk_over_background_music_is_not_music(self):
+        self.assertEqual(music_score(0.9, 0.05, 0.6, 0.5), 0.0)
+
+    def test_song_and_quiet_talk_keep_the_higher_score(self):
+        self.assertEqual(music_score(0.9, 0.05, 0.1, 0.5), 0.9)
+        self.assertEqual(music_score(0.4, 0.7, 0.8, 0.5), 0.7)  # singing over speech still counts
 
 
 class PerSecond(unittest.TestCase):

@@ -92,3 +92,11 @@ def speech_windows(segments, before):
 def per_second(frames, fps):
     """Frame scores -> the highest score in each whole second (a trailing partial second is dropped)."""
     return [max(frames[i * fps:(i + 1) * fps]) for i in range(len(frames) // fps)]
+
+
+def music_score(music, singing, speech, speech_veto):
+    """Per-second score used for segmenting: music or singing, except seconds where speech is at or above
+    speech_veto without singing (talk over background music). Calibrated 2026-12-05/06 on 7 streams."""
+    if speech >= speech_veto and singing < speech_veto:
+        return 0.0
+    return max(music, singing)
