@@ -135,6 +135,13 @@ CLI restore 額外需要有效 `SUPABASE_OWNER_ACCESS_TOKEN` 及 publishable key
 
 ### 2026-12-12 全站改版與歌回資料庫重做（本機）
 
+- 本機整合到 dev。A 全站改版先保存為 cc9d839，再以 --no-ff 依序合併 C（fbad2c2，Netlify 僅 production context 建置）與 B（3ec6a37，新工作台）。main 保留 d5681a7，未推送、合併 PR 或部署，未納入另外兩個草稿分支。
+- 只有 PRODUCT_SETUP.md 與 experienceCopy.ts 衝突。保留雙方日期紀錄與操作說明，三語文案同時保留雙方刪除，並保留 newSong、performanceHidden、performancePublic。搜尋未發現刪除文案的呼叫，其他模組同名的 stale／quality 資料欄位與自有文案不受影響。feature map 含兩邊所有項目且無重複，baseline 同時保留兩邊移除。recharts 無程式引用、lockfile 紀錄或本機套件，package 與 lockfile 的依賴一致，未重裝依賴。
+- 整合後 npm run check 結束代碼 0，140 項測試全過，lint、TypeScript、正式 build 與 diff 檢查通過。3200 使用主資料夾剛建好的正式版本，scripts/drive.mjs 的全部桌機與 --mobile 各 23/23 PASS，報告與截圖在 artifacts/integration/desktop、mobile，已查看截圖。
+- 另以 Chrome 檢查四個公開分頁與展示工作台，繁中／日／英、1440px／375px 共 30 組，沒有整頁橫向溢出。工作台顯示直播總覽，沒有「最近待審歌曲」，批次發布視窗在動畫完成後完整可讀。首頁動畫結束後另看桌機與手機截圖，歌詞舞台與專注模式已查看 drive 截圖。以上為 AI 與自動檢查，未代表真人或實體手機驗收。
+- 3200 播放〈夢追い人〉後經站內導覽到時間軸，同一 iframe 持續播放，媒體時間由約 6.05 秒前進到 9.10 秒。3000 的歌曲與 /admin/demo 均回應 200 且呈現新版，沒有重啟既有 3000／3100。還原本次 build 產生的 public/sw.js 與 workbox 檔，停止本次 3200 測試程序。
+- A 提交前依規範執行 npm run review:codex，提出恢復場次備援提示一項，因站長明確選擇移除 stale／頻道提示而不採納。另嘗試以唯讀 plan 模式呼叫 Claude Code /code-review 審查合併與 Codex 改動，CLI 回應 Not logged in，未產生審查。Codex 的統計月份捲動、光圈分組、手機提示換行與本次合併仍待 Claude Code /code-review。沒有操作登入後的正式資料庫，儲存／發布／排除／匯入等正式寫入未驗證。
+
 - 演唱統計採 A 的共用刻度月軌、年份／月份選取、各藝人常唱曲與每場平均，另加 C 的三人重疊光圈。原唱歌手依原唱分列，可搜尋、按藝人排序、篩出兩人以上唱過的原唱並展開播放。修正手機英文未收錄提示被固定欄遮住，以及月份範圍改變時捲動位置未重設的問題。光圈分組改為直接追加歌曲，避免反覆複製陣列。
 - Codex 在 3000 用 Chrome 檢查真實資料（694 首，CULUA 3,137 次、NEUN 22 次、MEDA 76 次），兩頁各看 1280px／375px、繁中／日／英、全部／NEUN。固定表頭頂端與頁首底端均為 72px。光圈七區合計 694 首，三人共同曲為〈晩餐歌〉。修正後複查 375px 英文提示及切換年份回全部時間後的最新月份位置。
 - 實測統計與原唱播放鈕，YouTube 回報的起點分別與來源連結的 1395 秒、1310 秒相符。切換年、月及光圈保留同一 iframe。測試時影片未進入播放狀態，另有私人影片，未能驗證持續播放。
