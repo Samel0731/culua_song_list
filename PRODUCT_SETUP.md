@@ -131,6 +131,9 @@ CLI restore 額外需要有效 `SUPABASE_OWNER_ACCESS_TOKEN` 及 publishable key
 
 ### 2026-12-12 官方 API 補查影片長度
 
+- 已執行 GitHub Actions 48952999614，143 支影片共三次官方 API 請求，124 筆取得長度、19 筆未回傳，沒有遇到限流或自動重試。核對長度均大於已儲存歌單最後時間後，以 Supabase connector 填入 124 筆仍空白且版本相同的紀錄。
+- 寫入識別碼 e8c419e7-bd4a-4d6d-83bc-17296757a973，修改紀錄保留來源、前後資料與版本。資料庫查回 124 筆修改紀錄，無錯誤更新或額外欄位變動，缺長度剩 19 筆；沒有發布歌曲。GitHub deployments 查詢該提交為零。主資料夾仍為 dev 5ab0e0e 且乾淨。
+
 - 新增獨立手動查詢流程 archive-durations.yml，首次推送 claude/duration-lookup 也會執行。只使用既有 YOUTUBE_API_KEY，沒有資料庫金鑰，不跑每日匯入、不掃留言、不發布歌曲。143 個待查影片 ID 隨查詢分支保存，主資料夾仍在 dev。
 - videos.list 每批最多 50 個 ID，每輪輸入上限 150 個，依序最多三次請求。任何 HTTP／網路錯誤立即停止，沒有自動重試。每批保存報表，無法取得或仍在直播的影片保持空白，金鑰與原始錯誤內容不輸出。報表由 Actions artifact 保存七天。
 - 五項新測試涵蓋分批、403／429 停止與進度、缺少／無效／直播中長度、不合法 ID 與金鑰遮蔽、錯誤影片 ID。npm run check 結束代碼 0，132 項測試全過，lint、TypeScript、build 與 diff 檢查通過，建置產物已還原。無介面變更，未重跑 UI 驗證。
