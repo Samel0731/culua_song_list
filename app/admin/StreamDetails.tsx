@@ -22,7 +22,7 @@ function Fold({ label, count, start = false, children }: { label: string; count?
 export default function StreamDetails({ stream, data, ready, failed, epoch, recordKey, command, run, streamForm, sources }: {
   stream: OverviewStream; data: Dashboard; ready: boolean; failed: boolean; epoch: number; recordKey: (id: string, version: number) => string; command: Command; run: Run; streamForm: ReactNode; sources: ReactNode;
 }) {
-  const { lang } = useLanguage(); const { t } = useAdminCopy(); const d = detailCopy[lang];
+  const { lang } = useLanguage(); const { t, songName } = useAdminCopy(); const d = detailCopy[lang];
   if (!ready) return <p role={failed ? 'alert' : 'status'}>{failed ? d.failed : d.loading}</p>;
   const record = data.streams.find(s => s.video_id === stream.video);
   const performances = data.performances.filter(p => p.video_id === stream.video).sort((a, b) => a.position - b.position);
@@ -35,6 +35,6 @@ export default function StreamDetails({ stream, data, ready, failed, epoch, reco
     <Fold label={d.source}>{sources}</Fold>
     <Fold label={d.stream} start={!stream.duration}>{record && <p><Status value={record.scan_status}/> {record.scan_complete ? t('留言掃描完成') : experienceCopy[lang].scan}</p>}{record?.last_error && <Technical>{record.last_error}</Technical>}{streamForm}</Fold>
     {([[d.published, performances.filter(p => p.published)], [d.hidden, performances.filter(p => !p.published)]] as const).map(([label, rows]) => rows.length > 0 && <Fold key={label} label={label} count={rows.length}>{rows.map(p => { const song = data.songs.find(s => s.id === p.song_id); return <details key={p.id} className="admin-song-item"><summary><span>{p.position}. {song?.name || '—'}<small>{song?.artist || '—'} · {timestamp(p.timestamp_seconds)}</small></span></summary><PerformanceForm key={recordKey(p.id, p.version)} performance={p} songs={data.songs} command={command} run={run}/></details>; })}</Fold>)}
-    {closed.length > 0 && <Fold label={d.closed} count={closed.length}>{closed.map(c => <details key={c.id} className="admin-song-item"><summary><span>{c.position}. {c.name}<small>{c.artist || '—'} · {timestamp(c.timestamp_seconds) || '—'}</small></span><Status value={c.status}/></summary><CandidateForm key={recordKey(c.id, c.version)} candidate={c} occupied={performances.some(p => p.position === c.position)} duration={record?.duration} video={stream.video} command={command} run={run}/></details>)}</Fold>}
+    {closed.length > 0 && <Fold label={d.closed} count={closed.length}>{closed.map(c => <details key={c.id} className="admin-song-item"><summary><span>{c.position}. {songName(c.name)}<small>{c.artist || '—'} · {timestamp(c.timestamp_seconds) || '—'}</small></span><Status value={c.status}/></summary><CandidateForm key={recordKey(c.id, c.version)} candidate={c} occupied={performances.some(p => p.position === c.position)} duration={record?.duration} video={stream.video} command={command} run={run}/></details>)}</Fold>}
   </div>;
 }

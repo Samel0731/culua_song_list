@@ -5,7 +5,7 @@ import {parseSetlist,parseTimestamp,reconcileSetlists,videoIdFromUrl,validateIma
 import {parseSheet,groupSheetRows} from '../utils/archive/sheet.mjs';
 import {encryptBackup,decryptBackup} from '../utils/archive/backup.mjs';
 import {youtubeClient,YouTubeError,BudgetExceeded,isoDuration} from '../utils/archive/youtube.mjs';
-import {checkStreamVideo,isSingingStream,scanFailure,StreamProblem} from '../utils/archive/worker.mjs';
+import {checkStreamVideo,isSingingStream,scanFailure,StreamProblem,streamDate,freshScanState,pageScanState,failureState,backfillPage} from '../utils/archive/worker.mjs';
 const fixtures=JSON.parse(await readFile(new URL('./fixtures/culua-comments.json',import.meta.url)));
 const catalogFor=comments=>parseSetlist(comments[0].text).map((s,i)=>({...s,id:`song-${i}`}));
 
@@ -95,9 +95,32 @@ test('a stream that cannot be scanned stops its own retry instead of failing eve
   // YouTube refusals tied to one video stop that stream only; comments switched off stays a quiet status.
   assert.deepEqual(scanFailure(new YouTubeError('YouTube 404: videoNotFound','videoNotFound',404)),{status:'error',retry:false,fails:false,warn:true});
   assert.deepEqual(scanFailure(new YouTubeError('YouTube 403: commentsDisabled','commentsDisabled',403)),{status:'comments_disabled',retry:false,fails:false,warn:false});
-  // Quota, network and server failures still fail the run and leave the retry untouched.
+  // Quota, network and server failures still fail the run.
   for(const error of [new YouTubeError('YouTube 403: quotaExceeded','quotaExceeded',403),new YouTubeError('YouTube 503: backendError','backendError',503),new Error('fetch failed')])
     assert.deepEqual(scanFailure(error),{status:'error',retry:null,fails:true,warn:false});
+});
+test('scan state: a budget stop keeps the retry request, the first page or any other failure clears it',()=>{
+  assert.equal(streamDate('2026-12-04T16:00:01Z'),'2026-12-05');
+  assert.equal(streamDate('2026-12-04T15:59:59Z'),'2026-12-04');
+  // BudgetExceeded writes nothing after the fresh-scan reset, so retry_requested stays true.
+  assert.deepEqual(freshScanState(3600,'gen'),{duration:3600,scan_generation:'gen',scan_count:0,scan_complete:false,scan_status:'incomplete',last_error:null});
+  const now=new Date('2026-12-05T00:17:00Z');
+  assert.deepEqual(pageScanState('next',100,true,now),{scan_cursor:'next',scan_count:100,scan_complete:false,scan_status:'incomplete',last_checked_at:now.toISOString(),retry_requested:false});
+  assert.deepEqual(pageScanState(null,150,false,now),{scan_cursor:null,scan_count:150,scan_complete:true,scan_status:'ready',last_checked_at:now.toISOString()});
+  // An unexpected first-page error stops the flag so a backfilled stream without a cursor is not failed again every day.
+  const unexpected=failureState({status:'error',retry:null},'fetch failed',now);
+  assert.equal(unexpected.retry_requested,false);assert.equal('scan_cursor' in unexpected,false);
+  assert.deepEqual(failureState({status:'comments_disabled',retry:false},'off',now),{scan_status:'comments_disabled',last_error:'off',last_checked_at:now.toISOString(),scan_complete:false,retry_requested:false,scan_cursor:null});
+});
+test('backfill keeps uploads from from-date up to, not including, activation and stops past from-date',()=>{
+  const item=(videoId,at)=>({contentDetails:{videoId,videoPublishedAt:at}});
+  const from=Date.parse('2025-01-01T00:00:00+08:00'),until=Date.parse('2026-12-02T03:00:00Z');
+  const newer=[item('atActivate','2026-12-02T03:00:00Z'),item('inside0001','2026-06-01T12:00:00Z'),item('atFrom0001','2024-12-31T16:00:00Z')];
+  assert.deepEqual(backfillPage(newer,from,until),{keep:[newer[1],newer[2]],done:false});
+  const older=[item('inside0002','2025-03-01T12:00:00Z'),item('beforeFrom','2024-12-31T15:59:59Z')];
+  assert.deepEqual(backfillPage(older,from,until),{keep:[older[0]],done:true});
+  // Items without a publish time (scheduled streams) are neither kept nor end the walk.
+  assert.deepEqual(backfillPage([item('scheduled1',undefined)],from,until),{keep:[],done:false});
 });
 test('each talent has its own singing-stream title rule; Shorts and premieres are excluded by length',()=>{
   const video=(channelId,title,{duration='PT1H30M',ended=true}={})=>({snippet:{channelId,title},contentDetails:{duration},liveStreamingDetails:ended?{actualEndTime:'2026-12-01T15:00:00Z'}:{}});

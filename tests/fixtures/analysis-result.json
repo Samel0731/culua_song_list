@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "video_id": "FIXTUREvid1",
+  "duration_seconds": 3600,
+  "status": "ok",
+  "tool": { "analyzer": "test", "yt_dlp": "2026.11.20", "whisper_model": "large-v3", "tagger": "panns-cnn14", "ocr": "rapidocr-test",
+            "smoothing": { "threshold": 0.5, "max_gap": 8, "min_length": 60 } },
+  "timing_seconds": { "download": 0, "segment": 0, "transcribe": 0, "ocr": 0 },
+  "segments": [
+    { "start": 1400.2, "end": 1650.0, "music_score": 0.81,
+      "intro_text": [ { "t": 1370.0, "text": "愛してるよ、みんな" } ], "ocr_text": [] },
+    { "start": 120.4, "end": 380.6, "music_score": 0.93,
+      "intro_text": [ { "t": 60.0, "text": "次は米津玄師さんの Lemon です" } ], "ocr_text": [ { "t": 122.0, "text": "群青" } ] },
+    { "start": 3300.0, "end": 3600.4, "music_score": 0.88, "intro_text": [], "ocr_text": [] },
+    { "start": 500.0, "end": 760.0, "music_score": 0.9,
+      "intro_text": [ { "t": 470.0, "text": "ありがとうございます" } ], "ocr_text": [ { "t": 502.0, "text": "♪ アイドル / YOASOBI" } ] }
+  ]
+}

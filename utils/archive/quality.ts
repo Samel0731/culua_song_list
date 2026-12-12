@@ -8,7 +8,7 @@ export type DuplicateCandidate = { id: string; version: number; video: string; s
 // ready: publishable. check: publishable, but matching left reasons a person should read. blocked: publishing would fail
 // or pick one of several songs for the same slot. A hidden song has a performance that is not public.
 export type OverviewSong = { id: string; position: number; state: 'ready' | 'check' | 'blocked' | 'published' | 'hidden'; codes: IssueCode[]; rival: boolean; candidate?: Candidate };
-export type OverviewStream = { video: string; title: string; date: string; talent?: string; duration: number | null; songs: OverviewSong[]; count: number; codes: IssueCode[] };
+export type OverviewStream = { video: string; title: string; date: string; talent?: string; duration: number | null; songs: OverviewSong[]; count: number; codes: IssueCode[]; backfill: boolean };
 // streams are those with songs left to publish. others carry only a count of their performances, not the songs.
 export type Overview = { streams: OverviewStream[]; others: OverviewStream[] };
 export type QualityReport = { overview: Overview; items: QualityIssue[]; records: number; problems: number; counts: Record<IssueCode, number>; duplicates: DuplicateCandidate[]; complete: boolean; checkedAt: string };
@@ -32,7 +32,7 @@ function streamOverview(data: QualityData, codes: Map<string, IssueCode[]>, stre
     const rival = slots.get(`${c.video_id}:${c.position}`)! > 1;
     songs.get(c.video_id)?.push({ id: c.id, position: c.position, state: own.length || rival ? 'blocked' : c.reasons?.length ? 'check' : 'ready', codes: own, rival, candidate: c });
   }
-  const all = data.streams.map(s => ({ video: s.video_id, title: s.title, date: s.stream_date, talent: s.talent_id, duration: s.duration, songs: songs.get(s.video_id)!.sort((a, b) => a.position - b.position), count: songs.get(s.video_id)!.length, codes: (streamCodes.get(s.video_id) || []).filter(code => code !== 'empty') })).sort((a, b) => b.date.localeCompare(a.date));
+  const all = data.streams.map(s => ({ video: s.video_id, title: s.title, date: s.stream_date, talent: s.talent_id, duration: s.duration, songs: songs.get(s.video_id)!.sort((a, b) => a.position - b.position), count: songs.get(s.video_id)!.length, codes: (streamCodes.get(s.video_id) || []).filter(code => code !== 'empty'), backfill: s.listed === false })).sort((a, b) => b.date.localeCompare(a.date));
   return { streams: all.filter(s => s.songs.some(unpublished)), others: all.filter(s => !s.songs.some(unpublished)).map(s => ({ ...s, songs: [] })) };
 }
 
@@ -84,7 +84,8 @@ export function inspectQuality(data: QualityData): QualityReport {
     const codes: IssueCode[] = [];
     if (!s.duration) codes.push('duration');
     if (s.last_error || ['failed', 'error', 'incomplete'].includes(s.scan_status)) codes.push('scan');
-    if (!publicVideos.has(s.video_id)) codes.push('empty');
+    // Backfilled streams are tracked by the admin backlog line, not as empty public streams.
+    if (!publicVideos.has(s.video_id) && s.listed !== false) codes.push('empty');
     streamCodes.set(s.video_id, codes);
     if (codes.length) items.push({ id: s.video_id, entity: 'stream', video: s.video_id, title: s.title, codes });
   }

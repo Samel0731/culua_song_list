@@ -38,6 +38,28 @@ export function parseSetlist(text) {
   return songs;
 }
 
+/**
+ * A setlist in a video description ("00:02:51 01. title／artist"). Only numbered lines are songs, so talk,
+ * announcement and START lines never shift positions. Comments keep parseSetlist; this is for descriptions only.
+ */
+export function parseDescriptionSetlist(text) {
+  const songs = [];
+  for (const raw of String(text).split(/\r?\n/)) {
+    // MEDA separates title and artist with a full-width ／, which NFKC would turn into the / some titles contain (1/3の純情な感情).
+    const match = raw.replaceAll('／', '\u0001').normalize('NFKC').trim().match(/^(\d{1,3}:\d{2}(?::\d{2})?)\s+(\d{1,3})\s*[.)、]\s*(.+)$/);
+    const timestamp = match ? parseTimestamp(match[1]) : null;
+    if (timestamp === null) continue;
+    // Title/artist split: the last spaced slash of either width, else the last ／, else the first /.
+    const body = match[3];
+    const separator = [...body.matchAll(/\s+[\u0001/]\s+/g)].at(-1) || [...body.matchAll(/\u0001/g)].at(-1) || body.match(/\//);
+    const part = text => text.replaceAll('\u0001', '/').trim();
+    const name = part(separator ? body.slice(0, separator.index) : body), artist = separator ? part(body.slice(separator.index + separator[0].length)) : '';
+    if (!name) continue;
+    songs.push({ position: songs.length + 1, number: Number(match[2]), name, artist, timestamp_seconds: timestamp });
+  }
+  return songs;
+}
+
 export function normalizeName(value) { return String(value).normalize('NFKC').trim(); }
 export function normalizeDate(value) {
   const match=String(value).normalize('NFKC').trim().match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/);

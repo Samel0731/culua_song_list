@@ -2,6 +2,7 @@
 import { createContext, useContext, useEffect, useRef, useState, type FormHTMLAttributes, type ReactNode } from 'react';
 import { useLanguage } from '@/context/LanguageContext';
 import type { Language } from '@/utils/translations';
+import { UNKNOWN_NAME } from '@/utils/archive/analysis.mjs';
 import { translate, localizeKnown, type CopyKey } from './copy';
 
 export type Command = (command: string, input: Record<string, unknown>) => Promise<unknown>;
@@ -14,7 +15,7 @@ export const DraftContext = createContext<{ dirty: (id: string, value: boolean) 
 });
 export function useAdminCopy() {
   const { lang } = useLanguage();
-  return { t: (key: CopyKey) => translate(lang, key), known: (text: string) => localizeKnown(lang, text), lang };
+  return { t: (key: CopyKey) => translate(lang, key), known: (text: string) => localizeKnown(lang, text), songName: (name: string) => name === UNKNOWN_NAME ? translate(lang, UNKNOWN_NAME) : name, lang };
 }
 
 export function useDraftText(id: string, value: string) {
@@ -57,7 +58,7 @@ export function dateTime(lang: Language, value: string) { return new Intl.DateTi
 
 export function Status({ value }: { value: string }) {
   const { t } = useAdminCopy();
-  const key: CopyKey = ({ review: '待審', published: '已發布', rejected: '已排除', success: '已完成', complete: '已完成', ready: '已完成', pending: '等待中', queued: '等待中', running: '執行中', failed: '失敗', error: '失敗', image: '圖片', comment: '留言', youtube: '留言', active: '有效', no_setlist: '尚未找到歌單', comments_disabled: '留言功能已關閉', incomplete: '掃描尚未完成', needs_image: '待提供圖片', needs_ocr: '待辨識圖片' } as Record<string, CopyKey>)[value] || '未確認狀態';
+  const key: CopyKey = ({ review: '待審', published: '已發布', rejected: '已排除', success: '已完成', complete: '已完成', ready: '已完成', pending: '等待中', queued: '等待中', running: '執行中', failed: '失敗', error: '失敗', image: '圖片', comment: '留言', youtube: '留言', active: '有效', no_setlist: '尚未找到歌單', comments_disabled: '留言功能已關閉', incomplete: '掃描尚未完成', needs_image: '待提供圖片', needs_ocr: '待辨識圖片', media: '影音分析' } as Record<string, CopyKey>)[value] || '未確認狀態';
   return <span className={`admin-badge status-${value.replace(/[^a-z]/g, '')}`}>{t(key)}</span>;
 }
 export function Technical({ children }: { children: ReactNode }) {

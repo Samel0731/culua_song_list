@@ -9,8 +9,8 @@ export async function GET() {
   try {
     const { db } = await requireMember();
     const columns = {
-      streams: 'video_id,title,stream_date,talent_id,duration,scan_status,last_error',
-      candidates: 'id,video_id,source_id,position,name,artist,timestamp_seconds,status,reasons,version,human_edited',
+      streams: 'video_id,title,stream_date,talent_id,duration,scan_status,last_error,listed',
+      candidates: 'id,video_id,source_id,position,name,artist,timestamp_seconds,end_seconds,status,reasons,version,human_edited',
       performances: 'id,video_id,position,published,song_id',
       songs: 'id,name,artist',
       unavailable: 'id,raw_data,resolved_video_id',

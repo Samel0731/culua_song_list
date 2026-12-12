@@ -123,3 +123,15 @@ test('talent scope keeps each version with its singer and states coverage per ta
     ['CULUA：收錄匯入的歷史直播與之後的新直播', 'NEUN：收錄 2026-12-02 起的直播，之前的直播未收錄', 'MEDA：歌單尚未收錄']);
   assert.match(coverageLines('en', null).lines[0], /could not be confirmed/);
 });
+test('talent scope says some earlier streams were added only for a talent with an older published version', () => {
+  const { withEarlier, coverageLines } = load('talentScope');
+  const v = (talent, date) => ({ date, talent, streamUrl: 'https://www.youtube.com/watch?v=GzB_HSosjw8', streamTitle: 'x', timestamp: '1:00', timestampSeconds: 60, songLink: '' });
+  const songs = [{ songName: 'Lemon', artist: '米津玄師', versions: [v('MEDA', '2025-06-01'), v('NEUN', '2026-12-03')] }];
+  const coverage = withEarlier([{ name: 'CULUA', since: null }, { name: 'NEUN', since: '2026-12-02' }, { name: 'MEDA', since: '2026-12-02' }], songs);
+  assert.deepEqual(coverage.map(t => t.earlier), [false, false, true]);
+  assert.equal(withEarlier(null, songs), null);
+  assert.equal(coverageLines('zh', coverage).lines[2], 'MEDA：收錄 2026-12-02 起的直播，並補上部分更早的直播');
+  assert.equal(coverageLines('ja', coverage).lines[2], 'MEDA：2026-12-02 以降の配信を収録（一部それ以前の配信も追加）');
+  assert.equal(coverageLines('en', coverage).lines[2], 'MEDA: streams from 2026-12-02; some earlier streams added');
+  assert.equal(coverageLines('en', coverage).lines[1], 'NEUN: streams from 2026-12-02; earlier streams are not collected');
+});

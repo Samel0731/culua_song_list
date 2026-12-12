@@ -4,7 +4,7 @@ import { browserClient } from '@/utils/archive/supabaseBrowser';
 import { boundedFetch, adminErrorMessage } from '@/utils/archive/adminRequest.mjs';
 import type { Dashboard, Stream, Talent } from '@/utils/archive/types';
 import { parseTimestamp, videoIdFromUrl } from '@/utils/archive/ingestion.mjs';
-import { CandidateForm, SongManager, ImageImport } from './forms';
+import { CandidateForm, MachineEnd, SongManager, ImageImport } from './forms';
 import { Comparison, ConfirmDialog, DraftContext, DraftForm, Technical, OcrRows, readResponse, useAdminCopy, usePinned, values, timestamp, type Command, type Run } from './ui';
 import { adminCopy, type CopyKey } from './copy';
 import { demoDashboard, demoCommand } from './demoData';
@@ -16,6 +16,7 @@ import Settings, { type SettingKey } from './Settings';
 import SavedResult, { type SavedRecord } from './SavedResult';
 import { experienceCopy } from '@/utils/archive/experienceCopy';
 import { projectStreams } from '@/utils/archive/publicStreams';
+import { backfillBacklog } from '@/utils/archive/analysis.mjs';
 import { inspectQuality, publishable, type DuplicateCandidate, type QualityReport } from '@/utils/archive/quality';
 import './admin.css';
 
@@ -27,7 +28,7 @@ const onlyCulua: Talent[] = [{ id: 'culua', name: 'CULUA', channel_id: '', activ
 const sensitive: Record<string, CopyKey> = { candidate_reject: '排除此候選', alias_add: '核准別名', alias_revoke: '撤銷別名核准', member_revoke: '撤銷存取', revision_restore: '還原修改前內容', enable_auto_publish: '自動更新', talent_activate: '從現在開始收錄' };
 
 export default function Admin({ authenticated, allowed, demo = false, configured = true }: { authenticated: boolean; allowed: boolean; demo?: boolean; configured?: boolean }) {
-  const { t, known, lang } = useAdminCopy();
+  const { t, known, songName, lang } = useAdminCopy();
   const c = experienceCopy[lang];
   const [result, setResult] = useState<SavedRecord | null>(null);
   const [targetSong, setTargetSong] = useState('');
@@ -186,9 +187,9 @@ export default function Admin({ authenticated, allowed, demo = false, configured
     await run(async () => {
       const still = new Map(eligible(await currentReport()).map(row => [row.id, row.version]));
       for (const item of items) {
-        if (still.get(item.id) !== item.version) { outcome.skipped.push(item.name); continue; }
+        if (still.get(item.id) !== item.version) { outcome.skipped.push(songName(item.name)); continue; }
         try { await rawCommand(name, { id: item.id, version: item.version }); outcome.done++; setBatch({ ...outcome }); }
-        catch (e) { if ((e as Failure).status === 409) { outcome.skipped.push(item.name); continue; } outcome.stopped = item; throw e; }
+        catch (e) { if ((e as Failure).status === 409) { outcome.skipped.push(songName(item.name)); continue; } outcome.stopped = item; throw e; }
       }
       wrote.current = false;
     });
@@ -208,7 +209,7 @@ ${effect}`)) return false;
   const publishSongs = async (picked: Publishing[]) => {
     if (lock.current || pending || !picked.length) return;
     const o = overviewCopy[lang];
-    const groups = [...new Set(picked.map(p => p.stream))].map(s => { const songs = picked.filter(p => p.stream === s); return [`${s.date.slice(0, 10)} ${s.title}: ${o.songs(songs.length)}`, ...songs.map(p => `${p.song.position}. ${p.song.candidate!.name} — ${p.song.candidate!.artist || '—'}`), ''].join('\n'); });
+    const groups = [...new Set(picked.map(p => p.stream))].map(s => { const songs = picked.filter(p => p.stream === s); return [`${s.date.slice(0, 10)} ${s.title}: ${o.songs(songs.length)}`, ...songs.map(p => `${p.song.position}. ${songName(p.song.candidate!.name)} — ${p.song.candidate!.artist || '—'}`), ''].join('\n'); });
     const check = picked.filter(p => p.song.state === 'check').map(p => p.song.candidate!.name);
     if (!await confirm('批次發布歌曲', [o.confirm(picked.length), '', ...groups, ...(check.length ? [o.confirmCheck(check.length) + check.join('、')] : [])].join('\n').trim(), o.publishCount(picked.length))) return;
     await runBatch('candidate_publish', picked.map(p => p.song.candidate!), report => report.overview.streams.flatMap(s => s.songs.filter(publishable).map(song => song.candidate!)));
@@ -218,7 +219,7 @@ ${effect}`)) return false;
     const e = exclusionCopy[lang];
     const groups = [...new Set(picked.map(p => p.stream))].map(stream => [
       `${stream.date.slice(0, 10)} ${stream.title} · ${e.count(picked.filter(p => p.stream === stream).length)}`,
-      ...picked.filter(p => p.stream === stream).map(p => `${p.song.position}. ${p.song.candidate!.name} — ${p.song.candidate!.artist || '—'} · ${timestamp(p.song.candidate!.timestamp_seconds) || '—'}`), '',
+      ...picked.filter(p => p.stream === stream).map(p => `${p.song.position}. ${songName(p.song.candidate!.name)} — ${p.song.candidate!.artist || '—'} · ${timestamp(p.song.candidate!.timestamp_seconds) || '—'}`), '',
     ].join('\n'));
     if (!await confirm('批次排除非歌曲片段', [e.confirm(picked.length), '', ...groups].join('\n').trim(), e.action(picked.length))) return;
     await runBatch('candidate_reject', picked.map(p => p.song.candidate!), report => report.overview.streams.flatMap(stream => stream.songs.filter(song => song.candidate?.status === 'review' && !dirtyRef.current.has(song.id)).map(song => song.candidate!)), 'non-song');
@@ -241,6 +242,7 @@ ${effect}`)) return false;
   const stream = data?.streams.find(s => s.video_id === video);
   const talents = data?.talents?.length ? data.talents : onlyCulua;
   const talentName = (id?: string) => talents.find(talent => talent.id === (id || 'culua'))?.name || id || 'CULUA';
+  const backlog = backfillBacklog(data?.streams || []);
   const clear = () => { setResult(null); setMessage(''); };
   const go = (next: Section, setting: SettingKey | '' = '') => { if (busy || pending || (next === section && !setting) || !leave()) return; setSection(next); setTab(setting); setAdding(false); clear(); };
   const openStream = (id: string) => { if (id === video) { setExpanded(!expanded); return; } if (!leave()) return; setVideo(id); setExpanded(true); setConflict(null); setError(''); clear(); };
@@ -262,8 +264,8 @@ ${effect}`)) return false;
     {section === 'streams' && <QualityPanel demo={demo ? data : undefined} revision={saved + reloads} drafts={dirtyRef}>{state => <Overview {...state} dirty={dirtyIds} talentName={talentName} demo={demo} outcome={batch?.command === 'candidate_publish' || batch?.purpose === 'non-song' ? batch : null} publish={publishSongs} exclude={excludeSegments}
       video={video} expanded={expanded} open={openStream} adding={adding} setAdding={next => { if (next || leave()) setAdding(next); }}
       newStream={<StreamForm talents={talents} run={run} command={command}/>}
-      notices={<><ImportAlert jobs={data.jobs} open={() => go('settings', 'jobs')}/>{data.role === 'owner' && <Duplicates items={!state.loading && !state.failed && state.report?.duplicates || []} reject={rejectDuplicates} outcome={batch?.command === 'candidate_reject' && !batch.purpose ? batch : null} busy={busy || !!pending}/>}</>}
-      songForm={(song, stream) => { const own = song.candidate!; const live = data.candidates.find(x => x.id === own.id); const candidate = live && live.version > own.version ? live : own; return <CandidateForm key={recordKey(candidate.id, candidate.version)} candidate={candidate} occupied={song.codes.includes('position')} duration={stream.duration} video={stream.video} command={command} run={run}/>; }}
+      notices={<><ImportAlert jobs={data.jobs} open={() => go('settings', 'jobs')}/>{backlog.total > 0 && <p className="admin-backlog admin-muted">{t('補抓直播：{waiting} 部等待留言掃描、{commentsDisabled} 部留言已關閉、{stopped} 部已停止，共 {total} 部').replace(/\{(\w+)\}/g, (_, k: keyof typeof backlog) => String(backlog[k]))}</p>}{data.role === 'owner' && <Duplicates items={!state.loading && !state.failed && state.report?.duplicates || []} reject={rejectDuplicates} outcome={batch?.command === 'candidate_reject' && !batch.purpose ? batch : null} busy={busy || !!pending}/>}</>}
+      songForm={(song, stream) => { const own = song.candidate!; const live = data.candidates.find(x => x.id === own.id); const candidate = live && live.version > own.version ? live : own; const record = data.streams.find(x => x.video_id === stream.video), segments = data.evidence.find(x => x.video_id === stream.video && x.kind === 'media')?.segments?.segments; return <>{record && segments && <MachineEnd candidate={candidate} others={data.candidates.filter(x => x.video_id === stream.video)} stream={record} segments={segments} command={command} run={run}/>}<CandidateForm key={recordKey(candidate.id, candidate.version)} candidate={candidate} occupied={song.codes.includes('position')} duration={stream.duration} video={stream.video} command={command} run={run}/></>; }}
       details={row => <StreamDetails key={row.video} stream={row} data={data} ready={loaded === row.video} failed={!!error} epoch={newEpoch} recordKey={recordKey} command={command} run={run}
         streamForm={stream && <StreamForm key={recordKey(stream.video_id, stream.version)} stream={stream} talents={talents} run={run} command={command}/>}
         sources={demo ? <DemoSources video={video} command={command} run={run}/> : <ImageImport video={video} evidence={data.evidence} command={command} run={run}/>}/>}/>}</QualityPanel>}

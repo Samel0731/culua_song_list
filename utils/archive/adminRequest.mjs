@@ -2,6 +2,7 @@ export const adminErrorMessages = {
   'Artist and timestamp required': '請補上歌手與演唱時間後再發布。',
   'Valid stream duration required': '請先補上影片長度，並確認演唱時間位於影片內。',
   'Invalid timestamp': '演唱時間必須位於影片長度內。',
+  'End time must be after the start and inside the video': '結束時間必須晚於開始時間，並在影片長度內。',
   'Version conflict': '資料已由其他人更新，請比對最新版本後重新確認。',
   'Candidate no longer exists': '此候選已不存在，舊修改不能重新建立資料。',
   'Request identity mismatch': '請求識別碼與內容不一致，請重新載入。',
