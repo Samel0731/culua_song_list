@@ -13,7 +13,7 @@ import { renderToString } from 'react-dom/server';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const nativeRequire = createRequire(import.meta.url);
 
-// Compile the real component; only the Next.js router is replaced.
+// Compile the real component; only the Next.js router and link are replaced.
 const navigation = { useRouter: () => ({ push() {}, replace() {} }), usePathname: () => '/songs', useSearchParams: () => new URLSearchParams('view=streams') };
 const cache = new Map();
 function loadSource(relative) {
@@ -24,13 +24,14 @@ function loadSource(relative) {
   const code = ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true } }).outputText;
   const localRequire = name => {
     if (name === 'next/navigation') return navigation;
+    if (name === 'next/link') return { __esModule: true, default: ({ href, children, ...props }) => React.createElement('a', { href, ...props }, children) };
     if (name.startsWith('@/')) {
       const base = name.slice(2);
       const ext = fs.existsSync(path.resolve(__dirname, '..', `${base}.tsx`)) ? '.tsx' : '.ts';
       return loadSource(base + ext);
     }
-    const sibling = path.resolve(path.dirname(file), `${name}.tsx`);
-    if (name.startsWith('./') && fs.existsSync(sibling)) return loadSource(path.relative(path.resolve(__dirname, '..'), sibling));
+    const sibling = ['.tsx', '.ts'].map(ext => path.resolve(path.dirname(file), name + ext)).find(fs.existsSync);
+    if (name.startsWith('./') && sibling) return loadSource(path.relative(path.resolve(__dirname, '..'), sibling));
     if (name.startsWith('./') && name.endsWith('.mjs')) return loadSource(path.relative(path.resolve(__dirname, '..'), path.resolve(path.dirname(file), name)));
     return nativeRequire(name);
   };
@@ -40,7 +41,7 @@ function loadSource(relative) {
 const StreamSetlists = loadSource('app/components/archive/StreamSetlists.tsx').default;
 const { PlayerProvider } = loadSource('context/PlayerContext.tsx');
 const { LanguageProvider } = loadSource('context/LanguageContext.tsx');
-const tree = props => React.createElement(LanguageProvider, null, React.createElement(PlayerProvider, { initialSongs: [] }, React.createElement(StreamSetlists, props)));
+const tree = props => React.createElement(LanguageProvider, null, React.createElement(PlayerProvider, null, React.createElement(StreamSetlists, props)));
 
 const recorded = { videoId: 'GzB_HSosjw8', title: '【歌枠】新曲でました', date: '2026-08-31', talent: 'CULUA', count: 1 };
 const version = { artist: 'CULUA', date: '2026-08-31', streamUrl: 'https://www.youtube.com/watch?v=GzB_HSosjw8', streamTitle: recorded.title, timestamp: '1:00', timestampSeconds: 60, songLink: '' };
@@ -100,7 +101,7 @@ test('streams are found by a sung song, and MVs or Shorts stay out of the list u
   const mv = { videoId: 'MVMVMVMVMV1', title: 'CULUA「脱色」Official Music Video', date: '2026-09-30', talent: 'CULUA', count: 1 };
   const old = { videoId: 'OLDstream01', title: '【歌枠】別の日', date: '2026-07-01', talent: 'CULUA', count: 1 };
   const neun = { videoId: 'NEUNsing001', title: 'NEUN 歌枠', date: '2026-06-28', talent: 'NEUN', count: 2 };
-  const songs = [{ songName: 'at dawn', artist: 'CULUA', versions: [version] }];
+  const songs = [['at dawn', 'CULUA', [[1, 60]]]];
   global.fetch = async url => ({ ok: true, json: async () => String(url).includes('video=') ? detail : { ...index, songs, streams: [mv, recorded, old, neun] } });
   const listed = () => [...document.querySelectorAll('.stream-rows [data-video]')].map(o => o.dataset.video);
   await act(async () => root.render(tree({ talent: 'CULUA' })));
@@ -179,4 +180,51 @@ test('songs per stream leaves out MVs and Shorts and keeps talents apart', () =>
   assert.deepEqual(songsPerStream(songs, 'CULUA'), { streams: 1, average: 4 });
   assert.deepEqual(songsPerStream(songs, 'MEDA'), { streams: 0, average: 0 });
   assert.deepEqual(artistRows(songs, ['CULUA', 'MEDA']).map(r => [r.name, r.counts]), [['x', [3, 1]], ['y', [1, 0]]]);
+});
+
+test('statistics, artists and songs say the list is loading, share one request and offer a retry in every language', async () => {
+  const [StatsContent, ArtistsContent, SongsContent] = ['StatsContent', 'ArtistsContent', 'SongsContent'].map(name => loadSource(`app/components/archive/${name}.tsx`).default);
+  const calls = [];
+  let fail = true;
+  global.fetch = async url => { calls.push(String(url)); return { ok: !fail, status: fail ? 503 : 200, json: async () => ({ streams: [recorded], songs: [['at dawn', 'CULUA', [[0, 60]]]] }) }; };
+  const view = Component => React.createElement(LanguageProvider, null, React.createElement(PlayerProvider, null, React.createElement(Component)));
+  assert.match(renderToString(view(StatsContent)), /正在載入歌單/);
+  const all = React.createElement(LanguageProvider, null, React.createElement(PlayerProvider, null, [StatsContent, ArtistsContent, SongsContent].map((Component, key) => React.createElement(Component, { key }))));
+  await act(async () => root.render(all));
+  assert.equal(calls.length, 1);
+  assert.equal(document.querySelectorAll('[role=alert]').length, 3);
+  assert.doesNotMatch(text(), /目前沒有/, 'a failed load is not an empty archive');
+  for (const [lang, label] of [['ja', '再試行'], ['en', 'Try again'], ['zh', '重試']]) {
+    window.localStorage.setItem('app-language', lang);
+    await act(async () => window.dispatchEvent(new window.StorageEvent('storage', { key: 'app-language' })));
+    assert.equal(document.querySelector('[role=alert] button').textContent, label);
+  }
+  fail = false;
+  await act(async () => document.querySelector('[role=alert] button').click());
+  assert.equal(calls.length, 2);
+  assert.equal(document.querySelector('[role=alert]'), null);
+  assert.ok(document.querySelector('.lanes') && document.querySelector('.artist-row') && document.querySelector('.song-row'));
+});
+
+test('the server preview shows the first songs and true totals before the list loads, and never answers another search', async () => {
+  const SongsContent = loadSource('app/components/archive/SongsContent.tsx').default;
+  const { songPreview } = loadSource('utils/songPreview.ts');
+  const songs = Array.from({ length: 30 }, (_, i) => cohortSong(`Song ${String(i).padStart(2, '0')}`, 'x', ...Array.from({ length: 30 - i }, (_, n) => ['CULUA', '2026-01-01', `stream${String(n).padStart(5, '0')}`])));
+  const view = React.createElement(LanguageProvider, null, React.createElement(PlayerProvider, null, React.createElement(SongsContent, { preview: songPreview(songs, '', 'all') })));
+  const html = renderToString(view);
+  assert.match(html, /從 30 首裡找/); assert.match(html, /Song 19/); assert.doesNotMatch(html, /Song 20/);
+  global.fetch = async () => ({ ok: false });
+  await act(async () => root.render(view));
+  assert.equal(document.querySelectorAll('.song-row').length, 20);
+  assert.match(text(), /歌單載入失敗/);
+  await act(async () => [...document.querySelectorAll('.song-index button')].find(b => b.textContent === 'A–Z').click());
+  assert.equal(document.querySelectorAll('.song-row').length, 0, 'a filter over 20 songs would look like a complete answer');
+  assert.doesNotMatch(text(), /找不到/);
+});
+
+test('grouping streams into songs keeps artists whose own name contains a separator', () => {
+  const { songsFromStreams } = loadSource('utils/archive/publicStreams.ts');
+  const stream = (id, artist) => ({ ...recorded, videoId: id, songs: [{ id, position: 1, name: '曲', artist, version }] });
+  assert.equal(songsFromStreams([stream('1', 'A / B'), stream('2', 'A / B')])[0].artist, 'A / B');
+  assert.equal(songsFromStreams([stream('1', 'Z'), stream('2', 'A')])[0].artist, 'A / Z');
 });

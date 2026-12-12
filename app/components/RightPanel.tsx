@@ -6,11 +6,12 @@ import { Play, Pause, SkipBack, SkipForward, ChevronUp, ChevronDown, X, Repeat, 
 import { usePlayer } from '@/context/PlayerContext';
 import { useLanguage } from '@/context/LanguageContext';
 import { stageCopy } from '@/utils/stageCopy';
+import { songListCopy } from '@/utils/songListCopy';
 import YouTubePlayer, { YouTubeInstance } from './YouTubePlayer';
 import ShareModal from './ShareModal';
 
 export default function RightPanel() {
-  const { currentSong, currentVersion, isPlaying, setPlaying, playbackRequest, closePlayer, playSong, playNext, playPrev, playMode, toggleMode, togglePlay, isExpanded, toggleExpand, setBuffering, setPlaybackClock } = usePlayer();
+  const { currentSong, currentVersion, isPlaying, setPlaying, playbackRequest, closePlayer, playSong, playNext, playPrev, playMode, toggleMode, togglePlay, isExpanded, toggleExpand, setBuffering, setPlaybackClock, queueStatus, retryQueue } = usePlayer();
   const { lang, t } = useLanguage();
   const copy = stageCopy[lang];
   const [shareOpen, setShareOpen] = useState(false);
@@ -64,6 +65,7 @@ export default function RightPanel() {
       </div>
     </div>
     {status !== 'ready' && <div className="player-status" role="status">{status === 'error' ? copy.unavailable : copy.blocked}<button onClick={status === 'error' ? playNext : togglePlay}>{status === 'error' ? copy.next : copy.play}</button><a href={currentVersion.streamUrl} target="_blank" rel="noopener noreferrer">YouTube ↗</a></div>}
+    {queueStatus !== 'ready' && <div className="player-status" role={queueStatus === 'failed' ? 'alert' : 'status'}>{queueStatus === 'failed' ? <>{songListCopy[lang].queueFailed}<button onClick={retryQueue}>{songListCopy[lang].retry}</button></> : songListCopy[lang].loading}</div>}
     <div className="player-bar">
       <div className="player-track"><span className={`equalizer ${isPlaying ? 'playing' : ''}`} aria-hidden="true"><i/><i/><i/></span><div><strong>{currentSong.songName}</strong><small>{currentSong.artist}</small></div></div>
       <div className="transport"><button className="icon-button" onClick={playPrev} aria-label={copy.previous}><SkipBack size={19}/></button><button className="play-button" onClick={togglePlay} aria-label={isPlaying ? copy.pause : copy.play}>{isPlaying ? <Pause size={20} fill="currentColor"/> : <Play size={20} fill="currentColor"/>}</button><button className="icon-button" onClick={playNext} aria-label={copy.next}><SkipForward size={19}/></button></div>

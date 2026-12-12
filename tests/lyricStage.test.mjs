@@ -281,8 +281,11 @@ test('shuffle from the stage MV does not pick the same MV again, nor a refreshed
   assert.equal(player.currentSong.songName, 'Other original', 'the stage MV is the current song even though it is a different object');
 
   // An archive refresh replaces song objects; the playing song must still count as current.
-  await act(async () => player.playSong(player.allSongs[0]));
-  await act(async () => player.refreshSongs([cover('A'), cover('B')]));
+  await act(async () => player.playSong(player.library.get().songs[0]));
+  const fetched = global.fetch;
+  global.fetch = async () => new Response(JSON.stringify({ streams: [{ videoId: 'A', title: 'stream', date: '2026-01-01', talent: 'CULUA', count: 1 }], songs: [['A', 'Other', [[0, 60]]], ['B', 'Other', [[0, 60]]]] }));
+  await act(async () => player.library.load());
+  global.fetch = fetched;
   await act(async () => player.playNext());
   assert.equal(player.currentSong.songName, 'B');
 });

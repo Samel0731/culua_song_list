@@ -1,7 +1,8 @@
 'use client';
 
-import React, { createContext, useContext, useState, useCallback, useRef } from 'react';
+import React, { createContext, useContext, useState, useCallback, useRef, useSyncExternalStore } from 'react';
 import { GroupedSong, SongVersion } from '@/utils/dataProcessor';
+import { createSongLibrary, type SongLibrary } from '@/utils/songLibrary';
 
 export type PlayMode = 'list-loop' | 'version-loop' | 'shuffle';
 // What the embedded YouTube player is doing right now, read on demand without re-rendering.
@@ -11,9 +12,10 @@ export interface PlaybackClock { sample: () => PlaybackSample; seek: (seconds: n
 interface PlayerContextType {
   isBuffering: boolean;
   setBuffering: (buffering: boolean) => void;
-  allSongs: GroupedSong[];
-  refreshSongs: (songs: GroupedSong[]) => void;
-  loading: boolean;
+  library: SongLibrary;
+  /** The requested next, previous or random song is waiting for the song list, or that list failed to load. */
+  queueStatus: 'ready' | 'loading' | 'failed';
+  retryQueue: () => void;
   currentSong: GroupedSong | null;
   currentVersion: SongVersion | null;
   isPlaying: boolean;
@@ -38,7 +40,8 @@ const PlayerContext = createContext<PlayerContextType | undefined>(undefined);
 
 interface PlayerProviderProps {
   children: React.ReactNode;
-  initialSongs: GroupedSong[];
+  /** Only for a list that is already at hand; otherwise it loads when first needed. */
+  initialSongs?: GroupedSong[];
   initialOriginals?: GroupedSong[];
 }
 
@@ -50,13 +53,10 @@ function originalsQueue(originals: GroupedSong[], current: GroupedSong | null) {
 }
 
 export function PlayerProvider({ children, initialSongs, initialOriginals = [] }: PlayerProviderProps) {
-
-  const safeInitialSongs = Array.isArray(initialSongs) ? initialSongs : [];
-
-  // 1. 初始化資料 (使用安全檢查後的變數)
-  const [allSongs, setAllSongs] = useState<GroupedSong[]>(safeInitialSongs);
-  const refreshSongs = useCallback((songs: GroupedSong[]) => { setAllSongs(songs); }, []);
-  const [loading] = useState(false); // 因為是 SSR，Client 端初始 loading 為 false
+  const [library] = useState(() => createSongLibrary(initialSongs));
+  // Counts every change of song and every waiting step, so only the latest request acts once the list arrives.
+  const turn = useRef(0);
+  const [waiting, setWaiting] = useState<{ failed: boolean; retry: () => void } | null>(null);
 
   const [currentSong, setCurrentSong] = useState<GroupedSong | null>(null);
   const [currentVersion, setCurrentVersion] = useState<SongVersion | null>(null);
@@ -69,6 +69,8 @@ export function PlayerProvider({ children, initialSongs, initialOriginals = [] }
   const playSong = useCallback((song: GroupedSong, version?: SongVersion) => {
     const targetVersion = version || song.versions[0];
     if (!targetVersion?.streamUrl) return;
+    turn.current++;
+    setWaiting(null);
     setBuffering(true);
     setCurrentSong(song);
     setCurrentVersion(targetVersion);
@@ -77,6 +79,8 @@ export function PlayerProvider({ children, initialSongs, initialOriginals = [] }
   }, []);
 
   const closePlayer = useCallback(() => {
+    turn.current++;
+    setWaiting(null);
     setBuffering(false);
     setCurrentSong(null);
     setCurrentVersion(null);
@@ -105,15 +109,30 @@ export function PlayerProvider({ children, initialSongs, initialOriginals = [] }
   }, []);
 
   const originalActive = (currentSong !== null && initialOriginals.includes(currentSong)) || initialOriginals.some(s => s.versions.some(v => v.songLink && v.songLink === currentVersion?.songLink && v.streamUrl === currentVersion?.streamUrl));
-  const queue = originalActive ? originalsQueue(initialOriginals, currentSong) : allSongs.length ? allSongs : initialOriginals;
+  /** Runs the step with the songs to choose from, loading the list first when an archive song is playing. */
+  const withQueue = useCallback(async function run(step: (queue: GroupedSong[]) => void): Promise<void> {
+    if (originalActive) return step(originalsQueue(initialOriginals, currentSong));
+    if (!library.get().loaded) {
+      const asked = ++turn.current, retry = () => { void run(step); };
+      setWaiting({ failed: false, retry });
+      await library.load();
+      if (turn.current !== asked) return;
+      if (!library.get().loaded) { setWaiting({ failed: true, retry }); return; }
+      setWaiting(null);
+    }
+    const { songs } = library.get();
+    step(songs.length ? songs : initialOriginals);
+  }, [originalActive, initialOriginals, currentSong, library]);
   // Match by name, or by video for an official work: the stage and archive refreshes hand the player new song objects.
   const isCurrent = useCallback((song: GroupedSong) => currentSong !== null && (song === currentSong || song.songName === currentSong.songName
     || (originalActive && song.versions.some(v => v.streamUrl === currentVersion?.streamUrl))), [currentSong, currentVersion, originalActive]);
   const playRandom = useCallback(() => {
-    const choices = queue.filter(song => !isCurrent(song));
-    const pool = choices.length ? choices : queue;
-    if (pool.length) playSong(pool[Math.floor(Math.random() * pool.length)]);
-  }, [queue, isCurrent, playSong]);
+    void withQueue(queue => {
+      const choices = queue.filter(song => !isCurrent(song));
+      const pool = choices.length ? choices : queue;
+      if (pool.length) playSong(pool[Math.floor(Math.random() * pool.length)]);
+    });
+  }, [withQueue, isCurrent, playSong]);
 
   const playNext = useCallback(() => {
     if (!currentSong) return;
@@ -124,11 +143,12 @@ export function PlayerProvider({ children, initialSongs, initialOriginals = [] }
       playRandom();
     } else {
       // Featured originals retain their own sequence even when absent from the archive.
-      const list = queue;
-      const index = list.findIndex(isCurrent);
-      if (list.length) playSong(list[(index + 1) % list.length]);
+      void withQueue(list => {
+        const index = list.findIndex(isCurrent);
+        if (list.length) playSong(list[(index + 1) % list.length]);
+      });
     }
-  }, [queue, currentSong, currentVersion, playMode, playSong, playRandom, isCurrent]);
+  }, [withQueue, currentSong, currentVersion, playMode, playSong, playRandom, isCurrent]);
 
   const playPrev = useCallback(() => {
     if (!currentSong) return;
@@ -136,19 +156,20 @@ export function PlayerProvider({ children, initialSongs, initialOriginals = [] }
       const index = currentSong.versions.findIndex(version => version.streamUrl === currentVersion?.streamUrl && version.timestampSeconds === currentVersion?.timestampSeconds);
       playSong(currentSong, currentSong.versions[(index - 1 + currentSong.versions.length) % currentSong.versions.length]);
     } else {
-      const list = queue;
-      const index = list.findIndex(isCurrent);
-      if (list.length) playSong(list[(index - 1 + list.length) % list.length]);
+      void withQueue(list => {
+        const index = list.findIndex(isCurrent);
+        if (list.length) playSong(list[(index - 1 + list.length) % list.length]);
+      });
     }
-  }, [queue, currentSong, currentVersion, playMode, playSong, isCurrent]);
+  }, [withQueue, currentSong, currentVersion, playMode, playSong, isCurrent]);
 
   const toggleExpand = useCallback(() => setIsExpanded(prev => !prev), []);
 
   return (
     <PlayerContext.Provider value={{ isBuffering, setBuffering,
-      allSongs,
-      refreshSongs,
-      loading,
+      library,
+      queueStatus: !waiting ? 'ready' : waiting.failed ? 'failed' : 'loading',
+      retryQueue: () => waiting?.retry(),
       currentSong,
       currentVersion,
       isPlaying,
@@ -179,4 +200,11 @@ export function usePlayer() {
     throw new Error('usePlayer must be used within a PlayerProvider');
   }
   return context;
+}
+
+/** The shared song list. Using it loads the list; pages that only play a song they already have do not need it. */
+export function useSongs() {
+  const { library } = usePlayer();
+  const state = useSyncExternalStore(library.open, library.get, library.getInitial);
+  return { ...state, reload: library.load };
 }

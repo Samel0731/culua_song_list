@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useLanguage } from '@/context/LanguageContext';
-import { usePlayer } from '@/context/PlayerContext';
+import { useSongs } from '@/context/PlayerContext';
 import { browseCopy, fill } from '@/utils/archive/browseCopy';
 import { cohortCopy } from '@/utils/archive/cohortCopy';
 import { artistRows, latestBy, timesSung } from '@/utils/archive/cohortStats';
@@ -12,18 +12,20 @@ import { stageCopy } from '@/utils/stageCopy';
 import { isTalent, singersOf, songsBy } from '@/utils/talentScope';
 import { talents } from '@/utils/talents';
 import PlayVersion from './PlayVersion';
+import SongsStatus from './SongsStatus';
 
 const pageSize = 40;
 
 export default function ArtistsPage({ talent = 'all' }: { talent?: string }) {
   const { t, lang } = useLanguage(); const c = cohortCopy[lang], b = browseCopy[lang];
-  const { allSongs: everySong } = usePlayer();
+  const { songs: everySong, loaded } = useSongs();
   const [query, setQuery] = useState('');
   const [sortBy, setSortBy] = useState('all');
   const [sharedOnly, setSharedOnly] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
   const [visible, setVisible] = useState(pageSize);
 
+  if (!loaded) return <div className="cohort-page"><h1 className="page-title">{hubCopy[lang].artists}</h1><SongsStatus/></div>;
   const songs = songsBy(everySong, talent);
   if (!songs.length) return <div className="cohort-page"><p className="hub-empty">{everySong.length ? t.songs_talent_empty : stageCopy[lang].empty}</p></div>;
 

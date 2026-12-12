@@ -5,15 +5,18 @@ export type IssueCode = typeof issueCodes[number];
 export type QualityIssue = { id: string; entity: 'candidate' | 'stream' | 'unavailable'; video: string; title: string; streamTitle?: string; codes: IssueCode[] };
 // A review candidate whose slot already holds a performance of the same song: rejecting it loses nothing.
 export type DuplicateCandidate = { id: string; version: number; video: string; streamTitle?: string; position: number; name: string; artist: string; existing: { name: string; artist: string } };
+export type ReviewCandidate = Omit<Candidate, 'source_id' | 'human_edited'>;
 // ready: publishable. check: publishable, but matching left reasons a person should read. blocked: publishing would fail
 // or pick one of several songs for the same slot. A hidden song has a performance that is not public.
-export type OverviewSong = { id: string; position: number; state: 'ready' | 'check' | 'blocked' | 'published' | 'hidden'; codes: IssueCode[]; rival: boolean; candidate?: Candidate };
+export type OverviewSong = { id: string; position: number; state: 'ready' | 'check' | 'blocked' | 'published' | 'hidden'; codes: IssueCode[]; rival: boolean; candidate?: ReviewCandidate };
 // backfill: a hidden past stream whose setlist search has not ended, so having no songs yet is expected.
 export type OverviewStream = { video: string; title: string; date: string; talent?: string; duration: number | null; songs: OverviewSong[]; count: number; codes: IssueCode[]; backfill: boolean };
 // streams are those with songs left to publish. others carry only a count of their performances, not the songs.
 export type Overview = { streams: OverviewStream[]; others: OverviewStream[] };
 export type QualityReport = { overview: Overview; items: QualityIssue[]; records: number; problems: number; counts: Record<IssueCode, number>; duplicates: DuplicateCandidate[]; complete: boolean; checkedAt: string };
-export type QualityData = Pick<Dashboard, 'streams' | 'candidates' | 'performances' | 'unavailable' | 'songs'>;
+/** What the workspace reads: every count, and every song still to publish, without the per-record issue list. */
+export type WorkspaceReport = Omit<QualityReport, 'items'>;
+export type QualityData = Pick<Dashboard, 'streams' | 'performances' | 'unavailable' | 'songs'> & { candidates: ReviewCandidate[] };
 
 const sameName = (a: string, b: string) => a.normalize('NFKC').replace(/\s+/g, '').toLowerCase() === b.normalize('NFKC').replace(/\s+/g, '').toLowerCase();
 
@@ -93,4 +96,26 @@ export function inspectQuality(data: QualityData): QualityReport {
   for (const u of data.unavailable) if (!u.resolved_video_id) items.push({ id: u.id, entity: 'unavailable', video: '', title: String(u.raw_data['曲名'] || '—'), codes: ['legacy'] });
   const counts = Object.fromEntries(issueCodes.map(c => [c, items.filter(i => i.codes.includes(c)).length])) as Record<IssueCode, number>;
   return { overview: streamOverview(data, candidateCodes, streamCodes, duplicates), items, records: items.length, problems: items.reduce((sum, i) => sum + i.codes.length, 0), counts, duplicates, complete: true, checkedAt: new Date().toISOString() };
+}
+
+type PackedOverviewSong = [id: string, position: number, state: OverviewSong['state'], codes?: IssueCode[], rival?: 0 | 1, name?: string, artist?: string, start?: number | null, end?: number | null, version?: number, reasons?: number];
+type PackedReport = Omit<WorkspaceReport, 'overview'> & { reasons: string[][]; others: OverviewStream[]; streams: (Omit<OverviewStream, 'songs'> & { songs: PackedOverviewSong[] })[] };
+
+/** The workspace report as sent to the browser: thousands of review songs without repeated field names or reason texts. */
+export function packQuality({ overview, records, problems, counts, duplicates, complete, checkedAt }: QualityReport): PackedReport {
+  const reasons = new Map<string, number>();
+  const reasonIndex = (list: string[] | null) => { const key = JSON.stringify(list || []); if (!reasons.has(key)) reasons.set(key, reasons.size); return reasons.get(key)!; };
+  const streams = overview.streams.map(stream => ({ ...stream, songs: stream.songs.map(({ id, position, state, codes, rival, candidate: c }): PackedOverviewSong => c
+    ? [id, position, state, codes, rival ? 1 : 0, c.name, c.artist, c.timestamp_seconds, c.end_seconds ?? null, c.version, reasonIndex(c.reasons)]
+    : [id, position, state]) }));
+  return { records, problems, counts, duplicates, complete, checkedAt, streams, others: overview.others, reasons: [...reasons.keys()].map(key => JSON.parse(key)) };
+}
+
+/** Throws on anything but a complete report, so a failed or older response is never shown as an empty workspace. */
+export function unpackQuality({ streams, others, reasons, ...report }: PackedReport): WorkspaceReport {
+  if (!report.complete || ![streams, others, reasons, report.duplicates].every(Array.isArray)) throw new Error('讀取失敗');
+  return { ...report, overview: { others, streams: streams.map(stream => ({ ...stream, songs: stream.songs.map(([id, position, state, codes = [], rival, name, artist = '', start = null, end = null, version = 0, reason = 0]): OverviewSong => ({
+    id, position, state, codes, rival: rival === 1,
+    ...(name !== undefined && { candidate: { id, video_id: stream.video, position, name, artist, timestamp_seconds: start, end_seconds: end, status: 'review', reasons: reasons[reason], version } }),
+  })) })) } };
 }

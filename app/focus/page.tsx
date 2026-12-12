@@ -2,13 +2,15 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react'; 
 import { useLanguage } from '@/context/LanguageContext';
-import { usePlayer } from '@/context/PlayerContext';
+import { usePlayer, useSongs } from '@/context/PlayerContext';
+import SongsStatus from '@/app/components/archive/SongsStatus';
 import { SkipForward, LogOut } from 'lucide-react';
 import Link from 'next/link';
 
 export default function FocusPage() {
   const { t } = useLanguage();
-  const { allSongs, currentSong, playRandom } = usePlayer();
+  const { currentSong, playRandom } = usePlayer();
+  const { songs: allSongs, loaded } = useSongs();
   const [time, setTime] = useState<Date | null>(null);
   
   // UI 顯示狀態 (預設顯示)
@@ -112,7 +114,7 @@ export default function FocusPage() {
                 {currentSong.artist}
               </p>
             </div>
-          ) : (
+          ) : !loaded ? <SongsStatus/> : (
             <p className="text-slate-200 text-xl">{t.select_song_prompt}</p>
           )}
         </div>

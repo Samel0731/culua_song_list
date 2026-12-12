@@ -1,5 +1,5 @@
 {
-  "about": "User-facing features and how to verify each in a running app. Used by scripts/drive.mjs. Names are the words a requester may use; steps use Playwright selectors ('nav' clicks a main-navigation link on desktop or through the mobile menu). A feature may list allowConsoleErrors regexes for known third-party noise. tag/expectTagged prove an element was kept rather than remounted. Add or update an entry whenever a user-visible feature changes.",
+  "about": "User-facing features and how to verify each in a running app. Used by scripts/drive.mjs. Names are the words a requester may use; steps use Playwright selectors ('nav' clicks a main-navigation link on desktop or through the mobile menu). A feature may list allowConsoleErrors regexes for known third-party noise. block/unblock make matching requests fail and work again. tag/expectTagged prove an element was kept rather than remounted. Add or update an entry whenever a user-visible feature changes.",
   "features": [
     {
       "id": "home",
@@ -454,6 +454,133 @@
       ]
     },
     {
+      "id": "player-queue-on-demand",
+      "names": {
+        "zh": "需要時才載入歌單：下一首、失敗重試",
+        "ja": "次の曲で曲リストを読み込む・再試行",
+        "en": "song list loads when next is needed, with retry"
+      },
+      "allowConsoleErrors": [
+        "net::ERR_FAILED"
+      ],
+      "steps": [
+        {
+          "block": "**/api/archive/songs"
+        },
+        {
+          "goto": "/songs/夢追い人"
+        },
+        {
+          "click": ".song-detail-actions button.stage-button.primary"
+        },
+        {
+          "expect": ".player-track strong",
+          "text": "夢追い人"
+        },
+        {
+          "expect": ".player-video iframe",
+          "state": "attached"
+        },
+        {
+          "tag": ".player-video iframe",
+          "as": "player-iframe"
+        },
+        {
+          "nav": "/timeline"
+        },
+        {
+          "expectUrl": "/timeline"
+        },
+        {
+          "click": ".player-bar .transport button:nth-child(3)"
+        },
+        {
+          "expect": ".player-status[role=alert]",
+          "text": "歌單載入失敗"
+        },
+        {
+          "expect": ".player-track strong",
+          "text": "夢追い人"
+        },
+        {
+          "screenshot": "player-queue-failed"
+        },
+        {
+          "unblock": "**/api/archive/songs"
+        },
+        {
+          "click": ".player-status[role=alert] button"
+        },
+        {
+          "expect": ".player-track strong:not(:text-is('夢追い人'))"
+        },
+        {
+          "expect": ".player-status[role=alert]",
+          "state": "detached"
+        },
+        {
+          "expectTagged": ".player-video iframe",
+          "as": "player-iframe"
+        },
+        {
+          "screenshot": "player-queue-next"
+        }
+      ]
+    },
+    {
+      "id": "songs-load-failure",
+      "names": {
+        "zh": "歌單載入失敗與重試",
+        "ja": "曲リストの読み込み失敗と再試行",
+        "en": "song list load failure and retry"
+      },
+      "allowConsoleErrors": [
+        "net::ERR_FAILED"
+      ],
+      "steps": [
+        {
+          "block": "**/api/archive/songs"
+        },
+        {
+          "goto": "/songs?tab=stats"
+        },
+        {
+          "expect": ".cohort-page [role=alert]",
+          "text": "歌單載入失敗"
+        },
+        {
+          "screenshot": "songs-load-failure-stats"
+        },
+        {
+          "goto": "/songs"
+        },
+        {
+          "expect": ".song-rows > li",
+          "min": 20
+        },
+        {
+          "expect": ".song-finder [role=alert]",
+          "text": "歌單載入失敗"
+        },
+        {
+          "unblock": "**/api/archive/songs"
+        },
+        {
+          "click": ".song-finder [role=alert] button"
+        },
+        {
+          "expect": ".song-finder .more-button"
+        },
+        {
+          "expect": ".song-finder [role=alert]",
+          "state": "detached"
+        },
+        {
+          "screenshot": "songs-load-recovered"
+        }
+      ]
+    },
+    {
       "id": "language",
       "names": {
         "zh": "語言切換",
@@ -810,6 +937,9 @@
         },
         {
           "expect": "body"
+        },
+        {
+          "expect": ".player-track strong"
         },
         {
           "screenshot": "focus"

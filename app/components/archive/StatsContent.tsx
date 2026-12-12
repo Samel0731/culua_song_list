@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useLanguage } from '@/context/LanguageContext';
-import { usePlayer } from '@/context/PlayerContext';
+import { useSongs } from '@/context/PlayerContext';
 import { browseCopy, fill } from '@/utils/archive/browseCopy';
 import { cohortCopy } from '@/utils/archive/cohortCopy';
 import { latestBy, monthsOf, songsDuring, songsPerStream } from '@/utils/archive/cohortStats';
@@ -12,6 +12,7 @@ import { isTalent, singersOf, songsBy, type TalentCoverage } from '@/utils/talen
 import { talents } from '@/utils/talents';
 import PlayVersion from './PlayVersion';
 import SharedLights from './SharedLights';
+import SongsStatus from './SongsStatus';
 
 const listed = 8;
 const barArea = 140;
@@ -21,10 +22,11 @@ const showLatest = (element: HTMLDivElement | null) => { if (element) element.sc
 
 export default function StatsPage({ talent = 'all', coverage = null }: { talent?: string; coverage?: TalentCoverage[] | null }) {
   const { t, lang } = useLanguage(); const c = cohortCopy[lang], b = browseCopy[lang];
-  const { allSongs: everySong } = usePlayer();
+  const { songs: everySong, loaded } = useSongs();
   const [pickedYear, setYear] = useState('');
   const [pickedMonth, setMonth] = useState('');
 
+  if (!loaded) return <div className="cohort-page"><h1 className="page-title">{hubCopy[lang].stats}</h1><SongsStatus/></div>;
   const allSongs = songsBy(everySong, talent);
   const everyMonth = monthsOf(allSongs);
   if (!everyMonth.length) return <div className="cohort-page"><p className="hub-empty">{everySong.length ? t.songs_talent_empty : stageCopy[lang].empty}</p></div>;

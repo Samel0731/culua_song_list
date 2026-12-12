@@ -7,11 +7,12 @@ import { hubCopy } from '@/utils/hubCopy';
 import { coverageLines, type TalentCoverage } from '@/utils/talentScope';
 import TalentFilter from '@/app/components/TalentFilter';
 import { browseCopy } from '@/utils/archive/browseCopy';
+import type { SongPreview } from '@/utils/songPreview';
 import SongsContent from './SongsContent';
 const ArtistsContent = dynamic(() => import('./ArtistsContent'));
 const StreamSetlists = dynamic(() => import('./StreamSetlists'));
 const StatsContent = dynamic(() => import('./StatsContent'));
-export default function ArchiveTabs({ tab, query, talent, coverage }: { tab: string; query: string; talent: string; coverage: TalentCoverage[] | null }) {
+export default function ArchiveTabs({ tab, query, talent, coverage, preview }: { tab: string; query: string; talent: string; coverage: TalentCoverage[] | null; preview: SongPreview | null }) {
   const { lang } = useLanguage(); const c = hubCopy[lang];
   const router = useRouter(), pathname = usePathname(), params = useSearchParams();
   const scope = coverageLines(lang, coverage);
@@ -22,6 +23,6 @@ export default function ArchiveTabs({ tab, query, talent, coverage }: { tab: str
   return <main className="archive-hub">
     <div className="archive-head"><nav className="hub-tabs archive-tabs" aria-label={c.archive}>{tabs.map(([key, href, label]) => <Link key={key} href={withTalent(href)} aria-current={view === key ? 'page' : undefined}>{label}</Link>)}</nav><TalentFilter value={talent} onChange={choose}/></div>
     <div className="archive-scope"><ul>{scope.lines.map(line => <li key={line}>{line}</li>)}</ul>{tab === 'stats' && <p>{scope.note}</p>}</div>
-    {view === 'streams' ? <StreamSetlists talent={talent}/> : view === 'artists' ? <ArtistsContent talent={talent}/> : view === 'stats' ? <StatsContent talent={talent} coverage={coverage}/> : <SongsContent key={query} initialQuery={query} talent={talent}/>}
+    {view === 'streams' ? <StreamSetlists talent={talent}/> : view === 'artists' ? <ArtistsContent talent={talent}/> : view === 'stats' ? <StatsContent talent={talent} coverage={coverage}/> : <SongsContent key={query} initialQuery={query} talent={talent} preview={preview}/>}
   </main>;
 }

@@ -5,7 +5,6 @@ import { versionTalent } from '@/utils/talentScope';
 export type PublicPerformance = { id: string; position: number; name: string; artist: string; version: SongVersion };
 export type PublicStream = { videoId: string; title: string; date: string; talent: string; count: number; songs: PublicPerformance[] };
 export type PublicArchive = { streams: PublicStream[]; songs: GroupedSong[]; stale: boolean; checkedAt: string | null };
-export type PublicArchiveIndex = Omit<PublicArchive, 'streams'> & { streams: Omit<PublicStream, 'songs'>[] };
 
 // Explicit projection: never serialize database rows or private operational fields.
 export function projectStreams(streams: { video_id: string; title: string; stream_date: string; talent_id?: string; listed?: boolean | null }[], performances: { id: string; video_id: string; position: number; song_id: string; timestamp_seconds: number; song_link: string; published: boolean }[], songs: { id: string; name: string; artist: string }[]): PublicStream[] {
@@ -26,6 +25,16 @@ export function projectStreams(streams: { video_id: string; title: string; strea
     if (s.listed === false && !published.length) return [];
     return [{ videoId: s.video_id, title: s.title, date: s.stream_date, talent, count: published.length, songs: published }];
   }).sort((a, b) => b.date.localeCompare(a.date) || a.videoId.localeCompare(b.videoId));
+}
+
+/** Groups every performance by song name, in the same order as the database snapshot that the pages render. */
+export function songsFromStreams(streams: PublicStream[]): GroupedSong[] {
+  const grouped = new Map<string, { artists: Set<string>; versions: SongVersion[] }>();
+  for (const stream of streams) for (const p of stream.songs) {
+    const song = grouped.get(p.name) || { artists: new Set<string>(), versions: [] };
+    song.artists.add(p.artist); song.versions.push(p.version); grouped.set(p.name, song);
+  }
+  return [...grouped].map(([songName, { artists, versions }]) => ({ songName, artist: [...artists].sort().join(' / '), versions })).sort((a, b) => a.songName < b.songName ? -1 : 1);
 }
 
 export function streamsFromSongs(songs: GroupedSong[]): PublicStream[] {

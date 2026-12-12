@@ -38,6 +38,6 @@ function LayoutContent({ children }: { children: React.ReactNode }) {
   </div>;
 }
 
-export default function ClientLayout({ children, initialSongs, initialOriginals }: { children: React.ReactNode; initialSongs: GroupedSong[]; initialOriginals: GroupedSong[] }) {
-  return <PlayerProvider initialSongs={Array.isArray(initialSongs) ? initialSongs : []} initialOriginals={initialOriginals}><LayoutContent>{children}</LayoutContent></PlayerProvider>;
+export default function ClientLayout({ children, initialOriginals }: { children: React.ReactNode; initialOriginals: GroupedSong[] }) {
+  return <PlayerProvider initialOriginals={initialOriginals}><LayoutContent>{children}</LayoutContent></PlayerProvider>;
 }

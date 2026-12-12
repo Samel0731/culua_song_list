@@ -36,7 +36,9 @@ function loadModule(filename) {
   return mod.exports;
 }
 const Admin=loadModule(path.join(repo,'app/admin/Admin.tsx')).default;
-const inspect=loadModule(path.join(repo,'utils/archive/quality.ts')).inspectQuality;
+const {inspectQuality:report,packQuality}=loadModule(path.join(repo,'utils/archive/quality.ts'));
+// What /api/admin/quality sends.
+const inspect=data=>packQuality(report(data));
 const {LanguageProvider}=loadModule(path.join(repo,'context/LanguageContext.tsx'));
 const dashboard=role=>({role,streams:[{video_id:'GzB_HSosjw8',title:'歌枠',stream_date:'2026-09-08',duration:4414,version:1,scan_status:'ready',scan_complete:true}],songs:[],aliases:[],unavailable:[],performances:[],evidence:[],candidates:[{id:'candidate',video_id:'GzB_HSosjw8',position:1,name:'深海少女',artist:'ゆうゆ',timestamp_seconds:753,status:'review',reasons:[],version:2}],members:[{id:'owner',email:'owner@example.com',role:'owner',active:true}],revisions:[],jobs:[],settings:{auto_publish:false,dry_run_started_at:'2026-10-10'}});
 async function mount(props,role='editor',data=dashboard(role)) {
@@ -565,14 +567,13 @@ function duplicateData(role){
  return data;
 }
 async function mountDuplicates(role,post){
- const {inspectQuality}=loadModule(path.join(repo,'utils/archive/quality.ts'));
  const data=duplicateData(role);
  const app=await mount({authenticated:true,allowed:true},role,data);
  const bodies=[];
  globalThis.fetch=async(url,options)=>{
   if(options?.method==='POST'){const body=JSON.parse(options.body);bodies.push(body);return post(body,bodies.length);}
   if(String(url).includes('?request='))return new Response('{"found":false}');
-  if(String(url).includes('/quality'))return new Response(JSON.stringify(inspectQuality(data)));
+  if(String(url).includes('/quality'))return new Response(JSON.stringify(inspect(data)));
   return new Response(JSON.stringify(data));
  };
  await act(async()=>button('重新讀取資料').click());
@@ -627,12 +628,11 @@ function overviewData(){
  return data;
 }
 async function mountOverview(post=body=>new Response(JSON.stringify({id:body.input.id,status:'published'}))){
- const {inspectQuality}=loadModule(path.join(repo,'utils/archive/quality.ts'));
  const data=overviewData(),bodies=[],state={fail:false};
  const app=await mount({authenticated:true,allowed:true},'editor',data);
  globalThis.fetch=async(url,options)=>{
   if(options?.method==='POST'){const body=JSON.parse(options.body);bodies.push(body);return post(body,bodies.length,data);}
-  if(String(url).includes('/quality'))return state.fail?new Response('{}',{status:500}):new Response(JSON.stringify(inspectQuality(data)));
+  if(String(url).includes('/quality'))return state.fail?new Response('{}',{status:500}):new Response(JSON.stringify(inspect(data)));
   return new Response(JSON.stringify(data));
  };
  await act(async()=>button('重新讀取資料').click());
@@ -695,6 +695,17 @@ test('non-song selection excludes drafts and stale reports and resets when retur
   assert.equal(document.querySelector('.overview-bar'),null);
   assert.equal(document.querySelector('input[aria-label="選取「twinA」"]').disabled,true);
  }finally{await app.close();}
+});
+
+test('the packed quality report keeps every review song and count, and an incomplete one is refused',()=>{
+ const {inspectQuality,packQuality,unpackQuality}=loadModule(path.join(repo,'utils/archive/quality.ts'));
+ const data=overviewData();data.candidates.push(...Array.from({length:11000},(_,i)=>({id:`00000000-0000-4000-8000-${String(i).padStart(12,'0')}`,video_id:V1,position:100+i,name:`とても長い曲名の歌 ${i}`,artist:'ながいアーティスト名',timestamp_seconds:i,end_seconds:i%2?null:i+9,status:'review',reasons:['只有一位留言者提供','歌名或歌手尚未核准'],version:3})));
+ const {items,...expected}=inspectQuality(data),sent=JSON.stringify(packQuality({items,...expected})),received=unpackQuality(JSON.parse(sent));
+ assert.ok(Buffer.byteLength(sent)<3*1024*1024,`${Buffer.byteLength(sent)} bytes`);
+ const plain=report=>JSON.parse(JSON.stringify({...report,overview:{others:report.overview.others,streams:report.overview.streams.map(s=>({...s,songs:s.songs.map(({candidate:c,...song})=>({...song,...(c&&{candidate:[c.id,c.video_id,c.position,c.name,c.artist,c.timestamp_seconds,c.end_seconds??null,c.status,c.reasons,c.version]})}))}))}}));
+ assert.deepEqual(plain(received),plain(expected));
+ assert.ok(received.counts.review>11000);
+ for(const broken of [{},{error:'x'},{...JSON.parse(sent),complete:false},{...JSON.parse(sent),streams:undefined}])assert.throws(()=>unpackQuality(broken));
 });
 
 test('overview separates streams with songs left and never offers a song that cannot be published',()=>{

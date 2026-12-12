@@ -3,14 +3,15 @@ import { experienceCopy } from '@/utils/archive/experienceCopy';
 import { useContext, useEffect, useState } from 'react';
 import { browserClient } from '@/utils/archive/supabaseBrowser';
 import { parseTimestamp } from '@/utils/archive/ingestion.mjs';
-import type { Dashboard, Candidate, Song, Performance, Evidence, Alias, Stream, AnalysisSegment } from '@/utils/archive/types';
+import type { Dashboard, Song, Performance, Evidence, Alias, Stream, AnalysisSegment } from '@/utils/archive/types';
 import { nearestSegment, canAdoptEnd, startFlag } from '@/utils/archive/analysis.mjs';
 import { boundedFetch } from '@/utils/archive/adminRequest.mjs';
+import type { ReviewCandidate } from '@/utils/archive/quality';
 import { matchesText } from '@/utils/searchText';
 import { useAdminCopy, DraftContext, DraftForm, readResponse, values, timestamp, dateTime, Status, Technical, Comparison, usePinned, useDraftText, RecordPreview, OcrRows, type Command, type Run } from './ui';
 export function CandidateForm({ candidate: incoming, video, command, run, duration, next = 1, occupied = false }: {
     next?: number;
-    candidate?: Candidate;
+    candidate?: ReviewCandidate;
     duration?:number|null;
     occupied?: boolean;
     video: string;
@@ -31,7 +32,7 @@ export function CandidateForm({ candidate: incoming, video, command, run, durati
   </DraftForm>;
 }
 /** The analyzer's nearest song segment for a candidate, and adopting its end time into the review candidate. */
-export function MachineEnd({ candidate: c, others, stream, segments, command, run }: { candidate: Candidate; others: Candidate[]; stream: Stream; segments: AnalysisSegment[]; command: Command; run: Run }) {
+export function MachineEnd({ candidate: c, others, stream, segments, command, run }: { candidate: ReviewCandidate; others: ReviewCandidate[]; stream: Stream; segments: AnalysisSegment[]; command: Command; run: Run }) {
     const { t } = useAdminCopy();
     const near = nearestSegment(c.timestamp_seconds, segments);
     if (!near) return null;

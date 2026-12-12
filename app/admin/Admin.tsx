@@ -17,7 +17,7 @@ import SavedResult, { type SavedRecord } from './SavedResult';
 import { experienceCopy } from '@/utils/archive/experienceCopy';
 import { projectStreams } from '@/utils/archive/publicStreams';
 import { backfillBacklog } from '@/utils/archive/analysis.mjs';
-import { inspectQuality, publishable, type DuplicateCandidate, type QualityReport } from '@/utils/archive/quality';
+import { inspectQuality, publishable, unpackQuality, type DuplicateCandidate, type WorkspaceReport } from '@/utils/archive/quality';
 import './admin.css';
 
 type Failure = Error & { current?: Record<string, unknown>; status?: number; uncertain?: boolean; requestId?: string };
@@ -177,11 +177,9 @@ export default function Admin({ authenticated, allowed, demo = false, configured
   // and an unconfirmed one leaves only that row to confirm or retry with the same ID.
   // Re-read right before writing, so a row changed since the preview is skipped rather than written.
   const currentReport = async () => {
-    const report: QualityReport = demo ? inspectQuality(sample.current!) : await readResponse(await boundedFetch('/api/admin/quality', { cache: 'no-store' }));
-    if (!report.complete || !Array.isArray(report.duplicates)) throw new Error('讀取失敗');
-    return report;
+    return demo ? inspectQuality(sample.current!) : unpackQuality(await readResponse(await boundedFetch('/api/admin/quality', { cache: 'no-store' })));
   };
-  const runBatch = async (name: BatchOutcome['command'], items: { id: string; version: number; name: string }[], eligible: (report: QualityReport) => { id: string; version: number }[], purpose?: BatchOutcome['purpose']) => {
+  const runBatch = async (name: BatchOutcome['command'], items: { id: string; version: number; name: string }[], eligible: (report: WorkspaceReport) => { id: string; version: number }[], purpose?: BatchOutcome['purpose']) => {
     const outcome: BatchOutcome = { command: name, purpose, done: 0, skipped: [], stopped: null };
     setBatch(null);
     await run(async () => {

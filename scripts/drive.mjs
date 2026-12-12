@@ -85,6 +85,10 @@ async function runStep(page, step, memory, screenshots) {
       if (Date.now() > deadline) throw new Error(`${step.expectAttrChanged} ${step.attr} stayed "${memory[step.from]}"`);
       await page.waitForTimeout(100);
     }
+  } else if (step.block) {
+    await page.route(step.block, route => route.abort());
+  } else if (step.unblock) {
+    await page.unroute(step.unblock);
   } else if (step.screenshot) {
     const file = path.join(outDir, `${step.screenshot}${mobile ? '-mobile' : ''}.png`);
     await page.screenshot({ path: file, fullPage: false });
