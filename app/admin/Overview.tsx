@@ -80,7 +80,7 @@ export default function Overview({ report, loading, failed, dirty, talentName, d
   details: (stream: OverviewStream) => ReactNode; notices: ReactNode;
   video: string; expanded: boolean; open: (video: string) => void; adding: boolean; setAdding: (adding: boolean) => void; newStream: ReactNode;
 }) {
-  const { lang } = useLanguage(); const { known } = useAdminCopy(); const o = overviewCopy[lang], e = exclusionCopy[lang];
+  const { lang } = useLanguage(); const { known, songName } = useAdminCopy(); const o = overviewCopy[lang], e = exclusionCopy[lang];
   const [rejecting, setRejecting] = useState(false);
   const [query, setQuery] = useState(''), [talent, setTalent] = useState(''), [picked, setPicked] = useState<Set<string>>(new Set());
   const [view, setView] = useState<typeof views[number]>('todo'), [limit, setLimit] = useState(pageSize);
@@ -91,7 +91,7 @@ export default function Overview({ report, loading, failed, dirty, talentName, d
   const can = (song: OverviewSong) => !dirty.has(song.id) && (rejecting ? !loading && !failed && song.candidate?.status === 'review' : publishable(song));
   const pick = (songs: OverviewSong[], on: boolean) => setPicked(previous => { const next = new Set(previous); for (const song of songs) if (on) next.add(song.id); else next.delete(song.id); return next; });
   const matches = (s: OverviewStream) => (!talent || (s.talent || 'culua') === talent) && foldText([s.title, s.date, ...s.songs.flatMap(x => x.candidate ? [x.candidate.name, x.candidate.artist] : [])].join(' ')).includes(foldText(query));
-  const inView = (s: OverviewStream, key = view) => key === 'all' || (key === 'todo' ? s.songs.some(unpublished) : key === 'empty' ? !s.count : s.codes.length > 0);
+  const inView = (s: OverviewStream, key = view) => key === 'all' || (key === 'todo' ? s.songs.some(unpublished) : key === 'empty' ? !s.count && !s.backfill : s.codes.length > 0);
   const found = all.filter(matches), shown = found.filter(s => inView(s));
   // The open stream stays mounted whatever the filter says, because it may hold unsaved edits.
   const visible = new Set(shown.slice(0, limit).map(s => s.video));
@@ -103,14 +103,14 @@ export default function Overview({ report, loading, failed, dirty, talentName, d
   const show = (next: typeof view) => { setView(next); setLimit(pageSize); };
 
   const row = (stream: OverviewStream, song: OverviewSong) => {
-    const c = song.candidate!; const open = edited.get(song.id);
+    const c = song.candidate!, name = songName(c.name); const open = edited.get(song.id);
     const label = dirty.has(song.id) ? o.draft : song.rival ? o.rival : song.state === 'check' ? c.reasons.map(known).join(' · ') : song.state === 'blocked' ? song.codes.map(code => issueLabels[lang][code]).join(' · ') || o.blocked : o.ready;
     return <li key={song.id} className={`overview-song is-${song.state}`}>
-      <label className="overview-pick"><input type="checkbox" aria-label={o.selectSong(c.name)} disabled={!can(song)} checked={picked.has(song.id) && can(song)} onChange={e => pick([song], e.target.checked)}/></label>
-      <span>{song.position}</span><span className="overview-name">{c.name}<small>{c.artist || '—'}</small></span>
-      {c.timestamp_seconds === null ? <span>—</span> : demo ? <span>{timestamp(c.timestamp_seconds)}</span> : <a href={`https://www.youtube.com/watch?v=${stream.video}&t=${c.timestamp_seconds}s`} target="_blank" rel="noreferrer" aria-label={`${timestamp(c.timestamp_seconds)} ${o.listen(c.name)}`}>{timestamp(c.timestamp_seconds)}</a>}
+      <label className="overview-pick"><input type="checkbox" aria-label={o.selectSong(name)} disabled={!can(song)} checked={picked.has(song.id) && can(song)} onChange={e => pick([song], e.target.checked)}/></label>
+      <span>{song.position}</span><span className="overview-name">{name}<small>{c.artist || '—'}{c.end_seconds != null && ` · ${timestamp(c.timestamp_seconds)} – ${timestamp(c.end_seconds)}`}</small></span>
+      {c.timestamp_seconds === null ? <span>—</span> : demo ? <span>{timestamp(c.timestamp_seconds)}</span> : <a href={`https://www.youtube.com/watch?v=${stream.video}&t=${c.timestamp_seconds}s`} target="_blank" rel="noreferrer" aria-label={`${timestamp(c.timestamp_seconds)} ${o.listen(name)}`}>{timestamp(c.timestamp_seconds)}</a>}
       <span className="overview-state">{label}</span>
-      <button type="button" aria-expanded={!!open} aria-label={`${open ? o.close : song.state === 'blocked' ? o.repair : o.edit} ${c.name}`} onClick={() => setEdited(previous => new Map(previous).set(song.id, !open))}>{open ? o.close : song.state === 'blocked' ? o.repair : o.edit}</button>
+      <button type="button" aria-expanded={!!open} aria-label={`${open ? o.close : song.state === 'blocked' ? o.repair : o.edit} ${name}`} onClick={() => setEdited(previous => new Map(previous).set(song.id, !open))}>{open ? o.close : song.state === 'blocked' ? o.repair : o.edit}</button>
       {open !== undefined && <div hidden={!open} className="overview-form">{songForm(song, stream)}</div>}
     </li>;
   };
@@ -122,7 +122,7 @@ export default function Overview({ report, loading, failed, dirty, talentName, d
     {adding && newStream}
     {loading && !report && <p role="status">{o.loading}</p>}
     {failed && <p role="alert" className="admin-warning">{o.failed} {report && o.stale}</p>}
-    {outcome && <div role="status" className="overview-outcome"><p>{(outcome.purpose === 'non-song' ? e : o).done(outcome.done)}</p>{outcome.skipped.length > 0 && <p>{(outcome.purpose === 'non-song' ? e : o).skipped(outcome.skipped.length)}{outcome.skipped.join('、')}</p>}{outcome.stopped && <p>{(outcome.purpose === 'non-song' ? e : o).stopped(outcome.stopped.name)}</p>}</div>}
+    {outcome && <div role="status" className="overview-outcome"><p>{(outcome.purpose === 'non-song' ? e : o).done(outcome.done)}</p>{outcome.skipped.length > 0 && <p>{(outcome.purpose === 'non-song' ? e : o).skipped(outcome.skipped.length)}{outcome.skipped.join('、')}</p>}{outcome.stopped && <p>{(outcome.purpose === 'non-song' ? e : o).stopped(songName(outcome.stopped.name))}</p>}</div>}
     {notices}
     {report && <><div className="overview-filters"><div role="group" aria-label={o.viewLabel}>{views.map(key => <button type="button" key={key} aria-pressed={view === key} onClick={() => show(key)}>{o.views[key]} <span>{all.filter(s => inView(s, key)).length}</span></button>)}</div>
       {talents.length > 1 && <div role="group" aria-label={o.talents}>{['', ...talents].map(id => <button type="button" key={id} aria-pressed={talent === id} onClick={() => setTalent(id)}>{id ? talentName(id) : o.all}</button>)}</div>}

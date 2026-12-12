@@ -73,7 +73,8 @@
 | ARCHIVE_SITE_URL | worker 即時更新快取的部署 origin |
 | FANART_SHEET_CSV_URL、FEATURED_WORKS_SHEET_CSV_URL | 選填的公開策展 CSV；空白時停用來源 |
 
-新 Supabase 專案才按本地 migration 檔名順序建立，開啟 Google provider、設定 callback，再以經授權的 Google 信箱建立唯一 owner。既有專案已完成 owner 與 migrations，不重播、不重新首次匯入。遠端前九筆 migration 的版本號與本機檔名全部不同（早期 worker migration 也拆成兩筆），因此**不得使用 `supabase db push`**：它只比對版本號，會把早已套用的舊 migration 全部重播。新增 migration 時：在 Supabase SQL Editor 只執行該檔，頭尾以 `begin;`／`commit;` 包住；若 migration 會比對既有函式原文，比對前先去掉 ``（Windows 工作區 `core.autocrlf=true` 與 SQL Editor 都可能帶入 CRLF，跨行原文會對不上）。成功後以 `supabase migration repair <版本> --status applied --remote` 記錄，再用 `supabase migration list --remote` 核對。Supabase CLI 3.x 預設連本機資料庫，查正式專案必須加 `--remote`。
+新 Supabase 專案才按本地 migration 檔名順序建立，開啟 Google provider、設定 callback，再以經授權的 Google 信箱建立唯一 owner。既有專案已完成 owner 與 migrations，不重播、不重新首次匯入。遠端前九筆 migration 的版本號與本機檔名全部不同（早期 worker migration 也拆成兩筆），因此**不得使用 `supabase db push`**：它只比對版本號，會把早已套用的舊 migration 全部重播。新增 migration 時：在 Supabase SQL Editor 只執行該檔，頭尾以 `begin;`／`commit;` 包住；若 migration 會比對既有函式原文，比對前先去掉 `
+`（Windows 工作區 `core.autocrlf=true` 與 SQL Editor 都可能帶入 CRLF，跨行原文會對不上）。成功後以 `supabase migration repair <版本> --status applied --remote` 記錄，再用 `supabase migration list --remote` 核對。Supabase CLI 3.x 預設連本機資料庫，查正式專案必須加 `--remote`。
 
 目前專案 `culua-song-list`／`akmktondfagxhsksnsbz` 位於 Tokyo。Google authorized redirect URI 為 `https://akmktondfagxhsksnsbz.supabase.co/auth/v1/callback`；Supabase redirect allowlist 包含 `http://localhost:3000/auth/callback` 與 `https://culuasonglist.netlify.app/auth/callback`。非預設連接埠需同步配置，勿用正式 origin 測本機登入。
 
@@ -94,6 +95,56 @@ worker 只掃描 `archive_talents` 中已開始收錄的歌手頻道；CULUA 保
 1. `20261202000000_archive_talents.sql` 已於 2026-12-03 由 owner 套用到正式專案並記入遠端歷史（見下方同日紀錄）；它必須在部署依賴它的程式之前套用。
 2. 部署包含本變更的版本後（前台已能依藝人顯示），由 owner 在「設定 → 收錄對象」按「從現在開始收錄」。只收這之後的新歌枠，不補收過去直播；前台以收錄開始日說明範圍。目前不能停用，需停用時再新增 migration。
 3. 隔天 `gh run list --workflow archive-sync.yml` 確認成功，工作 details 的 `discoveredBy` 顯示各歌手發現數。候選照常人工審核；MEDA 約每天 1–2 場，審核量會增加。
+
+#### 補抓過去直播（MEDA）
+
+補抓的直播以 `listed=false` 寫入：前台在它有已發布歌曲之前不列出，每日 worker 只用公開直播掃完後剩下的配額掃留言，留言候選照常建立但永不自動發布。`listed` 為 NULL（舊備份還原）視為公開。
+
+依此順序執行：
+
+1. owner 先把 `20261205000000_stream_backfill.sql` 套用到正式專案，並在 SQL editor 執行 `select listed from archive_streams limit 1` 確認成功；欄位不存在時 worker 的排序查詢會失敗。
+2. 把含 `listed` 支援的版本發布到 `main`（正式站與每日 worker 都用 `main`）。舊版前台不認得 `listed`，先補抓會讓沒有歌的舊直播出現在公開頁。
+3. 在「設定 → 收錄對象」確認 MEDA 已啟用，未啟用則先啟用。必須先啟用再補抓：補抓的上限是 `activation_at`（未啟用則為執行當下），若先補抓、之後才啟用，兩者之間上傳的直播補抓與每日 worker 都不會收；未啟用時前台也會在已發布的 MEDA 歌曲旁顯示「歌單尚未收錄」。
+4. 先確認 MEDA 上傳影片數量（每 50 部約 2 單位配額），再執行 `npm run archive:backfill -- meda <出道日 YYYY-MM-DD>`。只寫入起始日（台灣時間）到 MEDA `activation_at` 之前的歌枠；已存在的直播不更動，不取得工作鎖。結束代碼 2 表示本輪配額用完，重跑是安全的。
+5. 留言掃描後照常人工審核與發布。
+
+補抓輸出的 JSON：`failedTitleRule` 是長度足夠的直播存檔但標題不符歌枠規則（請人工判斷規則），`descriptionsWithSetlist` 是說明欄含歌單的數量（日後決定是否使用說明欄資料）。
+
+後台工作台的「補抓直播」一行只計算 `listed=false` 的直播：等待留言掃描（已要求重掃，或有游標且未滿 1000 則）、留言已關閉、已停止（掃描錯誤後停止重試，需手動要求重掃），「共」為全部補抓直播，含已掃完與已達 1000 則上限者。
+
+#### 本機影音分析（結束時間，僅供審核）
+
+`scripts/analysis/analyze.py` 只在 owner 的電腦執行（RTX 3060 等 CUDA 顯示卡）：下載補抓直播的音訊與 ≤720p 畫面、找出唱歌區段、只轉錄每首歌開始前（上一首結束後、最多 90 秒）的口白並辨識畫面文字，寫出 `artifacts/stream-analysis/results/<id>.json`。媒體只在 `work/<id>/` 暫存並於每部結束時刪除；保留的只有結果 JSON 與資料庫中的 `media` 證據。機器結果只建立待審候選，永不自動發布。前一段的口白或畫面文字中出現過的歌名一律略過（畫面與口白常仍是剛唱完的那首），畫面文字讀到的歌名若已分給同一場較早的段落也略過（直播畫面的 Set List 會持續列出唱過的歌）；同一場真的重唱時，只有口白且前一段未提到該曲才能讓第二次得到同名，否則交由人工審查。結果檔記錄轉錄範圍與畫面解析度（`tool.capture`），改動後必須重新校準才能 `submit`；選歌名的規則改動時遞增 `utils/archive/analysis.mjs` 的 `CANDIDATE_RULES`，舊的校準報告即不再放行。唱歌區段的判定：每秒 Music 或 Singing ≥ 0.5 算音樂，但 Speech ≥ 0.5 且沒有 Singing 的秒數不算（談話墊 BGM）；8 秒內的空檔補起，短於 90 秒的區段捨去。結果檔另存每秒的 PANNs Music／Singing／Speech 分數（`scores`），供校準時離線試不同判斷規則而不必重新下載；`submit` 不會把這些分數送進資料庫。
+
+影片說明欄有編號歌單時（MEDA 的「00:02:51 01. 曲名／歌手」），`submit` 改以說明欄為曲名與開始時間的主要來源：只取有編號的行（`parseDescriptionSetlist`），オープニングトーク、アナウンス、声入り、START 等沒有編號的行不算歌，位置因此不會錯開；留言仍用原本的 `parseSetlist`。結束時間取自配對的機器區段（不超過下一首開始），機器分析只做交叉檢查：說明欄的歌找不到區段、開始時間相差超過 3 秒、或有區段不在說明欄（標在前一首；第一首之前的區段標在第一首），都附上原因；全部仍是待審候選，永不自動發布。說明欄可能在直播後被修改，`analyze.py` 在下載時一併記錄說明欄全文與讀取時間（`description.read_at`），存於 `media` 證據。說明欄時間超過影片長度時 `submit` 拒絕該部，需人工檢查。校準只量測機器分段與機器猜的曲名，不量測說明欄曲名（由頻道撰寫）；加入說明欄規則時 `CANDIDATE_RULES` 已遞增，須重新 `calibrate` 才能 `submit`。後台「採用結束時間」也不會超過同一場下一首（未排除）候選的開始時間，因為一個機器區段可能橫跨兩首。
+
+一次性安裝（Windows，安裝前先確認版本，結果記到下方驗證紀錄）：
+
+```powershell
+winget install Gyan.FFmpeg
+py -3.11 -m venv .venv-analysis
+.venv-analysis\Scripts\pip install -r scripts/analysis/requirements.txt
+.venv-analysis\Scripts\python -c "import torch;print(torch.cuda.is_available())"
+```
+
+`.env.local` 另加 `ARCHIVE_SITE_URL`（正式網址）供校準讀取公開歌單。`requirements.txt` 的版本為 2026-12-05 當日最新版（torch 取 cu124 索引）。yt-dlp 讀取 YouTube 需要 JavaScript runtime；`analyze.py` 使用專案已要求的 Node.js 22+，不需安裝 Deno。ffmpeg 安裝後需開新的終端機才會在 PATH 上。第一次執行會下載 PANNs 模型（約 330 MB，`~/panns_data`）與 Whisper large-v3（約 3 GB，`~/.cache/huggingface`）；Windows 未開開發人員模式時 Hugging Face 會警告無法使用 symlink，不影響執行。
+
+執行順序：
+
+1. 套用 `20261206000000_stream_analysis.sql`，以 `select segments from archive_evidence limit 1` 確認成功後才併入 `dev`；新版後台總覽會讀取 `end_seconds`，欄位不存在時讀取失敗。
+2. 先寫好 `artifacts/stream-analysis/calibration/thresholds.json`，例如 `{"min_starts_within_3s":0.9,"max_median_start_error":2,"end_tolerance_seconds":5,"min_ends_within_tolerance":0.8,"min_title_hit_rate":0.7,"max_wrong_title_rate":0.05}`（六項皆必填，缺一項即不通過；沒有人工結束時間時結束時間一項也不通過）；需要結束時間驗證時，在 `calibration/end-times.csv`（`video_id,position,end`，`end` 為 `h:mm:ss`）記錄人工量測值。
+3. 分析校準用 CULUA 直播與 `npm run archive:analysis -- queue meda --validate` 列出的 3–5 部 MEDA 驗證直播，再執行 `npm run archive:analysis -- calibrate --calibration <id>... --validation <id>...`，閱讀 `calibration/report.json`。兩組都通過才可送出。
+4. 等「補抓直播」一行的留言掃描完成；第一次 `submit` 當天另行合併 PR C（`llms.txt` 第 12 行）。
+5. `npm run archive:analysis -- queue meda` → `.venv-analysis\Scripts\python scripts/analysis/analyze.py <ids>` → `npm run archive:analysis -- submit <ids>`（或 `--all`）。
+6. 在後台審核：先「採用結束時間」，再發布。
+
+`submit` 只接受留言已掃完（含已達 1000 則或留言關閉）、14 天前且為補抓（`listed=false`）的直播；已有留言、編輯或圖片歌單時只保存證據。尚未審核的機器候選重跑會整組取代；任一筆被人處理後重跑會被拒絕（PT409），不寫入任何資料。逾時時結果不明，直接重跑即可。
+
+錯誤與停止規則（`analyze.py` 結束代碼）：0 全部完成；1 至少一部失敗（其他照常執行，下次再試）；2 疑似被 YouTube 限流（429、機器人驗證或同一輪第二部 403），寫入 `state.json` 並停到隔天（台灣時間）；3 `state.json` 尚未到可執行日；4 yt-dlp 超過 60 天未更新；5 缺 ffmpeg、CUDA 或套件。第一次 403 只略過該部；會員限定、年齡限制、私人、已移除與地區限制寫成 `unavailable` 後不再排入，要重試請手動刪除該結果檔。
+
+下載 YouTube 影片違反其服務條款，即使檔案用後即刪。owner 接受這項風險：僅限本機、非商業、不使用 cookies 或登入。
+
+Python 測試：`py -3.11 -m unittest scripts/analysis/test_segments.py`。
 
 預算目標 NT$0、每月上限 NT$100。每月核對 Supabase DB／Storage／egress、Netlify 及 Actions／artifact 用量；接近額度先減少或停用工作，不自動升級或加值，不啟用付費 AI OCR／X API。
 
@@ -132,6 +183,14 @@ CLI restore 額外需要有效 `SUPABASE_OWNER_ACCESS_TOKEN` 及 publishable key
 上線後檢查正式域名的 robots、sitemap、canonical，再到 [Google Search Console](https://search.google.com/search-console/) 提交 sitemap 與檢查代表歌曲頁。用連續 28 天的曝光／點擊／CTR 比較，未取得數據不得聲稱已提升流量或知道下降原因。`scripts/verify-site.mjs` 歷史 sitemap 預期值為 646，數量不同須先調查合法資料變更。
 
 ## 驗證與尚待完成
+
+### 2026-12-12 MEDA 補匯入與本機分析接到新後台（`claude/meda-integration`）
+
+- 從 `dev` 開分支並合併 `claude/infallible-northcutt-ebf5b0`。補抓進度移到直播總覽上方；「採用結束時間」移到每首歌的修正表單，採用後總覽顯示起訖時間；「還沒有歌」不列出尚未公開的補抓直播，從「全部直播」仍可找到。
+- 2026-12-13 站長在 SQL Editor 依序套用 `20261205000000` 與 `20261206000000`。套用前後唯讀檢查一致：直播 429、候選 271、來源 9、演唱 3,235；三個新欄位、兩個函式修改與分析函式都存在，現有直播全部維持公開。套用前的加密備份為 Actions 48987179932 的 artifact。尚未以 `supabase migration repair` 記錄這兩個版本。
+- 舊直播補抓仍須等此版本發布到 `main`。
+- 沒有補抓、執行分析或 submit。
+- `npm run check` 通過（173 項測試），`scripts/analysis` 的 13 項 Python 測試通過；3100 正式建置的 `verify:ui` 桌機與手機各 26/26 通過，已看過新畫面截圖。只用展示資料。Codex 審查因 CLI 模型設定不支援目前帳號而未產生，合併處理尚未經另一個 AI 審查。
 
 ### 2026-12-12 dev 作為整合分支
 
@@ -189,6 +248,18 @@ CLI restore 額外需要有效 `SUPABASE_OWNER_ACCESS_TOKEN` 及 publishable key
 - 五項新測試涵蓋分批、403／429 停止與進度、缺少／無效／直播中長度、不合法 ID 與金鑰遮蔽、錯誤影片 ID。npm run check 結束代碼 0，132 項測試全過，lint、TypeScript、build 與 diff 檢查通過，建置產物已還原。無介面變更，未重跑 UI 驗證。
 - Claude Code /code-review 嘗試回應 Not logged in，交叉審查尚未完成。此工作以 origin/main d5681a7 為起點，另帶入 PR 23 同樣的 Netlify production context 限制供查詢分支略過網站建置。
 
+### 2026-12-05 本機影音分析首次實機測試（AI 執行）
+
+- 環境：RTX 3060 12 GB、Ryzen 5800X、16 GB RAM、Python 3.11.5、Node.js 24.12.0、ffmpeg 9.1（winget Gyan.FFmpeg）。依 `scripts/analysis/requirements.txt` 安裝成功：yt-dlp 2026.11.23（含 yt-dlp-ejs 0.8.0）、faster-whisper 1.2.1（ctranslate2 4.9.2）、torch 2.6.0+cu124、panns-inference 0.1.1、rapidocr-onnxruntime 1.4.4、numpy 2.4.6、nvidia-cublas-cu12 12.9.2.10、nvidia-cudnn-cu12 9.29.0.40；`torch.cuda.is_available()` 為 True。
+- yt-dlp 2026.11.23 沒有 JavaScript runtime 會警告並缺少格式；支援 deno／node／bun／quickjs，node 最低 22，因此改用 Node，不裝 Deno。錯誤句子已對照 `yt_dlp/extractor/youtube/_video.py`：會員、年齡、私人、移除為 YouTube 原文經 `ExtractorError(expected=True)` 傳出，地區限制為 `GeoRestrictedError`；另加入 yt-dlp 自己的兩句限流訊息。
+- panns-inference 以外部 `wget` 下載模型與標籤，Windows 沒有；`analyze.py` 改為自行下載到相同路徑。
+- 測試直播 `SNcpoS4cs_g`（CULUA 歌枠接力，29 分 28 秒，6 首已發布）：第二次（模型已快取）總時間 172 秒，下載 10、分段 7、轉錄 112、OCR 33 秒，約每小時直播 5.8 分鐘；第一次含 Whisper 模型下載，轉錄 334 秒。結束後 `work/` 為空，結果檔 16 KB，只含時間與文字。兩次結果相同；未遇到限流。
+- 對照公開歌單：6 段對 6 首，無遺漏與多餘；4/6 開頭差 3 秒內（中位數 1.5 秒，另兩首差 13、20 秒）；曲名命中 0/6。Whisper 在音樂處大量產生「ご視聴ありがとうございました」幻覺，口白中只聽出「ハリバレ」（實為ハレバレ）；360p 畫面 OCR 只讀到殘缺曲名（「少自信、」「F/真夜中」）。結束時間未人工量測。這只是一部直播，不是校準結果；正式門檻仍待校準集與驗證集。
+- 同日改版後重跑同一部（AI 執行）：Whisper 只轉錄歌與歌之間的口白（跳過音樂段），畫面改讀 ≤720p。總時間 117 秒（下載 36、分段 7、轉錄 24、OCR 39 秒），約每小時直播 4 分鐘；轉錄從 112 秒降到 24 秒，口白多為真實對話，幻覺句只剩每段開頭零星幾句。開頭準確度不變（4/6 在 3 秒內、中位數 1.5 秒）。曲名命中 0/6 → 1/6（「Dear. Mr「F」」由 720p OCR 讀對），但多 1 個錯誤：畫面右側的 Set List 會列出已唱過的歌，下一首也被猜成同一曲。口白中「ハリバレ」這次沒被轉錄到。一部直播的對照不算校準；是否保留曲名猜測仍待校準集判定。
+- 長直播實測 `hvlslu2zQVU`（【歌枠】Culua′s PlayList 36，2026-09-03，57 分 40 秒；AI 執行，使用者指定）：總時間 334 秒（下載 30、分段 9、轉錄 171、OCR 108 秒），約每小時直播 5.8 分鐘，口白多的歌枠轉錄仍最耗時。找到 14 段，但其中 0:00–5:18 為開台等待畫面，另有數段 1–2 分鐘的段落落在聊天區間，疑為 BGM 墊底的談話被判為音樂；29:17–35:51 長 6.5 分鐘，可能是兩首相連。畫面文字從 13:50 起每段都讀到同一個「HELLO~ParadiseKiss」，正是「已分給較早段落即略過」規則要處理的情況。此場公開歌單與說明欄時間軸皆為空，無法計算命中率；`work/` 結束後為空。
+- 校準初測（2026-12-05／06，AI 執行，結束時間由使用者對照影片手記，精度約 ±1 秒）：校準集 `GzB_HSosjw8`、`KRpPtq3x1xE`、`uMtuiWZa6rg`（35 首）；驗證集 `xnG6N1vDbqY`（No Talking）、`ySX5QtBIacc`（短歌；歌單只來自本站資料庫、無留言可對照，開頭時間未驗證）、MEDA `B2FSSELP6B8`、`s5csHTGJuiw`（歌單取自 MEDA 說明欄）。原規則（最短 60 秒）校準集多出 23 段、驗證集 14 段；改為「談話不算音樂＋最短 90 秒」後分別為 5 與 9 段，漏抓 2→1 與 8→8，開頭 3 秒內不變（23/35、24/46）；最短 120 秒在短歌直播漏掉 6/13 首，不採用。結束時間（現行規則前）33 首中 23 首差 3 秒內、26 首 10 秒內。曲名錯誤多為前一首（畫面仍顯示或口白提到「…でした」）；畫面延後 25 秒讀取只多對 1 首。逐首表格在 `artifacts/stream-analysis/calibration-check-2026-12-05.md`（不入版控）。尚未設定門檻，校準未通過。
+- MEDA 說明欄（2026-12-06，AI 執行，只讀 metadata）：MEDA 共 594 場直播、491 場標題含「歌枠」；最新 10 場中可讀的 9 場有 8 場說明欄附編號時間軸。讀取全部 491 場在第 2 次請求遇到 YouTube「Sign in to confirm you’re not a bot」即停止（未用 cookies），全數統計尚未完成。以已分析的 `B2FSSELP6B8`（16 首）與 `s5csHTGJuiw`（5 首）對照：說明欄開始時間與機器區段配對 14/16、3/5，配對到的機器開頭都在說明欄時間後 0–4 秒；改以說明欄為來源後，兩場分別有 2、2 首標「找不到區段」、1、0 首標「相差超過 3 秒」。這兩場的說明欄是依已解析歌單重建，並非重新讀取原文。
+- 資料庫、`submit` 與正式環境均未執行。
 
 ### 2026-12-03 批次排除重複候選（本機）
 
@@ -201,9 +272,11 @@ CLI restore 額外需要有效 `SUPABASE_OWNER_ACCESS_TOKEN` 及 publishable key
 ### 2026-12-03 套用 archive_talents migration（owner 操作）
 
 - `supabase migration list --remote` 顯示遠端九筆舊 migration 與本機檔名全部對不上，只有 `20261202000000` 未套用，因此不用 `db push`，改在 SQL Editor 執行以 `begin;`／`commit;` 包住的單一檔案。
-- 前兩次執行都回報 `Talent command anchors missing` 並整筆退回，正式資料未變。原因是貼上的 SQL 帶 CRLF，與遠端函式的 LF 跨行原文對不上；以 PGlite 依 LF 建立舊 migration 後重現（CRLF 版失敗、LF 版成功）。改為比對前去掉 `` 的版本後，在 PGlite 以 LF 與 CRLF 貼上皆套用成功，`talent_activate`、備份 talents 清單與快照 `talents` 均存在。
+- 前兩次執行都回報 `Talent command anchors missing` 並整筆退回，正式資料未變。原因是貼上的 SQL 帶 CRLF，與遠端函式的 LF 跨行原文對不上；以 PGlite 依 LF 建立舊 migration 後重現（CRLF 版失敗、LF 版成功）。改為比對前去掉 `
+` 的版本後，在 PGlite 以 LF 與 CRLF 貼上皆套用成功，`talent_activate`、備份 talents 清單與快照 `talents` 均存在。
 - 第三次在正式專案執行成功（最後一句 `archive_refresh_snapshot()` 有結果）。`supabase migration repair 20261202000000 --status applied --remote` 後，`migration list --remote` 該筆兩欄皆有。owner 尚未回報 `archive_talents` 三列的查詢結果。
-- 本 PR 檔案內的 migration 未改；正式專案實際執行的是內容相同、只多了去 `` 比對的版本。尚未合併、部署或開始收錄 NEUN／MEDA。
+- 本 PR 檔案內的 migration 未改；正式專案實際執行的是內容相同、只多了去 `
+` 比對的版本。尚未合併、部署或開始收錄 NEUN／MEDA。
 
 ### 2026-12-01 NEUN／MEDA 歌單收錄
 

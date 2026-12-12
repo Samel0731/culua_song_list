@@ -1018,6 +1018,61 @@
       ]
     },
     {
+      "id": "admin-backfill-backlog",
+      "names": {
+        "zh": "補抓直播進度",
+        "ja": "補完配信の進捗",
+        "en": "backfill progress"
+      },
+      "steps": [
+        {
+          "goto": "/admin/demo"
+        },
+        {
+          "expect": "p.admin-backlog",
+          "text": "共 2 部"
+        },
+        {
+          "screenshot": "admin-backfill-backlog"
+        }
+      ]
+    },
+    {
+      "id": "admin-analysis-adopt",
+      "names": {
+        "zh": "採用機器結束時間",
+        "ja": "機械の終了時刻を採用",
+        "en": "adopt machine end time"
+      },
+      "steps": [
+        {
+          "goto": "/admin/demo"
+        },
+        {
+          "click": ".overview-open >> text=示範直播"
+        },
+        {
+          "click": "button[aria-label='編輯 深海少女']"
+        },
+        {
+          "expect": "button.admin-adopt-end"
+        },
+        {
+          "screenshot": "admin-analysis-adopt-before"
+        },
+        {
+          "click": "button.admin-adopt-end"
+        },
+        {
+          "expect": ".overview-song .overview-name",
+          "text": "12:33 – 16:52"
+        },
+        {
+          "screenshot": "admin-analysis-adopt"
+        }
+      ]
+    },
+    {
       "id": "admin-overview",
       "names": {
         "zh": "未發布歌曲總覽",
