@@ -194,6 +194,8 @@ export const adminCopy = {
   '未辨識的歌曲':['未特定の曲','Unidentified song'],
   '未能辨識歌名':['曲名を特定できません','Song title not identified'],
   '同名歌曲有多位歌手':['同名の曲に複数の歌手がいます','Several artists share this title'],
+  '曲目與開始時間取自一則觀眾留言，未經確認':['曲名と開始時刻は視聴者のコメント1件から取得・未確認','Title and start from one viewer comment; unconfirmed'],
+  '曲目與開始時間取自影片說明欄，未經確認':['曲名と開始時刻は動画の概要欄から取得・未確認','Title and start from the video description; unconfirmed'],
   '曲目與開始時間取自影片說明欄，結束時間為機器分析，未經確認':['曲名と開始時刻は動画の概要欄、終了時刻は機械解析・未確認','Title and start from the video description, end from machine analysis; unconfirmed'],
   '機器分析找不到這首歌，結束時間暫定為下一首開始':['機械解析でこの曲が見つかりません。終了時刻は仮に次の曲の開始です','Machine analysis found no segment for this song; the end is provisionally where the next song starts'],
   '說明欄與機器分析的開始時間相差超過 3 秒':['概要欄と機械解析の開始時刻が 3 秒以上ずれています','The description and machine analysis starts differ by more than 3 s'],

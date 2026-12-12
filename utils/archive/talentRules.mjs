@@ -2,7 +2,7 @@
 // public.archive_talents; the worker, the channel feed check and release checks share these.
 export const talentRules = {
   culua: { name: 'CULUA', channelId: 'UCn1Zf28m6WbhMDjMjdIjOIA', singing: title => title.includes('歌枠') },
-  neun: { name: 'NEUN', channelId: 'UCFWD2vvDJqjimIzhjEvogNQ', singing: title => /\[\s*SINGING\s*\]/i.test(title) },
+  neun: { name: 'NEUN', channelId: 'UCFWD2vvDJqjimIzhjEvogNQ', singing: title => /SINGING|歌枠|karaoke/i.test(title) },
   meda: { name: 'MEDA', channelId: 'UC0HX1e5jJnhN5Xn0epV2wzA', singing: title => title.includes('歌枠') },
 };
 

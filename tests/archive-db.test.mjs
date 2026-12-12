@@ -2,6 +2,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import { PGlite } from '@electric-sql/pglite';
+import { DESCRIPTION_ONLY_REASON, writtenSetlistCandidates } from '../utils/archive/analysis.mjs';
 
 let db;
 const owner='11111111-1111-4111-8111-111111111111',editor='22222222-2222-4222-8222-222222222222',stranger='33333333-3333-4333-8333-333333333333';
@@ -273,6 +274,18 @@ test('backfilled streams get comment candidates but never auto-publish; regular 
   await db.exec('reset role');
   assert.deepEqual((await db.query("select status from public.archive_candidates where video_id='BACKFILL001'")).rows.map(r=>r.status),['review']);
   assert.equal((await db.query("select count(*)::integer n from public.archive_performances where video_id='BACKFILL001'")).rows[0].n,0);
+  await db.exec("update public.archive_settings set auto_publish=false");
+});
+test('description-only candidates of a past stream are stored for review, with auto-publish on',async()=>{
+  await db.exec(`reset role;update public.archive_settings set dry_run_started_at=now()-interval '8 days',auto_publish=true;
+    insert into public.archive_streams(video_id,title,stream_date,duration,talent_id,listed) values('DESCRIBED01','歌枠','2025-01-03',3600,'meda',false);`);
+  const songs=[{number:1,name:'概要欄の曲',artist:'誰か',timestamp_seconds:60},{number:2,name:'二曲目',artist:'誰か',timestamp_seconds:300}];
+  const input=JSON.stringify(writtenSetlistCandidates(songs,[],[],3600,DESCRIPTION_ONLY_REASON));
+  await login('', 'service_role');
+  for(let run=0;run<2;run++)assert.equal((await db.query('select public.archive_apply_scan($1,$2::jsonb) n',['DESCRIBED01',input])).rows[0].n,0);
+  await db.exec('reset role');
+  assert.deepEqual((await db.query("select position,name,status from public.archive_candidates where video_id='DESCRIBED01' order by position")).rows,[{position:1,name:'概要欄の曲',status:'review'},{position:2,name:'二曲目',status:'review'}]);
+  assert.equal((await db.query("select count(*)::integer n from public.archive_performances where video_id='DESCRIBED01'")).rows[0].n,0);
   await db.exec("update public.archive_settings set auto_publish=false");
 });
 test('restoring a backup made before listed existed leaves listed null (visible)',async()=>{

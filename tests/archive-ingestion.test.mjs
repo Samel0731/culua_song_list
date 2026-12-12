@@ -127,6 +127,8 @@ test('each talent has its own singing-stream title rule; Shorts and premieres ar
   const neun='UCFWD2vvDJqjimIzhjEvogNQ',meda='UC0HX1e5jJnhN5Xn0epV2wzA',culua='UCn1Zf28m6WbhMDjMjdIjOIA';
   assert.equal(isSingingStream(video(neun,'[ SINGING ] 神にちわ～ [ NEUN ]'),'neun'),true);
   assert.equal(isSingingStream(video(neun,'[SINGING] レツゴー'),'neun'),true);
+  for(const title of ['LIVE999 ( piano ) = SINGING =','【 歌枠 / #karaoke 】残暑【 NEUN 】','【 #MELUNE1周年記念 】THX ≀ SINGING STREAM【 NEUN 】'])assert.equal(isSingingStream(video(neun,title),'neun'),true,title);
+  assert.equal(isSingingStream(video(neun,'LIVE999 ( リズム天国 ) = GAMING ='),'neun'),false);
   assert.equal(isSingingStream(video(neun,'此処 / のあ - Cover【NEUN / RK Music】'),'neun'),false,'covers are not streams');
   assert.equal(isSingingStream(video(meda,'【#歌枠】れべるあ～っぷ！！！【MEDA / RK Music】'),'meda'),true);
   assert.equal(isSingingStream(video(meda,'【#色づく夜の歌枠リレー】染脳！【MEDA / RK Music】'),'meda'),true);

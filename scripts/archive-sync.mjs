@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
-import { reconcileSetlists, parseSetlist } from '../utils/archive/ingestion.mjs';
+import { reconcileSetlists } from '../utils/archive/ingestion.mjs';
 import { youtubeClient, isoDuration, BudgetExceeded } from '../utils/archive/youtube.mjs';
 import { cleanupUploads } from '../utils/archive/storage.mjs';
-import { checkStreamVideo, isSingingStream, scanFailure, streamDate, freshScanState, pageScanState, failureState } from '../utils/archive/worker.mjs';
+import { checkStreamVideo, commentEvidence, isSingingStream, scanFailure, streamDate, freshScanState, pageScanState, failureState } from '../utils/archive/worker.mjs';
 import { talentById } from '../utils/archive/talentRules.mjs';
 
 const env=name=>{const value=process.env[name];if(!value)throw new Error(`Missing ${name}`);return value;};
@@ -52,14 +52,9 @@ async function scan(stream,catalog,aliases,channels) {
   }
   while(count<1000) {
     const page=await yt.get('commentThreads',{part:'snippet',videoId:stream.video_id,maxResults:100,textFormat:'plainText',order:'time',pageToken:cursor});
-    const comments=page.items.map(item=>({id:item.snippet.topLevelComment.id,...item.snippet.topLevelComment.snippet}));
-    const evidence=comments.filter(c=>c.authorChannelId?.value&&parseSetlist(c.textOriginal||c.textDisplay).length>=2).map(c=>({
-      video_id:stream.video_id,kind:'youtube',status:'ready',comment_id:c.id,author_id:c.authorChannelId.value,
-      source_url:`https://www.youtube.com/watch?v=${stream.video_id}&lc=${c.id}`,raw_text:c.textOriginal||c.textDisplay,
-      expires_at:new Date(Date.now()+30*86400000).toISOString(),scan_generation:generation,
-    }));
+    const evidence=commentEvidence(page.items,stream.video_id,generation,new Date());
     if(evidence.length)await result(db.from('archive_evidence').upsert(evidence,{onConflict:'video_id,comment_id'}));
-    count+=comments.length;cursor=page.nextPageToken||null;
+    count+=page.items.length;cursor=page.nextPageToken||null;
     const complete=!cursor;
     await result(db.from('archive_streams').update(pageScanState(cursor,count,clearRetry,new Date())).eq('video_id',stream.video_id));
     clearRetry=false;
