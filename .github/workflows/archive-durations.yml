@@ -1,0 +1,35 @@
+name: Read public video durations
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/duration-lookup]
+    paths:
+      - .github/workflows/archive-durations.yml
+      - scripts/archive-video-durations.mjs
+      - scripts/duration-video-ids.json
+      - utils/archive/videoDurations.mjs
+permissions:
+  contents: read
+concurrency:
+  group: archive-duration-lookup
+  cancel-in-progress: false
+jobs:
+  lookup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Read public metadata without database access
+        run: node scripts/archive-video-durations.mjs
+        env:
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: video-durations-${{ github.run_id }}
+          path: artifacts/video-durations/report.json
+          retention-days: 7
+          if-no-files-found: error

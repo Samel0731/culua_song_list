@@ -129,6 +129,14 @@ CLI restore 額外需要有效 `SUPABASE_OWNER_ACCESS_TOKEN` 及 publishable key
 
 ## 驗證與尚待完成
 
+### 2026-12-12 官方 API 補查影片長度
+
+- 新增獨立手動查詢流程 archive-durations.yml，首次推送 claude/duration-lookup 也會執行。只使用既有 YOUTUBE_API_KEY，沒有資料庫金鑰，不跑每日匯入、不掃留言、不發布歌曲。143 個待查影片 ID 隨查詢分支保存，主資料夾仍在 dev。
+- videos.list 每批最多 50 個 ID，每輪輸入上限 150 個，依序最多三次請求。任何 HTTP／網路錯誤立即停止，沒有自動重試。每批保存報表，無法取得或仍在直播的影片保持空白，金鑰與原始錯誤內容不輸出。報表由 Actions artifact 保存七天。
+- 五項新測試涵蓋分批、403／429 停止與進度、缺少／無效／直播中長度、不合法 ID 與金鑰遮蔽、錯誤影片 ID。npm run check 結束代碼 0，132 項測試全過，lint、TypeScript、build 與 diff 檢查通過，建置產物已還原。無介面變更，未重跑 UI 驗證。
+- Claude Code /code-review 嘗試回應 Not logged in，交叉審查尚未完成。此工作以 origin/main d5681a7 為起點，另帶入 PR 23 同樣的 Netlify production context 限制供查詢分支略過網站建置。
+
+
 ### 2026-12-03 批次排除重複候選（本機）
 
 - 起因：正式後台缺漏總覽 450 筆／487 個問題，多數為「演唱順序已被使用」。新增擁有者專用的重複候選預覽與逐筆排除，不需 migration。
