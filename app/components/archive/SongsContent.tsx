@@ -1,89 +1,53 @@
 'use client';
 
-import { useMemo, useState, useEffect, useRef } from 'react';
-import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
-import StreamSetlists from './StreamSetlists';
-import type { ChannelCheck } from '@/utils/contentTypes';
-import { experienceCopy } from '@/utils/archive/experienceCopy';
-import { Music, Search, SortAsc, SortDesc, User } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { Play } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageContext';
 import { usePlayer } from '@/context/PlayerContext';
+import { browseCopy, fill } from '@/utils/archive/browseCopy';
 import { searchSongs } from '@/utils/searchText';
+import { songIndexKey, songIndexKeys } from '@/utils/songIndex';
 import { songsBy, versionTalent } from '@/utils/talentScope';
 import { stageCopy } from '@/utils/stageCopy';
 import { jsonLd as serializeJsonLd } from '@/utils/seo';
+import type { GroupedSong } from '@/utils/dataProcessor';
+import SongVersions from './SongVersions';
 
-// 骨架屏組件
-const SongSkeleton = () => (
-  <div className="flex items-center justify-between p-3 rounded-lg border border-slate-700/50 bg-slate-800/30 mb-2">
-    <div className="flex-1 mr-2 space-y-2">
-      <div className="h-4 bg-slate-700 rounded w-1/3 animate-pulse"></div>
-      <div className="h-3 bg-slate-700/50 rounded w-1/4 animate-pulse"></div>
-    </div>
-    <div className="shrink-0">
-      <div className="h-5 w-8 bg-slate-700 rounded-full animate-pulse"></div>
-    </div>
-  </div>
-);
+const pageSize = 20;
+const latest = (song: GroupedSong) => song.versions[0]?.date || '';
+const sorts = {
+  count: (a: GroupedSong, b: GroupedSong) => b.versions.length - a.versions.length,
+  last: (a: GroupedSong, b: GroupedSong) => latest(b).localeCompare(latest(a)),
+  name: (a: GroupedSong, b: GroupedSong) => a.songName.localeCompare(b.songName, 'ja'),
+};
 
-// 音頻跳動條組件
-const AudioEqualizer = () => (
-  <div className="flex gap-0.5 items-end h-4 w-4 justify-center pb-1">
-    <div className="equalizer-bar"></div>
-    <div className="equalizer-bar"></div>
-    <div className="equalizer-bar"></div>
-  </div>
-);
-
-export default function SongsPage({ initialQuery = "", talent = 'all', channels }: { initialQuery?: string; talent?: string; channels?: ChannelCheck[] }) {
-  const { t, lang } = useLanguage();
-  const params = useSearchParams(); const c = experienceCopy[lang];
-  const streamView = params.get('view') === 'streams';
-  const { allSongs: everySong, loading, playSong, currentSong } = usePlayer();
+export default function SongsContent({ initialQuery = '', talent = 'all' }: { initialQuery?: string; talent?: string }) {
+  const { t, lang } = useLanguage(); const c = browseCopy[lang];
+  const { allSongs: everySong, playSong, currentSong, isPlaying } = usePlayer();
   const allSongs = useMemo(() => songsBy(everySong, talent), [everySong, talent]);
   const singers = talent !== 'all' ? talent : [...new Set(everySong.flatMap(s => s.versions.map(versionTalent)))].join('・') || 'CULUA';
 
   const [searchTerm, setSearchTerm] = useState(initialQuery);
-  const [sortBy, setSortBy] = useState<'name' | 'count'>('name');
-  const [visibleCount, setVisibleCount] = useState(20);
-  const loaderRef = useRef<HTMLDivElement>(null);
+  const [sortBy, setSortBy] = useState<keyof typeof sorts>('count');
+  const [heading, setHeading] = useState<string | null>(null);
+  const [visibleCount, setVisibleCount] = useState(pageSize);
+  const [picked, setPicked] = useState<string | null>(null);
+  const [open, setOpen] = useState(false);
 
   // The chosen sort orders songs within each match tier; the best matches stay on top.
-  const { items: filteredSongs, approximate } = useMemo(() => searchSongs([...allSongs].sort((a, b) =>
-    sortBy === 'name' ? a.songName.localeCompare(b.songName, 'ja') : b.versions.length - a.versions.length
-  ), searchTerm), [allSongs, searchTerm, sortBy]);
+  const { items, approximate } = useMemo(() => searchSongs([...allSongs].sort(sorts[sortBy]), searchTerm), [allSongs, searchTerm, sortBy]);
+  const songs = heading ? items.filter(s => songIndexKey(s.songName) === heading) : items;
+  const selected = allSongs.find(s => s.songName === picked) ?? songs[0];
+
   const changeSearch = (value: string) => {
-    setSearchTerm(value); setVisibleCount(20);
+    setSearchTerm(value); setHeading(null); setVisibleCount(pageSize);
     const next = new URLSearchParams(window.location.search);
     if (value.trim()) next.set('q', value); else next.delete('q');
     window.history.replaceState(null, '', `${window.location.pathname}${next.size ? `?${next}` : ''}`);
   };
+  const pick = (name: string) => { setOpen(picked !== name || !open); setPicked(name); };
+  const label = (key: string) => key === 'kanji' ? c.kanji : key === 'other' ? c.other : key;
 
-  useEffect(() => {
-    const observer = new IntersectionObserver((entries) => {
-      const target = entries[0];
-      if (target.isIntersecting) {
-        setVisibleCount((prev) => Math.min(prev + 20, filteredSongs.length));
-      }
-    }, {
-      root: null,
-      rootMargin: '100px',
-      threshold: 0.1,
-    });
-
-    if (loaderRef.current) {
-      observer.observe(loaderRef.current);
-    }
-
-    return () => {
-      observer.disconnect();
-    };
-  }, [filteredSongs.length]);
-
-  const displayedSongs = filteredSongs.slice(0, visibleCount);
-
-  // Schema.org JSON-LD 資料
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "ItemList",
@@ -104,104 +68,32 @@ export default function SongsPage({ initialQuery = "", talent = 'all', channels 
     }))
   };
 
-  return (
-    <div className="flex flex-col h-full w-full bg-slate-900 text-slate-100 overflow-hidden">
-
-      <nav className="stream-view-tabs" aria-label={c.streams}><Link href={talent === 'all' ? '/songs' : `/songs?talent=${encodeURIComponent(talent)}`} aria-current={!streamView ? 'page' : undefined}>{c.all}</Link><Link href={`/songs?view=streams${talent === 'all' ? '' : `&talent=${encodeURIComponent(talent)}`}`} aria-current={streamView ? 'page' : undefined}>{c.streams}</Link></nav>
-      {streamView && <StreamSetlists talent={talent} channels={channels}/>}
-      <div hidden={streamView} className="songs-all-content">
-      {/* 注入 JSON-LD */}
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
-      />
-
-      <div className="p-3 lg:p-4 border-b border-slate-800 bg-slate-950/50 backdrop-blur space-y-3 shrink-0 z-10">
-        <h1 className="flex items-center gap-3 text-3xl lg:text-4xl font-medium text-slate-100">
-          <Music className="w-6 h-6 text-purple-400" /> {t.nav_songs}
-        </h1>
-
-        <p className="text-xs text-slate-400 leading-relaxed">
-           {t.songs_authority_desc_prefix.replace('{talent}', singers)} <span className="text-slate-200 font-bold">{allSongs.length}</span> {t.songs_authority_desc_suffix.replace('{talent}', singers)}
-        </p>
-
-        <div className="flex gap-2">
-          <div className="relative flex-1">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" size={16} />
-            <input
-              aria-label={t.search_placeholder}
-              placeholder={t.search_placeholder}
-              className="w-full bg-slate-800 border border-slate-700 rounded-lg pl-9 pr-4 py-2 text-sm focus:outline-none focus:border-purple-500 transition-colors"
-              value={searchTerm}
-              type="search"
-              onChange={(e) => changeSearch(e.target.value)}
-            />
-          </div>
-
-          <button
-            onClick={() => { setSortBy(prev => prev === 'name' ? 'count' : 'name'); setVisibleCount(20); }}
-            className="flex items-center gap-2 px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-sm hover:bg-slate-700 transition-colors shrink-0 active:scale-95"
-            title={sortBy === 'name' ? t.sort_name : t.sort_count}
-          >
-            {sortBy === 'name' ? <SortAsc size={16} /> : <SortDesc size={16} />}
-            <span className="hidden sm:inline">{sortBy === 'name' ? t.sort_name : t.sort_count}</span>
-          </button>
-        </div>
-      </div>
-
-      {/* 列表內容區 */}
-      <div className="flex-1 w-full overflow-y-auto scrollbar-thin scrollbar-thumb-slate-700 p-2 lg:p-4">
-        {!loading && approximate && filteredSongs.length > 0 && <p role="status" className="text-xs text-slate-400 mb-2">{t.search_approximate}</p>}
-        {loading ? (
-           <div className="grid grid-cols-1 gap-2">
-             {[...Array(10)].map((_, i) => <SongSkeleton key={i} />)}
-           </div>
-        ) : displayedSongs.length > 0 ? (
-          <div className="grid grid-cols-1 gap-2">
-            {displayedSongs.map((song) => {
-              const isPlaying = currentSong?.songName === song.songName;
-              return (
-                <button
-                  key={song.songName}
-                  onClick={() => playSong(song)}
-                  className={`w-full text-left flex items-center justify-between p-3 rounded-lg cursor-pointer transition-all active:scale-95 border ${
-                    isPlaying
-                      ? 'bg-purple-600/20 border-purple-500/50'
-                      : 'bg-slate-800 border-slate-700 hover:bg-slate-750'
-                  }`}
-                >
-                  <div className="min-w-0 flex-1 mr-2">
-                    <div className={`font-bold truncate ${isPlaying ? 'text-purple-300' : 'text-slate-200'}`}>
-                      {song.songName}
-                    </div>
-                    <div className="text-xs text-slate-400 flex items-center gap-1">
-                      <User size={10} /> {song.artist}
-                    </div>
-                  </div>
-                  <div className="text-right shrink-0">
-                    {isPlaying ? (
-                      <AudioEqualizer />
-                    ) : (
-                      <span className="text-xs bg-slate-900 text-slate-400 px-2 py-1 rounded-full border border-slate-700">
-                        {song.versions.length}
-                      </span>
-                    )}
-                  </div>
-                </button>
-              );
-            })}
-
-            {visibleCount < filteredSongs.length && (
-               <div ref={loaderRef} className="py-4 flex justify-center w-full">
-                 <div className="w-6 h-6 border-2 border-slate-600 border-t-purple-500 rounded-full animate-spin" />
-               </div>
-            )}
-          </div>
-        ) : (
-          <div className="text-center text-slate-500 py-10">{allSongs.length ? t.no_results : everySong.length ? t.songs_talent_empty : stageCopy[lang].empty}</div>
-        )}
-      </div>
-      </div>
+  return <section className="song-finder">
+    <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }} />
+    <h1><label htmlFor="song-query">{fill(c.find, { n: allSongs.length })}</label></h1>
+    <input id="song-query" className="song-query" type="search" placeholder={c.ask} value={searchTerm} onChange={e => changeSearch(e.target.value)}/>
+    <div className="song-index" role="group" aria-label={c.index}>
+      <button aria-pressed={!heading} onClick={() => { setHeading(null); setVisibleCount(pageSize); }}>{c.every}</button>
+      {songIndexKeys.map(key => <button key={key} aria-pressed={heading === key} onClick={() => { setHeading(key); setVisibleCount(pageSize); }}>{label(key)}</button>)}
     </div>
-  );
+    <div className="song-browser">
+      <div>
+        <div className="song-bar"><p>{fill(c.found, { n: songs.length })}</p><div role="group" aria-label={c.order}>{(['count', 'last', 'name'] as const).map(key => <button key={key} aria-pressed={sortBy === key} onClick={() => { setSortBy(key); setVisibleCount(pageSize); }}>{c[key]}</button>)}</div></div>
+        {approximate && songs.length > 0 && <p role="status" className="subtle">{t.search_approximate}</p>}
+        {songs.length ? <ul className="song-rows">{songs.slice(0, visibleCount).map(song => {
+          const playing = currentSong?.songName === song.songName, isPicked = picked === song.songName;
+          return <li key={song.songName}>
+            <div className={`song-row ${playing ? 'playing' : ''} ${selected === song ? 'picked' : ''}`}>
+              <button aria-label={fill(c.play, { name: song.songName })} onClick={() => playSong(song)}>{playing ? <span className={`equalizer ${isPlaying ? 'playing' : ''}`} aria-hidden="true"><i/><i/><i/></span> : <Play size={16} fill="currentColor" aria-hidden="true"/>}</button>
+              <button className="song-pick" aria-expanded={isPicked && open} onClick={() => pick(song.songName)}><strong lang="ja">{song.songName}</strong><span lang="ja">{song.artist}</span><time>{latest(song)}</time><b>{fill(c.times, { n: song.versions.length })}</b></button>
+            </div>
+            {isPicked && open && <div className="song-inline"><SongVersions song={song}/></div>}
+          </li>;
+        })}</ul> : <p className="hub-empty">{allSongs.length ? t.no_results : everySong.length ? t.songs_talent_empty : stageCopy[lang].empty}</p>}
+        {visibleCount < songs.length && <button className="stage-button more-button" onClick={() => setVisibleCount(n => n + pageSize)}>{fill(c.more, { n: Math.min(pageSize, songs.length - visibleCount) })}</button>}
+        {allSongs.length > 0 && <p className="subtle">{t.songs_authority_desc_prefix.replace('{talent}', singers)} {allSongs.length} {t.songs_authority_desc_suffix.replace('{talent}', singers)}</p>}
+      </div>
+      {selected && <aside className="song-panel" aria-label={c.picked}><div key={selected.songName}><h2 lang="ja">{selected.songName}</h2><SongVersions song={selected}/></div></aside>}
+    </div>
+  </section>;
 }

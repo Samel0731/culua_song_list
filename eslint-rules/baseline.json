@@ -9,9 +9,6 @@
     "app/components/RightPanel.tsx",
     "app/components/ShareModal.tsx",
     "app/components/YouTubePlayer.tsx",
-    "app/components/archive/ArtistsContent.tsx",
-    "app/components/archive/SongsContent.tsx",
-    "app/components/archive/StatsContent.tsx",
     "app/components/archive/StreamSetlists.tsx",
     "app/focus/page.tsx",
     "context/LanguageContext.tsx"

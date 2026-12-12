@@ -30,6 +30,6 @@ test('setlist copy credits fans and admits gaps in every language', () => {
 });
 
 test('archive statistics describe counts, not the singer\'s feelings', () => {
-  const labels = ['stats_diversity_mainstay', 'stats_diversity_favorite', 'stats_diversity_occasional', 'stats_diversity_first', 'stats_bubble_legend_past'];
-  for (const lang of ['zh', 'ja', 'en']) for (const key of labels) assert.doesNotMatch(translations[lang][key], /本命|愛唱|初試|經典|推し|お気に入り|初挑戦|名曲|Mainstay|Favorite|First Try|Classic/, `${lang}.${key}`);
+  const { cohortCopy } = load('archive/cohortCopy');
+  for (const [lang, copy] of Object.entries(cohortCopy)) for (const [key, value] of Object.entries(copy)) assert.doesNotMatch(value, /本命|愛唱|初試|經典|推し|お気に入り|初挑戦|名曲|Mainstay|Favorite|First Try|Classic/, `${lang}.${key}`);
 });

@@ -1,15 +1,15 @@
 import type { Metadata, Viewport } from "next";
-import { Inter } from "next/font/google";
+import { Archivo } from "next/font/google";
 import "./globals.css";
 import { LanguageProvider } from "@/context/LanguageContext";
 import ClientLayout from "@/app/components/ClientLayout";
 import { fetchSongsServer } from "@/utils/fetchSongsServer";
 import { fetchHubContent } from '@/utils/fetchHubContent';
 
-const inter = Inter({ subsets: ["latin"] });
+const archivo = Archivo({ subsets: ["latin"], axes: ["wdth"] });
 
 export const viewport: Viewport = {
-  themeColor: "#0c0a11",
+  themeColor: "#0d0915",
   width: "device-width",
   initialScale: 1,
 };
@@ -112,7 +112,7 @@ export default async function RootLayout({
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
         />
       </head>
-      <body className={inter.className}>
+      <body className={archivo.className}>
         <LanguageProvider>
           <a href="#main-content" className="skip-link">Skip to content</a>
           <ClientLayout initialSongs={songs} initialOriginals={originals}>

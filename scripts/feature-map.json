@@ -23,7 +23,7 @@
           "state": "attached"
         },
         {
-          "expect": ".hub-hero h1.shimmer-text"
+          "expect": ".hub-hero h1"
         },
         {
           "expect": "link[rel=canonical]",
@@ -76,6 +76,23 @@
           "expect": "text=可能仍有缺漏"
         },
         {
+          "click": ".song-index button:has-text('漢字')"
+        },
+        {
+          "expect": ".song-index button[aria-pressed=true]",
+          "text": "漢字"
+        },
+        {
+          "click": ".song-rows > li:nth-child(2) .song-pick"
+        },
+        {
+          "expect": ".song-rows > li:nth-child(2) .song-pick[aria-expanded=true]"
+        },
+        {
+          "expect": ".song-versions ol button:visible",
+          "min": 1
+        },
+        {
           "screenshot": "songs-list"
         }
       ]
@@ -92,29 +109,29 @@
           "goto": "/songs?q=よるしか"
         },
         {
-          "expect": ".songs-all-content .grid > button",
+          "expect": ".song-rows > li",
           "text": "ヨルシカ"
         },
         {
-          "expect": ".songs-all-content [role=status]",
+          "expect": ".song-finder [role=status]",
           "state": "detached"
         },
         {
           "goto": "/songs?q=ＹＯＡＳＯＢＩ"
         },
         {
-          "expect": ".songs-all-content .grid > button",
+          "expect": ".song-rows > li",
           "text": "YOASOBI"
         },
         {
           "goto": "/songs?q=yoasbi"
         },
         {
-          "expect": ".songs-all-content [role=status]",
+          "expect": ".song-finder [role=status]",
           "text": "拼法相近"
         },
         {
-          "expect": ".songs-all-content .grid > button",
+          "expect": ".song-rows > li",
           "text": "YOASOBI"
         },
         {
@@ -142,11 +159,11 @@
           "min": 3
         },
         {
-          "expect": ".songs-all-content .grid > button",
+          "expect": ".song-rows > li",
           "min": 1
         },
         {
-          "select": ".archive-scope select",
+          "select": ".archive-head select",
           "value": "NEUN"
         },
         {
@@ -157,7 +174,7 @@
           "text": "NEUN：歌單尚未收錄"
         },
         {
-          "expect": ".songs-all-content .grid > button",
+          "expect": ".song-rows > li",
           "state": "detached"
         },
         {
@@ -175,6 +192,83 @@
         },
         {
           "screenshot": "songs-talent-streams"
+        }
+      ]
+    },
+    {
+      "id": "songs-stats",
+      "names": {
+        "zh": "演唱統計（各藝人並列與共同歌曲）",
+        "ja": "歌唱統計（タレント別と共通の曲）",
+        "en": "statistics by talent and shared songs"
+      },
+      "steps": [
+        {
+          "goto": "/songs?tab=stats"
+        },
+        {
+          "expect": ".lane-label",
+          "min": 3
+        },
+        {
+          "expect": ".cohort-lists > section",
+          "min": 3
+        },
+        {
+          "screenshot": "songs-stats"
+        },
+        {
+          "click": ".cohort-page .song-index button:nth-child(2)"
+        },
+        {
+          "expect": ".cohort-page .song-index button:nth-child(2)[aria-pressed=true]"
+        },
+        {
+          "click": ".cohort-lists .cohort-play"
+        },
+        {
+          "expect": ".player-track strong"
+        },
+        {
+          "screenshot": "songs-stats-year"
+        }
+      ]
+    },
+    {
+      "id": "songs-artists",
+      "names": {
+        "zh": "原唱歌手（各藝人唱過幾首）",
+        "ja": "原曲アーティスト（タレント別の曲数）",
+        "en": "original artists by talent"
+      },
+      "steps": [
+        {
+          "goto": "/songs?tab=artists"
+        },
+        {
+          "expect": ".artist-head button",
+          "min": 4
+        },
+        {
+          "expect": ".artist-row",
+          "min": 20
+        },
+        {
+          "click": ".artist-row:has-text('YOASOBI')"
+        },
+        {
+          "expect": ".artist-songs li",
+          "min": 3
+        },
+        {
+          "screenshot": "songs-artists"
+        },
+        {
+          "click": ".artist-songs .cohort-play"
+        },
+        {
+          "expect": ".player-track small",
+          "text": "YOASOBI"
         }
       ]
     },
@@ -201,7 +295,27 @@
           "state": "detached"
         },
         {
-          "expect": "section.stream-setlists >> text=官方頻道"
+          "expect": "section.stream-setlists .stream-rows > li"
+        },
+        {
+          "expect": ".stream-strip button",
+          "state": "attached"
+        },
+        {
+          "click": ".stream-months button:nth-child(3)"
+        },
+        {
+          "expect": ".stream-months button[aria-pressed=true]"
+        },
+        {
+          "expect": ".stream-rows > li",
+          "min": 1
+        },
+        {
+          "click": ".stream-rows > li:nth-child(2) button"
+        },
+        {
+          "expect": ".stream-rows > li:nth-child(2) button[aria-current=true]"
         },
         {
           "screenshot": "streams-view"

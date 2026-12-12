@@ -2,4 +2,4 @@
 import Link from 'next/link';
 import { useLanguage } from '@/context/LanguageContext';
 import { hubCopy } from '@/utils/hubCopy';
-export default function ErrorPage() { const { lang } = useLanguage(); const c = hubCopy[lang]; return <main className="hub-page"><h1>{c.archive}</h1><p className="hub-empty">{c.empty}</p><Link href="/songs">← {c.archive}</Link></main>; }
+export default function ErrorPage() { const { lang } = useLanguage(); const c = hubCopy[lang]; return <main className="hub-page"><div className="hub-page-heading"><h1>{c.archive}</h1></div><p className="hub-empty">{c.empty}</p><Link className="text-link" href="/songs">{c.archive}</Link></main>; }
