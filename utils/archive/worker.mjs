@@ -1,5 +1,15 @@
 import { talentById, minimumStreamSeconds } from './talentRules.mjs';
 import { isoDuration } from './youtube.mjs';
+import { parseSetlist } from './ingestion.mjs';
+
+/** Evidence rows for the comments on one commentThreads page that carry a setlist. */
+export function commentEvidence(items, videoId, generation, now) {
+  return items.map(item => ({ id: item.snippet.topLevelComment.id, ...item.snippet.topLevelComment.snippet }))
+    .filter(c => c.authorChannelId?.value && parseSetlist(c.textOriginal || c.textDisplay).length >= 2)
+    .map(c => ({ video_id: videoId, kind: 'youtube', status: 'ready', comment_id: c.id, author_id: c.authorChannelId.value,
+      source_url: `https://www.youtube.com/watch?v=${videoId}&lc=${c.id}`, raw_text: c.textOriginal || c.textDisplay,
+      expires_at: new Date(now.getTime() + 30 * 86400000).toISOString(), scan_generation: generation }));
+}
 
 /** A stream the worker cannot scan; `retry` says whether a later run may succeed on its own. */
 export class StreamProblem extends Error {

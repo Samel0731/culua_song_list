@@ -13,9 +13,10 @@ test('backfillBacklog counts backfilled streams by bucket; capped and finished s
     hidden({scan_status:'error'}),
     hidden({scan_cursor:'next',scan_count:1000}),
     hidden({scan_complete:true,scan_status:'ready',scan_count:120}),
+    hidden({scan_status:'ready'}),
     {listed:true,retry_requested:true},{listed:null,retry_requested:true},
   ];
-  assert.deepEqual(backfillBacklog(streams),{waiting:2,commentsDisabled:1,stopped:1,total:6});
+  assert.deepEqual(backfillBacklog(streams),{waiting:2,commentsDisabled:1,stopped:1,total:7});
   assert.deepEqual(backfillBacklog([]),{waiting:0,commentsDisabled:0,stopped:0,total:0});
 });
 

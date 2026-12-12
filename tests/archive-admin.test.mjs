@@ -150,11 +150,12 @@ test('an adopted end time and an unidentified machine song are shown in the over
  }finally{await app.close();}
 });
 test('hidden backfilled streams are not listed as streams without songs',async()=>{
- const data=dashboard('editor');data.streams.push({...data.streams[0],video_id:'hidden00001',title:'補抓',listed:false},{...data.streams[0],video_id:'visible0001',title:'空場',listed:true});
+ const data=dashboard('editor');data.streams.push({...data.streams[0],video_id:'hidden00001',title:'補抓',listed:false},{...data.streams[0],video_id:'visible0001',title:'空場',listed:true},{...data.streams[0],video_id:'nosetlist01',title:'沒有歌單的舊直播',listed:false,scan_status:'no_setlist'});
  const app=await mount({authenticated:true,allowed:true},'editor',data);
  try{
   await act(async()=>[...document.querySelectorAll('.overview-filters button')].find(b=>b.textContent.startsWith('還沒有歌')).click());
   assert.ok(row('空場'));assert.equal(row('補抓'),undefined);
+  assert.ok(row('沒有歌單的舊直播'),'searched without a setlist: waiting for a person to fill in');
   await act(async()=>[...document.querySelectorAll('.overview-filters button')].find(b=>b.textContent.startsWith('全部直播')).click());
   assert.ok(row('補抓'),'still reachable from all streams');
  }finally{await app.close();}

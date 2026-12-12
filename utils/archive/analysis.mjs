@@ -12,7 +12,8 @@ export function backfillBacklog(streams) {
     const capped = (s.scan_count ?? 0) >= 1000;
     if (s.retry_requested || (s.scan_cursor && !capped)) counts.waiting++;
     else if (s.scan_status === 'comments_disabled') counts.commentsDisabled++;
-    else if (!s.scan_complete && !capped) counts.stopped++;
+    // ready without a comment scan: the setlist came from the description.
+    else if (!s.scan_complete && !capped && s.scan_status !== 'ready') counts.stopped++;
   }
   return counts;
 }
@@ -190,6 +191,18 @@ export function descriptionCandidates(result, songs, catalog, aliases, duration)
     if (!target.reasons.includes(reason)) target.reasons.push(reason);
   });
   return candidates;
+}
+
+export const DESCRIPTION_ONLY_REASON = '曲目與開始時間取自影片說明欄，未經確認';
+export const COMMENT_ONLY_REASON = '曲目與開始時間取自一則觀眾留言，未經確認';
+export const TIME_REASON = '時間超出影片或長度未知';
+
+/** Review candidates for archive_apply_scan from one written setlist alone, with no machine analysis and no end times. */
+export function writtenSetlistCandidates(songs, catalog, aliases, duration, source) {
+  return descriptionCandidates({ segments: [] }, songs, catalog, aliases, duration).map(({ name, artist, song_id, timestamp_seconds, reasons }, i) => ({
+    position: i + 1, name, artist, song_id, timestamp_seconds, auto_publish: false, votes: [],
+    reasons: [source, ...reasons.filter(r => r !== DESCRIPTION_REASON && r !== NO_SEGMENT_REASON), ...(timestamp_seconds >= duration ? [TIME_REASON] : [])],
+  }));
 }
 
 /** The result as stored in media evidence: the per-second score curves stay on the owner's PC. */
