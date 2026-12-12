@@ -203,7 +203,7 @@ CLI restore 額外需要有效 `SUPABASE_OWNER_ACCESS_TOKEN` 及 publishable key
 - 標題不符規則的長直播存檔 MEDA 59、NEUN 65，多為遊戲與雜談，也包含演唱會與少數歌回（例如「#アコースティックに溺れる」「#魂ふるわす弾き語りリレー」），未收錄，需人工判斷。
 - Codex 兩輪審查後修正確認的問題；未處理的是中斷重跑時可能留下多餘待審項目（極少見，僅待審）。Codex 設定的預設模型不支援目前帳號，改以 `-m gpt-6.2-sol` 單次執行。
 - `npm run check` 通過（182 項）；3100 正式建置的 `admin-overview`、`admin-bulk-reject`、`admin-demo` 與手機 `admin-overview` 通過，只用展示資料。未以正式帳號登入後台查看這批資料。
-- 正式站唯讀檢查通過：直播 888 場列表可見（`/api/archive/streams` 的快取當時尚未含最後一批）、歌曲數不變、最大頁面 1.51 MB。
+- 正式站唯讀檢查通過：直播列表 1,218 場（既有 429 + 補登 789）、歌曲數不變、最大頁面 1.51 MB。
 
 ### 2026-12-12 MEDA 補匯入與本機分析接到新後台（`claude/meda-integration`）
 
