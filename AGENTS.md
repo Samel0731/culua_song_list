@@ -54,6 +54,8 @@ Record only checks actually performed in PRODUCT_SETUP.md. Dates and prior deplo
 
 ## Agent collaboration
 
+`dev` is the integration branch: start work from it, branch larger features off it and merge them back into it. `main` deploys production and spends Netlify credits, so never push to it or merge into it without the owner's explicit instruction for that release.
+
 Claude Code and Codex share this file. Both run the same hooks (`.claude/settings.json`, `.codex/hooks.json` → `scripts/hooks/`): ESLint on every edited file, `tsc` plus architecture tests before a turn ends. Keep both hook files pointing at the same scripts; Codex must re-trust `.codex/hooks.json` in `/hooks` after it changes.
 
 - Author ≠ reviewer. Before committing, a change written by one agent is reviewed by the other: Claude-authored → `npm run review:codex` (report in `artifacts/review/`); Codex-authored → Claude Code `/code-review`.

@@ -133,6 +133,12 @@ CLI restore 額外需要有效 `SUPABASE_OWNER_ACCESS_TOKEN` 及 publishable key
 
 ## 驗證與尚待完成
 
+### 2026-12-12 dev 作為整合分支
+
+- Netlify 免費額度已到，站長決定先在 `dev` 開發，額度恢復後再合併 `main`。`dev` 加入「批次排除非歌曲片段」並合併 `claude/duration-lookup`；後者的 workflow 移除分支推送觸發，只留手動執行。MEDA 補匯入與早期歌詞草稿未納入。
+- 批次排除由 Codex 撰寫，Claude 審查後未發現需修正的問題，並補上 `admin-exclude-segments` 驗證項目。只在展示後台操作，未用正式資料試過。
+- 合併後 `npm run check` 通過（148 項測試），3100 正式建置的 admin-demo、admin-bulk-reject、admin-exclude-segments、admin-overview 桌機與手機各 4/4 通過。`npm run review:codex` 因 CLI 設定的模型不支援目前的 ChatGPT 帳號而未產生審查，分支規則與合併衝突處理尚未經 Codex 審查。
+
 ### 2026-12-12 全站改版與歌回資料庫重做（本機）
 
 - 本機整合到 dev。A 全站改版先保存為 cc9d839，再以 --no-ff 依序合併 C（fbad2c2，Netlify 僅 production context 建置）與 B（3ec6a37，新工作台）。main 保留 d5681a7，未推送、合併 PR 或部署，未納入另外兩個草稿分支。
@@ -172,6 +178,17 @@ CLI restore 額外需要有效 `SUPABASE_OWNER_ACCESS_TOKEN` 及 publishable key
 - Codex 審查提出一項：仍有未公開演唱時標題誤稱全部發布，已修並加測試。
 - 視覺檢查後修正：確認視窗置中並列出每首歌名；匯入逾 48 小時未成功時在總覽上方提醒；工作台的問題清單預設收合；補上展開箭頭、不可選的核取方塊樣式、44px 觸控範圍、對比與手機頁首。`npm run check` 通過（132 項），`drive.mjs admin-overview admin-bulk-reject admin-demo` 與 `admin-overview --mobile` 通過並看過截圖；另以 30 格歌單、80 行以上的確認清單及日英手機版面檢查。此修正與後續重新設計一併送 Codex 審查。
 - 尚未以正式資料操作，尚未合併或部署。
+
+### 2026-12-12 官方 API 補查影片長度
+
+- 已執行 GitHub Actions 48952999614，143 支影片共三次官方 API 請求，124 筆取得長度、19 筆未回傳，沒有遇到限流或自動重試。核對長度均大於已儲存歌單最後時間後，以 Supabase connector 填入 124 筆仍空白且版本相同的紀錄。
+- 寫入識別碼 e8c419e7-bd4a-4d6d-83bc-17296757a973，修改紀錄保留來源、前後資料與版本。資料庫查回 124 筆修改紀錄，無錯誤更新或額外欄位變動，缺長度剩 19 筆；沒有發布歌曲。GitHub deployments 查詢該提交為零。主資料夾仍為 dev 5ab0e0e 且乾淨。
+
+- 新增獨立手動查詢流程 archive-durations.yml，首次推送 claude/duration-lookup 也會執行（併入 dev 時已移除此觸發）。只使用既有 YOUTUBE_API_KEY，沒有資料庫金鑰，不跑每日匯入、不掃留言、不發布歌曲。143 個待查影片 ID 隨查詢分支保存，主資料夾仍在 dev。
+- videos.list 每批最多 50 個 ID，每輪輸入上限 150 個，依序最多三次請求。任何 HTTP／網路錯誤立即停止，沒有自動重試。每批保存報表，無法取得或仍在直播的影片保持空白，金鑰與原始錯誤內容不輸出。報表由 Actions artifact 保存七天。
+- 五項新測試涵蓋分批、403／429 停止與進度、缺少／無效／直播中長度、不合法 ID 與金鑰遮蔽、錯誤影片 ID。npm run check 結束代碼 0，132 項測試全過，lint、TypeScript、build 與 diff 檢查通過，建置產物已還原。無介面變更，未重跑 UI 驗證。
+- Claude Code /code-review 嘗試回應 Not logged in，交叉審查尚未完成。此工作以 origin/main d5681a7 為起點，另帶入 PR 23 同樣的 Netlify production context 限制供查詢分支略過網站建置。
+
 
 ### 2026-12-03 批次排除重複候選（本機）
 
@@ -379,5 +396,5 @@ CLI restore 額外需要有效 `SUPABASE_OWNER_ACCESS_TOKEN` 及 publishable key
 - 依使用者決定加入繁中／日文／英文測試版標示，取代頁首 VIRTUAL CONCERT 小字，不擴大標題區；自動攝影預設關閉。未部署或合併。
 - 發布驗收已確認 Chrome 375px 無水平溢出、普通原片 320×202、劇院備援 202×202、Escape 返回入口焦點及唯一 widget2。匯出檔已實際下載；匯入重開、完整六曲不間斷實播與實體手機驗收尚未完成。使用者選擇桌機優先測試版，不將這些項目記為通過。
 - 已讀取 [RK Music 官方二創規範](https://rkmusic.jp/guideline/)（2026-10-31）：個人非營利創作須遵守規範，避免官方誤認、註冊商標及第三方權利侵害；該規範不代表第三方素材或所有音樂用途均獲授權。保留現有來源及非官方聲明，未代為聯繫或取得個別授權。
-- 發布流程：只有 `main` 會部署網站，PR 與其他分支由 `netlify.toml` 略過，且 `verify` 通過才能合併。先在本機正式 build（`npx next start -p 3100`）檢查播放器、開始播放、下一首、最後停止、JSON 還原與 PWA 更新，再核對 CI／部署連動後合併；保留上一版本可回退。正式上線後執行 verify-site／verify-release，另確認播放器與網站前後台可用；不重跑 migration、worker 或正式資料寫入。
+- 發布流程：日常開發先併入 `dev` 並推送，累積後由站長決定發布時，才開一個 `dev` → `main` 的 PR，以 merge commit 合併，只部署一次，再把 `dev` 快轉到 `main`。只有 `main` 會部署網站，含 `netlify.toml` 的其他分支會略過建置，且 `verify` 通過才能合併。分支不隔離資料庫，從 `dev` 登入正式後台仍會寫入正式資料。先在本機正式 build（`npx next start -p 3100`）檢查播放器、開始播放、下一首、最後停止、JSON 還原與 PWA 更新，再核對 CI／部署連動後合併；保留上一版本可回退。正式上線後執行 verify-site／verify-release，另確認播放器與網站前後台可用；不重跑 migration、worker 或正式資料寫入。
 - 本輪 88 項測試、lint、TypeScript、build、git diff --check 及 `verify-site.mjs http://localhost:3014` 通過；HTTP 讀回確認頁首含「桌機優先測試版」。未將 HTTP 檢查當作手機或完整實播驗收。
