@@ -335,5 +335,5 @@ CLI restore 額外需要有效 `SUPABASE_OWNER_ACCESS_TOKEN` 及 publishable key
 - 依使用者決定加入繁中／日文／英文測試版標示，取代頁首 VIRTUAL CONCERT 小字，不擴大標題區；自動攝影預設關閉。未部署或合併。
 - 發布驗收已確認 Chrome 375px 無水平溢出、普通原片 320×202、劇院備援 202×202、Escape 返回入口焦點及唯一 widget2。匯出檔已實際下載；匯入重開、完整六曲不間斷實播與實體手機驗收尚未完成。使用者選擇桌機優先測試版，不將這些項目記為通過。
 - 已讀取 [RK Music 官方二創規範](https://rkmusic.jp/guideline/)（2026-10-31）：個人非營利創作須遵守規範，避免官方誤認、註冊商標及第三方權利侵害；該規範不代表第三方素材或所有音樂用途均獲授權。保留現有來源及非官方聲明，未代為聯繫或取得個別授權。
-- 發布流程：先使用預覽網址檢查 HTTPS 的播放器、開始播放、下一首、最後停止、JSON 還原與 PWA 更新，再核對 CI／部署連動後合併；保留上一版本可回退。正式上線後執行 verify-site／verify-release，另確認播放器與網站前後台可用；不重跑 migration、worker 或正式資料寫入。
+- 發布流程：只有 `main` 會部署網站，PR 與其他分支由 `netlify.toml` 略過，且 `verify` 通過才能合併。先在本機正式 build（`npx next start -p 3100`）檢查播放器、開始播放、下一首、最後停止、JSON 還原與 PWA 更新，再核對 CI／部署連動後合併；保留上一版本可回退。正式上線後執行 verify-site／verify-release，另確認播放器與網站前後台可用；不重跑 migration、worker 或正式資料寫入。
 - 本輪 88 項測試、lint、TypeScript、build、git diff --check 及 `verify-site.mjs http://localhost:3014` 通過；HTTP 讀回確認頁首含「桌機優先測試版」。未將 HTTP 檢查當作手機或完整實播驗收。
