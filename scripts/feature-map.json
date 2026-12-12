@@ -850,17 +850,7 @@
           "goto": "/admin/demo"
         },
         {
-          "expect": "h1"
-        },
-        {
-          "expect": "section.admin-import-status",
-          "text": "每日匯入"
-        },
-        {
-          "click": "button.admin-primary >> text=開始整理直播"
-        },
-        {
-          "expect": "select[name=talent]",
+          "expect": "h1",
           "state": "attached"
         },
         {
@@ -871,23 +861,55 @@
           "value": "owner"
         },
         {
-          "click": "button.admin-menu:visible, #admin-navigation button:has-text(\"管理\"):visible"
+          "click": ".overview-actions button >> text=新增直播"
         },
         {
-          "click": "#admin-navigation button:has-text(\"管理\"):visible"
+          "expect": "select[name=talent]"
         },
         {
-          "click": ".admin-tabs button >> text=收錄對象"
+          "screenshot": "admin-demo-new-stream"
         },
         {
-          "expect": "main",
+          "click": "#admin-navigation button >> text=歌曲"
+        },
+        {
+          "expect": ".admin-row-open",
+          "text": "深海少女"
+        },
+        {
+          "click": ".admin-row-open >> text=深海少女"
+        },
+        {
+          "expect": ".admin-row-body input[name=artist]"
+        },
+        {
+          "screenshot": "admin-demo-songs"
+        },
+        {
+          "click": "#admin-navigation button >> text=設定"
+        },
+        {
+          "expect": ".admin-rows",
+          "text": "每日匯入"
+        },
+        {
+          "screenshot": "admin-demo"
+        },
+        {
+          "click": ".admin-row-open >> text=每日匯入"
+        },
+        {
+          "expect": "section.admin-import-status"
+        },
+        {
+          "click": ".admin-row-open >> text=收錄對象"
+        },
+        {
+          "expect": ".admin-row-body",
           "text": "尚未收錄"
         },
         {
           "screenshot": "admin-demo-talents"
-        },
-        {
-          "screenshot": "admin-demo"
         }
       ]
     },
@@ -903,7 +925,8 @@
           "goto": "/admin/demo"
         },
         {
-          "expect": "h1"
+          "expect": "h1",
+          "state": "attached"
         },
         {
           "click": "details.admin-demo-controls > summary"
@@ -938,10 +961,101 @@
         },
         {
           "expect": "section.admin-batch",
-          "text": "目前沒有可批次排除的重複候選"
+          "text": "重複候選已清完"
         },
         {
           "screenshot": "admin-bulk-reject"
+        }
+      ]
+    },
+    {
+      "id": "admin-overview",
+      "names": {
+        "zh": "未發布歌曲總覽",
+        "ja": "未公開の曲の一覧",
+        "en": "unpublished songs overview"
+      },
+      "steps": [
+        {
+          "goto": "/admin/demo"
+        },
+        {
+          "expect": ".admin-import-alert button"
+        },
+        {
+          "expect": ".admin-overview h2",
+          "text": "未發布"
+        },
+        {
+          "screenshot": "admin-overview"
+        },
+        {
+          "click": ".overview-open >> text=重複候選示範"
+        },
+        {
+          "expect": ".stream-details",
+          "text": "已發布的歌"
+        },
+        {
+          "click": "button[aria-label='修正 ワールドイズマイン']"
+        },
+        {
+          "expect": ".overview-form input[name=time]"
+        },
+        {
+          "screenshot": "admin-overview-open"
+        },
+        {
+          "click": "button[aria-label='收起 ワールドイズマイン']"
+        },
+        {
+          "click": ".stream-fold > summary >> text=已發布的歌"
+        },
+        {
+          "click": ".stream-fold .admin-song-item > summary"
+        },
+        {
+          "expect": ".stream-fold input[name=published]"
+        },
+        {
+          "screenshot": "admin-overview-details"
+        },
+        {
+          "expect": ".overview-song",
+          "text": "メルト"
+        },
+        {
+          "click": ".admin-overview button >> text=選取可發布的 2 首"
+        },
+        {
+          "screenshot": "admin-overview-selected"
+        },
+        {
+          "click": ".overview-bar button >> text=檢查並發布"
+        },
+        {
+          "expect": "dialog",
+          "text": "メルト"
+        },
+        {
+          "screenshot": "admin-overview-confirm"
+        },
+        {
+          "click": "dialog button >> text=發布 2 首"
+        },
+        {
+          "expect": ".overview-outcome",
+          "text": "已發布 2 首"
+        },
+        {
+          "screenshot": "admin-overview-published"
+        },
+        {
+          "click": ".overview-filters button >> text=全部直播"
+        },
+        {
+          "expect": ".overview-stream",
+          "min": 3
         }
       ]
     }
