@@ -187,8 +187,9 @@ CLI restore 額外需要有效 `SUPABASE_OWNER_ACCESS_TOKEN` 及 publishable key
 ### 2026-12-12 MEDA 補匯入與本機分析接到新後台（`claude/meda-integration`）
 
 - 從 `dev` 開分支並合併 `claude/infallible-northcutt-ebf5b0`。補抓進度移到直播總覽上方；「採用結束時間」移到每首歌的修正表單，採用後總覽顯示起訖時間；「還沒有歌」不列出尚未公開的補抓直播，從「全部直播」仍可找到。
-- 以公開金鑰唯讀查詢正式資料庫：`archive_streams.listed`、`archive_candidates.end_seconds`、`archive_evidence.segments` 都不存在，兩個 migration 尚未套用。套用前不併入 `dev`，否則連正式資料的後台總覽與公開歌單讀取會失敗。
-- 沒有套用 migration、補抓、執行分析或 submit。
+- 2026-12-13 站長在 SQL Editor 依序套用 `20261205000000` 與 `20261206000000`。套用前後唯讀檢查一致：直播 429、候選 271、來源 9、演唱 3,235；三個新欄位、兩個函式修改與分析函式都存在，現有直播全部維持公開。套用前的加密備份為 Actions 48987179932 的 artifact。尚未以 `supabase migration repair` 記錄這兩個版本。
+- 舊直播補抓仍須等此版本發布到 `main`。
+- 沒有補抓、執行分析或 submit。
 - `npm run check` 通過（173 項測試），`scripts/analysis` 的 13 項 Python 測試通過；3100 正式建置的 `verify:ui` 桌機與手機各 26/26 通過，已看過新畫面截圖。只用展示資料。Codex 審查因 CLI 模型設定不支援目前帳號而未產生，合併處理尚未經另一個 AI 審查。
 
 ### 2026-12-12 dev 作為整合分支
