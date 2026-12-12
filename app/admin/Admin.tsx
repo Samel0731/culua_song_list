@@ -1,34 +1,33 @@
 'use client';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { browserClient } from '@/utils/archive/supabaseBrowser';
 import { boundedFetch, adminErrorMessage } from '@/utils/archive/adminRequest.mjs';
 import type { Dashboard, Stream, Talent } from '@/utils/archive/types';
-import { videoIdFromUrl } from '@/utils/archive/ingestion.mjs';
-import { useLanguage } from '@/context/LanguageContext';
-import { CandidateForm, SongManager, PerformanceForm, ImageImport, Migration, Management } from './forms';
-import { Comparison, ConfirmDialog, DraftContext, DraftForm, Status, Technical, OcrRows, readResponse, useAdminCopy, usePinned, values, timestamp, type Command, type Run } from './ui';
+import { parseTimestamp, videoIdFromUrl } from '@/utils/archive/ingestion.mjs';
+import { CandidateForm, SongManager, ImageImport } from './forms';
+import { Comparison, ConfirmDialog, DraftContext, DraftForm, Technical, OcrRows, readResponse, useAdminCopy, usePinned, values, timestamp, type Command, type Run } from './ui';
 import { adminCopy, type CopyKey } from './copy';
 import { demoDashboard, demoCommand } from './demoData';
-import QualityPanel from './QualityPanel';
-import ImportStatus from './ImportStatus';
+import QualityPanel, { Duplicates, type BatchOutcome } from './QualityPanel';
+import Overview, { overviewCopy, type Publishing } from './Overview';
+import { ImportAlert } from './ImportStatus';
+import StreamDetails from './StreamDetails';
+import Settings, { type SettingKey } from './Settings';
 import SavedResult, { type SavedRecord } from './SavedResult';
 import { experienceCopy } from '@/utils/archive/experienceCopy';
 import { projectStreams } from '@/utils/archive/publicStreams';
-import { inspectQuality, type DuplicateCandidate, type QualityIssue, type QualityReport } from '@/utils/archive/quality';
-import type { BatchOutcome } from './QualityPanel';
+import { inspectQuality, publishable, type DuplicateCandidate, type QualityReport } from '@/utils/archive/quality';
 import './admin.css';
 
 type Failure = Error & { current?: Record<string, unknown>; status?: number; uncertain?: boolean; requestId?: string };
-type Section = 'home' | 'streams' | 'songs' | 'management';
-const sections: [Section, CopyKey][] = [['home', '工作台'], ['streams', '直播歌單'], ['songs', '歌曲資料'], ['management', '管理']];
-const management: [string, CopyKey][] = [['unavailable', '舊資料待補'], ['history', '修改歷史'], ['jobs', '工作狀態'], ['migration', '匯出與匯入'], ['talents', '收錄對象'], ['members', '成員']];
+type Section = 'streams' | 'songs' | 'settings';
+const sections: [Section, CopyKey][] = [['streams', '直播'], ['songs', '歌曲庫'], ['settings', '設定']];
 // Streams saved before talents existed belong to CULUA.
 const onlyCulua: Talent[] = [{ id: 'culua', name: 'CULUA', channel_id: '', activation_at: null, coverage_since: null, version: 1 }];
 const sensitive: Record<string, CopyKey> = { candidate_reject: '排除此候選', alias_add: '核准別名', alias_revoke: '撤銷別名核准', member_revoke: '撤銷存取', revision_restore: '還原修改前內容', enable_auto_publish: '自動更新', talent_activate: '從現在開始收錄' };
 
 export default function Admin({ authenticated, allowed, demo = false, configured = true }: { authenticated: boolean; allowed: boolean; demo?: boolean; configured?: boolean }) {
   const { t, known, lang } = useAdminCopy();
-  const { setLang } = useLanguage();
   const c = experienceCopy[lang];
   const [result, setResult] = useState<SavedRecord | null>(null);
   const [targetSong, setTargetSong] = useState('');
@@ -37,17 +36,16 @@ export default function Admin({ authenticated, allowed, demo = false, configured
   const receipt = useRef<unknown>(null);
   const demoFailure = useRef(false);
   const writeForm = useRef<HTMLFormElement | null>(null);
-  const [focusRequest, setFocusRequest] = useState<{ id: string } | null>(null);
-  const focused = useRef<object | null>(null);
   const [data, setData] = useState<Dashboard | null>(demo ? demoDashboard() : null);
   const sample = useRef<Dashboard | null>(demo ? demoDashboard() : null);
   const heading = useRef<HTMLHeadingElement>(null);
-  const lastSection = useRef<Section>('home');
-  const [video, setVideo] = useState(''), [section, setSection] = useState<Section>('home'), [step, setStep] = useState(0), [tab, setTab] = useState('unavailable');
-  const [search, setSearch] = useState(''), [songSearch, setSongSearch] = useState(''), [filter, setFilter] = useState('review'), [mobileNav, setMobileNav] = useState(false);
+  const lastSection = useRef<Section>('streams');
+  const [video, setVideo] = useState(''), [expanded, setExpanded] = useState(false), [adding, setAdding] = useState(false), [section, setSection] = useState<Section>('streams'), [tab, setTab] = useState<SettingKey | ''>('');
+  // The stream whose complete rows are in data; before that, data holds at most a truncated sample of them.
+  const [loaded, setLoaded] = useState(''), [reloads, setReloads] = useState(0);
   const [busy, setBusy] = useState(false), [message, setMessage] = useState(''), [error, setError] = useState('');
   const [pending, setPending] = useState<string | null>(null), [conflict, setConflict] = useState<{ draft: Record<string, unknown>; current: Record<string, unknown> } | null>(null);
-  const [confirmation, setConfirmation] = useState<{ title: CopyKey; detail: string; resolve: (value: boolean) => void } | null>(null);
+  const [confirmation, setConfirmation] = useState<{ title: CopyKey; detail: string; action?: string; resolve: (value: boolean) => void } | null>(null);
   const [batch, setBatch] = useState<BatchOutcome | null>(null);
   const [saved, setSaved] = useState(0), [dirtyIds, setDirtyIds] = useState<Set<string>>(new Set()), [newEpoch, setNewEpoch] = useState(0);
   const dirtyRef = useRef(new Set<string>()), submitted = useRef<HTMLFormElement | null>(null), sequence = useRef(0), lock = useRef(false);
@@ -63,15 +61,17 @@ export default function Admin({ authenticated, allowed, demo = false, configured
   const leave = () => dirtyRef.current.size === 0 || window.confirm(t('尚未儲存。離開會捨棄修改，確定離開？'));
   useEffect(() => {
     const before = (event: BeforeUnloadEvent) => { if (dirtyRef.current.size) { event.preventDefault(); event.returnValue = ''; } };
-    const navigation = (event: MouseEvent) => { const link = (event.target as HTMLElement).closest('a[href]'); if (link && !link.hasAttribute('download') && link.getAttribute('target') !== '_blank' && dirtyRef.current.size && !window.confirm(t('尚未儲存。離開會捨棄修改，確定離開？'))) event.preventDefault(); };
+    const navigation = (event: MouseEvent) => { const link = (event.target as HTMLElement).closest('a[href]'); if (link && !link.getAttribute('href')!.startsWith('#') && !link.hasAttribute('download') && link.getAttribute('target') !== '_blank' && dirtyRef.current.size && !window.confirm(t('尚未儲存。離開會捨棄修改，確定離開？'))) event.preventDefault(); };
     window.addEventListener('beforeunload', before); document.addEventListener('click', navigation, true);
     return () => { window.removeEventListener('beforeunload', before); document.removeEventListener('click', navigation, true); };
   }, [lang, t]);
   const load = useCallback(async (targetVideo?: string) => {
     if (demoFailure.current) { demoFailure.current = false; throw new Error('Reload unavailable'); }
-    const current = ++sequence.current;
-    const fresh = demo ? structuredClone(sample.current!) : await readResponse(await boundedFetch(`/api/admin${(targetVideo || video) ? `?video=${targetVideo || video}` : ''}`, { cache: 'no-store' }));
-    if (current === sequence.current) setData((previous: Dashboard | null) => {
+    const current = ++sequence.current, target = targetVideo || video;
+    const fresh = demo ? structuredClone(sample.current!) : await readResponse(await boundedFetch(`/api/admin${target ? `?video=${target}` : ''}`, { cache: 'no-store' }));
+    if (current !== sequence.current) return;
+    setLoaded(target);
+    setData((previous: Dashboard | null) => {
       if (!previous) return fresh;
       for (const table of ['candidates', 'performances', 'songs', 'streams'] as const) {
         const rows = fresh[table] as { id?: string; video_id?: string }[];
@@ -88,18 +88,9 @@ export default function Admin({ authenticated, allowed, demo = false, configured
     if (section === lastSection.current) return;
     lastSection.current = section;
     heading.current?.focus({ preventScroll: true });
-    heading.current?.scrollIntoView?.({ block: 'start', behavior: 'instant' });
+    heading.current?.closest('.admin-shell')?.scrollIntoView?.({ block: 'start', behavior: 'instant' });
   }, [section]);
-  useEffect(() => {
-    if (!focusRequest || focused.current === focusRequest) return;
-    const form = Array.from(document.querySelectorAll<HTMLFormElement>('form[data-record]')).find(f => f.dataset.record === focusRequest.id);
-    if (!form) return;
-    const details = form.closest('details'); if (details) details.open = true;
-    form.scrollIntoView?.({ block: 'center' });
-    form.querySelector<HTMLElement>('input,select,button')?.focus();
-    focused.current = focusRequest;
-  }, [focusRequest, data, section, step, tab]);
-  const confirm = (title: CopyKey, detail: string) => new Promise<boolean>(resolve => setConfirmation({ title, detail, resolve }));
+  const confirm = (title: CopyKey, detail: string, action?: string) => new Promise<boolean>(resolve => setConfirmation({ title, detail, action, resolve }));
   const rawCommand: Command = async (name, input) => {
     const record = String(input.id || input.video_id || '');
     const formVersion = submitted.current?.dataset.version;
@@ -133,11 +124,12 @@ export default function Admin({ authenticated, allowed, demo = false, configured
     }
     return rawCommand(name, input);
   };
-  const finishWrite = (value: unknown) => {
+  // Returns the stream to load next. Undefined keeps the open one, whose editors must survive a write made elsewhere.
+  const finishWrite = (value: unknown): string | undefined => {
     if (!lastWrite.current) return;
     const name = String(lastWrite.current.command);
     const settled = lastWrite.current.id;
-    if (name === 'candidate_reject') setBatch(b => b && b.stopped?.id === settled ? { ...b, rejected: b.rejected + 1, stopped: null } : b);
+    setBatch(b => b && b.command === name && b.stopped?.id === settled ? { ...b, done: b.done + 1, stopped: null } : b);
     const form = writeForm.current;
     if (form) { form.dataset.dirty = 'false'; dirty(form.dataset.record || form.dataset.draftId || '', false); }
     setSaved(n => n + 1);
@@ -148,7 +140,10 @@ export default function Admin({ authenticated, allowed, demo = false, configured
     const record = { command: name, values: savedValues };
     setResult(record);
     if (name === 'song_save' && savedValues.id) setTargetSong(String(savedValues.id));
-    if (savedValues.video_id) setVideo(String(savedValues.video_id));
+    const saved = name === 'stream_save' && savedValues.video_id ? String(savedValues.video_id) : '';
+    const show = saved && (saved === video || !dirtyRef.current.size) ? saved : undefined;
+    if (saved && saved !== video) setAdding(false);
+    if (show) { setVideo(show); setExpanded(true); }
     if (Object.keys(raw).length) setData(previous => {
       if (!previous) return previous;
       const table = name === 'stream_save' ? 'streams' : name === 'song_save' ? 'songs' : name === 'performance_save' ? 'performances' : 'candidates';
@@ -157,16 +152,17 @@ export default function Admin({ authenticated, allowed, demo = false, configured
       return { ...previous, [table]: [...rows.filter(row => String((row as unknown as Record<string, unknown>)[idKey]) !== String(raw[idKey])), raw] };
     });
     if (name === 'candidate_save' && lastWrite.current.create) setNewEpoch(n => n + 1);
+    return show;
   };
   const run: Run = async work => {
     if (lock.current || (pending && !retrying.current)) return false;
-    lock.current = true; setBusy(true); setError(''); setMessage(''); setConflict(null); pendingWork.current = work; wrote.current = false;
-    if (!retrying.current) { lastWrite.current = null; receipt.current = null; writeForm.current = submitted.current; }
-    let completed = false;
+    lock.current = true; setBusy(true); setError(''); setMessage(''); setResult(null); setConflict(null); pendingWork.current = work; wrote.current = false;
+    if (!retrying.current) { setBatch(null); lastWrite.current = null; receipt.current = null; writeForm.current = submitted.current; }
+    let completed = false, show: string | undefined;
     try {
-      await work(); completed = true; if (wrote.current) finishWrite(receipt.current); setPending(null); setMessage('操作完成');
+      await work(); completed = true; if (wrote.current) show = finishWrite(receipt.current); setPending(null); setMessage('操作完成');
       if (!wrote.current && submitted.current) { const form = submitted.current; const next = saved + 1; form.dataset.saved = String(next); form.dataset.dirty = 'false'; dirty(form.dataset.record || form.dataset.draftId || '', false); setSaved(next); }
-      await load(lastWrite.current?.video_id ? String(lastWrite.current.video_id) : undefined);
+      await load(show);
       return true;
     } catch (e) {
       const failure = e as Failure;
@@ -176,101 +172,104 @@ export default function Admin({ authenticated, allowed, demo = false, configured
       return false;
     } finally { submitted.current = null; lock.current = false; setBusy(false); }
   };
-  // One reject per duplicate, each with its own request ID. A conflict skips that row; any other failure stops the batch,
+  // One write per row, each with its own request ID. A conflict skips that row; any other failure stops the batch,
   // and an unconfirmed one leaves only that row to confirm or retry with the same ID.
-  // Re-read right before writing, so a row changed since the preview is skipped rather than closed.
-  const currentDuplicates = async () => {
+  // Re-read right before writing, so a row changed since the preview is skipped rather than written.
+  const currentReport = async () => {
     const report: QualityReport = demo ? inspectQuality(sample.current!) : await readResponse(await boundedFetch('/api/admin/quality', { cache: 'no-store' }));
     if (!report.complete || !Array.isArray(report.duplicates)) throw new Error('讀取失敗');
-    return new Map(report.duplicates.map(d => [d.id, d.version]));
+    return report;
+  };
+  const runBatch = async (name: BatchOutcome['command'], items: { id: string; version: number; name: string }[], eligible: (report: QualityReport) => { id: string; version: number }[]) => {
+    const outcome: BatchOutcome = { command: name, done: 0, skipped: [], stopped: null };
+    setBatch(null);
+    await run(async () => {
+      const still = new Map(eligible(await currentReport()).map(row => [row.id, row.version]));
+      for (const item of items) {
+        if (still.get(item.id) !== item.version) { outcome.skipped.push(item.name); continue; }
+        try { await rawCommand(name, { id: item.id, version: item.version }); outcome.done++; setBatch({ ...outcome }); }
+        catch (e) { if ((e as Failure).status === 409) { outcome.skipped.push(item.name); continue; } outcome.stopped = item; throw e; }
+      }
+      wrote.current = false;
+    });
+    const stuck = outcome.stopped;
+    if (stuck) pendingWork.current = () => rawCommand(name, { id: stuck.id, version: stuck.version });
+    setBatch(outcome);
+    if (outcome.done || outcome.skipped.length) setSaved(n => n + 1);
   };
   const rejectDuplicates = async (items: DuplicateCandidate[]) => {
     if (lock.current || pending || !items.length) return false;
     const effect = [`將逐筆排除 ${items.length} 筆候選，並保留修改歷史。這些位置已有同名的公開演唱，前台內容不變。`, `${items.length} 件の候補を1件ずつ除外し、履歴を残します。同じ位置に同名の公開済み歌唱記録があるため、公開ページは変わりません。`, `Excludes ${items.length} review items one at a time and keeps their history. Each position already has a public performance of the same song, so the public site does not change.`][lang === 'zh' ? 0 : lang === 'ja' ? 1 : 2];
     if (!await confirm('批次排除重複候選', `${c.confirmRecord}: ${items.length}
 ${effect}`)) return false;
-    const outcome: BatchOutcome = { rejected: 0, skipped: [], stopped: null };
-    setBatch(null);
-    await run(async () => {
-      const still = await currentDuplicates();
-      for (const item of items) {
-        if (still.get(item.id) !== item.version) { outcome.skipped.push(item.name); continue; }
-        try { await rawCommand('candidate_reject', { id: item.id, version: item.version }); outcome.rejected++; }
-        catch (e) { if ((e as Failure).status === 409) { outcome.skipped.push(item.name); continue; } outcome.stopped = item; throw e; }
-      }
-      wrote.current = false;
-    });
-    const stuck = outcome.stopped;
-    if (stuck) pendingWork.current = () => rawCommand('candidate_reject', { id: stuck.id, version: stuck.version });
-    setBatch(outcome);
-    if (outcome.rejected || outcome.skipped.length) setSaved(n => n + 1);
+    await runBatch('candidate_reject', items, report => report.duplicates);
     return true;
   };
-  const reload = async () => { try { await load(); setMessage('資料已重新讀取'); } catch (e) { setError((e as Error).message); } };
+  const publishSongs = async (picked: Publishing[]) => {
+    if (lock.current || pending || !picked.length) return;
+    const o = overviewCopy[lang];
+    const groups = [...new Set(picked.map(p => p.stream))].map(s => { const songs = picked.filter(p => p.stream === s); return [`${s.date.slice(0, 10)} ${s.title}: ${o.songs(songs.length)}`, ...songs.map(p => `${p.song.position}. ${p.song.candidate!.name} — ${p.song.candidate!.artist || '—'}`), ''].join('\n'); });
+    const check = picked.filter(p => p.song.state === 'check').map(p => p.song.candidate!.name);
+    if (!await confirm('批次發布歌曲', [o.confirm(picked.length), '', ...groups, ...(check.length ? [o.confirmCheck(check.length) + check.join('、')] : [])].join('\n').trim(), o.publishCount(picked.length))) return;
+    await runBatch('candidate_publish', picked.map(p => p.song.candidate!), report => report.overview.streams.flatMap(s => s.songs.filter(publishable).map(song => song.candidate!)));
+  };
+  const reload = async () => { setReloads(n => n + 1); setResult(null); setError(''); try { await load(); setMessage('資料已重新讀取'); } catch (e) { setError((e as Error).message); } };
   const confirmPending = async () => {
     if (lock.current) return; lock.current = true; setBusy(true); setError('');
     try {
       const result = demo ? { found: true, result: receipt.current } : await readResponse(await boundedFetch(`/api/admin?request=${pending}`, { cache: 'no-store' }));
       if (!result.found) { setMessage('目前尚無已提交結果；操作可能仍在執行，請稍後再次確認。'); return; }
-      setPending(null); finishWrite(result.result); setMessage('已確認操作完成。'); try { await load(lastWrite.current?.video_id ? String(lastWrite.current.video_id) : undefined); } catch { setError('已確認操作完成，清單更新失敗。請重新讀取資料。'); }
+      setPending(null); const show = finishWrite(result.result); setMessage('已確認操作完成。'); try { await load(show); } catch { setError('已確認操作完成，清單更新失敗。請重新讀取資料。'); }
     } catch (e) { setError((e as Error).message); } finally { lock.current = false; setBusy(false); }
   };
   const login = async () => { try { const result = await browserClient().auth.signInWithOAuth({ provider: 'google', options: { redirectTo: `${window.location.origin}/auth/callback`, scopes: 'openid email profile' } }); if (result.error) throw result.error; } catch (e) { setError((e as Error).message); } };
   const signout = async () => { if (!leave() || demo) return; try { const result = await browserClient().auth.signOut(); if (result.error) throw result.error; window.location.reload(); } catch (e) { setError((e as Error).message); } };
-  const language = <label className="admin-language"><span>Language</span><select aria-label="Language" value={lang} onChange={e => setLang(e.target.value as typeof lang)}><option value="zh">繁體中文</option><option value="ja">日本語</option><option value="en">English</option></select></label>;
   const errorKey = adminErrorMessage(error);
   const translatedError = Object.values(adminCopy).some(pair => pair.includes(error)) ? error : known(errorKey);
-  const notice = <>{message && <p role="status" className="admin-message">{known(message)}</p>}{error && <div role="alert" className="admin-warning"><p>{translatedError}</p>{!(errorKey in adminCopy) && <Technical>{error}</Technical>}</div>}</>;
-  if (!configured || !authenticated || !allowed) return <section className="admin-shell admin-entry">{language}<h1>{t(!configured ? '歌單工作台' : authenticated ? '此帳號尚未受邀' : '共同維護歌單')}</h1><p>{t(!configured ? '後台尚未啟用。請聯絡網站擁有者完成設定。' : authenticated ? '請由網站擁有者將你的 Google 信箱加入協作者名單，再重新登入。' : '使用受邀的 Google 帳號登入，新增歌曲、校正圖片辨識與發布直播歌單。')}</p>{configured && <button className="admin-primary" onClick={authenticated ? signout : login}>{t(authenticated ? '登出' : '使用 Google 登入')}</button>}{notice}</section>;
-  const intro = { home: c.homeIntro, streams: c.streamsIntro, songs: c.songsIntro, management: c.managementIntro }[section];
-  const resultSection: Section = result?.command === 'song_save' ? 'songs' : 'streams';
+  const notice = error && <div role="alert" className="admin-warning"><p>{translatedError}</p>{!(errorKey in adminCopy) && <Technical>{error}</Technical>}</div>;
+  if (!configured || !authenticated || !allowed) return <section className="admin-shell admin-entry"><h1>{t(!configured ? '歌單工作台' : authenticated ? '此帳號尚未受邀' : '共同維護歌單')}</h1><p>{t(!configured ? '後台尚未啟用。請聯絡網站擁有者完成設定。' : authenticated ? '請由網站擁有者將你的 Google 信箱加入協作者名單，再重新登入。' : '使用受邀的 Google 帳號登入，新增歌曲、校正圖片辨識與發布直播歌單。')}</p>{configured && <button className="admin-primary" onClick={authenticated ? signout : login}>{t(authenticated ? '登出' : '使用 Google 登入')}</button>}{notice}</section>;
   const stream = data?.streams.find(s => s.video_id === video);
   const talents = data?.talents?.length ? data.talents : onlyCulua;
   const talentName = (id?: string) => talents.find(talent => talent.id === (id || 'culua'))?.name || id || 'CULUA';
-  const candidates = data?.candidates.filter(c => c.video_id === video) || [];
-  const filtered = candidates.filter(c => (!filter || c.status === filter) && `${c.name} ${c.artist}`.toLowerCase().includes(songSearch.toLowerCase()));
-  const go = (next: Section) => { if (busy || pending || (next !== section && !leave())) return; setSection(next); setMobileNav(false); };
-  const openIssue = (issue: QualityIssue) => {
-    if (!leave()) return;
-    if (issue.entity === 'unavailable') { setSection('management'); setTab('unavailable'); }
-    else { setVideo(issue.video); setSection('streams'); setStep(issue.entity === 'stream' ? 0 : 2); setFilter('review'); setSongSearch(''); }
-    setFocusRequest({ id: issue.id });
-  };
-  const changeVideo = (id: string) => { if (id !== video && !leave()) return; setVideo(id); setConflict(null); setError(''); setSongSearch(''); };
+  const clear = () => { setResult(null); setMessage(''); };
+  const go = (next: Section, setting: SettingKey | '' = '') => { if (busy || pending || (next === section && !setting) || !leave()) return; setSection(next); setTab(setting); setAdding(false); clear(); };
+  const openStream = (id: string) => { if (id === video) { setExpanded(!expanded); return; } if (!leave()) return; setVideo(id); setExpanded(true); setConflict(null); setError(''); clear(); };
   return <DraftContext.Provider value={{ dirty, submit, saved, leave }}><section className="admin-shell">
-    <header className="admin-heading"><div><p className="admin-eyebrow">CULUA FAN ARCHIVE</p><h1 id="admin-page-title" ref={heading} tabIndex={-1}>{t(sections.find(([key]) => key === section)![1])}</h1><p id="admin-section-description" className="admin-page-intro">{intro}</p><p>{data && t(data.role === 'owner' ? '擁有者' : '協作者')} · {t('公開網站只會顯示已發布的演唱紀錄。')}</p></div><div className="admin-tools">{language}<button onClick={signout}>{t('登出')}</button></div></header>
-    {demo && <p className="admin-demo" role="status">{t('展示模式：所有操作只修改假資料，不會寫入正式後台。')}</p>}
-    <div className="admin-layout"><aside className="admin-sidebar"><button className="admin-menu" aria-expanded={mobileNav} aria-controls="admin-navigation" onClick={() => setMobileNav(!mobileNav)}>{t(sections.find(([key]) => key === section)![1])} ☰</button><nav id="admin-navigation" className={mobileNav ? 'is-open' : ''} aria-label={t('管理功能')}>{sections.map(([key, label]) => <button key={key} disabled={busy || !!pending} aria-current={section === key ? 'page' : undefined} onClick={() => go(key)}>{t(label)}</button>)}</nav><p className="admin-sidebar-help">{busy || pending ? c.navigationBlocked : c.candidateOnly}</p></aside>
-    <main className="admin-main" aria-labelledby="admin-page-title" aria-describedby="admin-section-description" aria-busy={busy}>
-    {busy && <p role="status">{t('處理中…')}</p>}{notice}
-    {!data && <div className="admin-card"><p role="status">{t(error?'讀取失敗':'正在載入角色與資料…')}</p><button onClick={reload}>{t('重新讀取資料')}</button></div>}
+    <header className="admin-heading"><p className="admin-brand">{t('歌單工作台')}{data && <small>{t(data.role === 'owner' ? '擁有者' : '協作者')}</small>}</p>
+      <nav id="admin-navigation" aria-label={t('管理功能')}>{sections.map(([key, label]) => <button key={key} disabled={busy || !!pending} aria-current={section === key ? 'page' : undefined} onClick={() => go(key)}>{t(label)}</button>)}</nav>
+      <div className="admin-tools"><button disabled={busy} onClick={reload}>{t('重新讀取資料')}</button>{!demo && <button onClick={signout}>{t('登出')}</button>}</div></header>
+    {demo && <p className="admin-demo">{t('展示模式：所有操作只修改假資料，不會寫入正式後台。')}</p>}
+    <main className="admin-main" aria-labelledby="admin-page-title" aria-busy={busy}>
+    <h1 id="admin-page-title" ref={heading} tabIndex={-1} className={section === 'streams' ? 'admin-hidden-title' : undefined}>{t(sections.find(([key]) => key === section)![1])}</h1>
+    {section !== 'streams' && <p className="admin-page-intro">{section === 'songs' ? c.songsIntro : c.managementIntro}</p>}
+    <div className="admin-alerts">{notice}
     {pending && <div role="alert" className="admin-conflict"><p>{t('操作結果尚未確認。識別碼：')}{pending}</p><button disabled={busy} onClick={confirmPending}>{t('確認操作結果')}</button><button disabled={busy} onClick={async () => { const work = pendingWork.current; if (!work) return; retrying.current = true; try { await run(work); } finally { retrying.current = false; } }}>{t('以同一識別碼重試')}</button></div>}
-    {conflict && <div role="alert" className="admin-conflict"><p>{t('資料已更新或刪除。你的草稿尚未儲存，請比對後載入最新資料並重新確認。')}</p><Comparison before={conflict.draft} after={conflict.current}/><button onClick={reload}>{t('載入最新資料')}</button>{!conflict.current.deleted && typeof conflict.current.version === 'number' && <button onClick={() => { resolvedVersions.current.set(String(conflict.draft.id || conflict.draft.video_id), Number(conflict.current.version)); setConflict(null); setMessage('重新確認並儲存'); }}>{t('重新確認並儲存')}</button>}</div>}
-    {data && <><div className="admin-section-heading"><h2>{t(sections.find(([key]) => key === section)![1])}</h2><button disabled={busy} onClick={reload}>{t('重新讀取資料')}</button></div>
-    <fieldset disabled={busy || !!pending} className="admin-work">
-    {result && section === resultSection && <SavedResult record={result} hasPublic={result.command === 'candidate_publish' || data.performances.some(p => p.published && (result.values.video_id ? p.video_id === result.values.video_id : p.song_id === result.values.id))} issues={inspectQuality(data).items.find(i => i.id === String(result.values.id || result.values.video_id))?.codes || []} demo={demo} edit={() => { if (result.command === 'song_save') { if (!leave()) return; setTargetSong(String(result.values.id || '')); setSection('songs'); } else { const performance = result.command === 'candidate_publish' ? data.performances.find(p => p.video_id === result.values.video_id && p.position === result.values.position) : undefined; openIssue({ id: String(performance?.id || result.values.id || result.values.video_id || ''), entity: result.command === 'stream_save' ? 'stream' : 'candidate', video: String(result.values.video_id || video), title: '', codes: [] }); if (result.command === 'candidate_publish' && !performance) setFilter('published'); } }}/>}
-    {section === 'streams' && video && <details className="admin-card"><summary>{c.quality}</summary><QualityPanel demo={demo ? data : undefined} video={video} revision={saved} open={openIssue}/></details>}
-    {section === 'home' && <><div className="admin-welcome"><h2>{t('開始整理直播')}</h2><p>{c.candidateOnly}</p><ol>{(['基本資料', '整理歌曲', '檢查與發布'] as CopyKey[]).map(label => <li key={label}>{t(label)}</li>)}</ol><button className="admin-primary" onClick={() => { go('streams'); setStep(0); }}>{t('開始整理直播')}</button></div><ImportStatus jobs={data.jobs}/><QualityPanel demo={demo ? data : undefined} revision={saved} open={openIssue} rejectDuplicates={data.role === 'owner' ? rejectDuplicates : undefined} outcome={batch} busy={busy || !!pending}/><h3>{t('最近待審歌曲')}</h3><p className="admin-muted">{t('目前載入範圍')} · {data.candidates.filter(c => c.status === 'review').length}</p><div className="admin-list">{data.candidates.filter(c => c.status === 'review').slice(0, 8).map(c => <button key={c.id} className="admin-row" onClick={() => { changeVideo(c.video_id); go('streams'); setStep(2); }}><span>{c.name}<small>{c.artist || '—'}</small></span><Status value={c.status}/></button>)}</div>{!data.candidates.some(c => c.status === 'review') && <p>{t('沒有待處理資料')}</p>}</>}
-    {section === 'streams' && <><div className="admin-card"><label>{t('搜尋直播')}<input value={search} onChange={e => setSearch(e.target.value)}/></label><label>{t('選擇直播')}<select aria-label={t("選擇直播")} value={video} onChange={e => changeVideo(e.target.value)}><option value="">{t('請選擇直播／新增直播')}</option>{data.streams.filter(s => `${s.title} ${s.stream_date} ${talentName(s.talent_id)}`.toLowerCase().includes(search.toLowerCase()) || s.video_id === video).map(s => <option key={s.video_id} value={s.video_id}>{s.stream_date.slice(0, 10)} · {talentName(s.talent_id)} · {s.title}</option>)}</select></label>{stream && <p><Status value={stream.scan_status}/> {stream.scan_complete ? t('留言掃描完成') : c.scan}{stream.last_error && <Technical>{stream.last_error}</Technical>}</p>}</div>
-      <nav className="admin-steps" aria-label={t('直播歌單')}>{(['基本資料', '整理歌曲', '檢查與發布'] as CopyKey[]).map((label, i) => <button key={label} aria-current={step === i ? 'step' : undefined} disabled={!video && i > 0} onClick={() => setStep(i)}><span>{i + 1}</span>{t(label)}</button>)}</nav>
-      <div hidden={step !== 0}><StreamForm key={stream ? recordKey(stream.video_id, stream.version) : `new-stream:${newEpoch}`} stream={stream} talents={talents} run={run} command={command} selected={id => { setVideo(id); setStep(1); }}/></div>
-      {video && <><div hidden={step !== 1} className="admin-editor-layout"><aside><h3>{t('來源與圖片')}</h3>{!demo&&!data.evidence.some(e=>e.video_id===video)&&<p>{t('尚無來源。可加入圖片，或直接手動新增歌曲。')}</p>}{demo ? <DemoSources video={video} command={command} run={run}/> : <ImageImport key={video} video={video} evidence={data.evidence} command={command} run={run}/>}</aside><div><CandidateForm key={`new:${video}:${newEpoch}`} video={video} command={command} run={run}/></div></div>
-      <div hidden={step === 0}><div className="admin-filters"><label>{t('搜尋歌曲')}<input value={songSearch} onChange={e => setSongSearch(e.target.value)}/></label><label>{t('全部狀態')}<select aria-label={t("全部狀態")} value={filter} onChange={e => setFilter(e.target.value)}><option value="">{t('全部狀態')}</option><option value="review">{t('待審')}</option><option value="published">{t('已發布')}</option><option value="rejected">{t('已排除')}</option></select></label></div><p className="admin-muted">{t('目前載入範圍')} · {filtered.length}</p>{!filtered.length && <p>{t('沒有符合搜尋條件的資料')}</p>}{candidates.map(c => <details hidden={!filtered.some(item=>item.id===c.id)} key={c.id} className="admin-song-item" open={step === 2 && filtered.length === 1}><summary><span>{c.position}. {c.name}<small>{c.artist || '—'} · {timestamp(c.timestamp_seconds)}</small></span><Status value={c.status}/></summary><p className="admin-checklist">{t(c.status==='published'?'這首已發布。請在下方演唱紀錄修改公開內容。':c.status==='rejected'?'已排除':!c.artist || c.timestamp_seconds === null ? '請補上歌手與演唱時間後再發布。' : !stream?.duration ? '請先補上影片長度，並確認演唱時間位於影片內。' : c.timestamp_seconds >= stream.duration ? '演唱時間必須位於影片長度內。' : '準備好發布')}</p>{c.status!=='published'&&<CandidateForm key={recordKey(c.id, c.version)} candidate={c} occupied={data.performances.some(p => p.video_id === c.video_id && p.position === c.position)} duration={stream?.duration} video={video} command={command} run={run}/>}</details>)}
-      <h3>{t('演唱紀錄')}</h3>{data.performances.filter(p => p.video_id === video).map(p => <details key={p.id} className="admin-song-item"><summary>{p.position}. {data.songs.find(s => s.id === p.song_id)?.name} · {timestamp(p.timestamp_seconds)}</summary><PerformanceForm key={recordKey(p.id, p.version)} performance={p} songs={data.songs} command={command} run={run}/></details>)}</div></>}
-    </>}
+    {conflict && <div role="alert" className="admin-conflict"><p>{t('資料已更新或刪除。你的草稿尚未儲存，請比對後載入最新資料並重新確認。')}</p><Comparison before={conflict.draft} after={conflict.current}/><button onClick={reload}>{t('載入最新資料')}</button>{!conflict.current.deleted && typeof conflict.current.version === 'number' && <button onClick={() => { resolvedVersions.current.set(String(conflict.draft.id || conflict.draft.video_id), Number(conflict.current.version)); setConflict(null); setMessage('重新確認並儲存'); }}>{t('重新確認並儲存')}</button>}</div>}</div>
+    {(busy || result || (message && !(batch && message === '操作完成'))) && <div className="admin-toast">{busy ? <p role="status">{t('處理中…')}</p> : <>{message && !(result && message === '操作完成') && <p role="status" className="admin-message">{known(message)}</p>}
+      {result && data && <SavedResult record={result} demo={demo} hasPublic={result.command === 'candidate_publish' || data.performances.some(p => p.published && (result.values.video_id ? p.video_id === result.values.video_id : p.song_id === result.values.id))} issues={inspectQuality(data).items.find(i => i.id === String(result.values.id || result.values.video_id))?.codes || []}/>}<button type="button" onClick={clear}>{t('關閉')}</button></>}</div>}
+    {!data && <div className="admin-card"><p role="status">{t(error ? '讀取失敗' : '正在載入角色與資料…')}</p></div>}
+    {data && <fieldset disabled={busy || !!pending} className="admin-work">
+    {section === 'streams' && <QualityPanel demo={demo ? data : undefined} revision={saved + reloads} drafts={dirtyRef}>{state => <Overview {...state} dirty={dirtyIds} talentName={talentName} demo={demo} outcome={batch?.command === 'candidate_publish' ? batch : null} publish={publishSongs}
+      video={video} expanded={expanded} open={openStream} adding={adding} setAdding={next => { if (next || leave()) setAdding(next); }}
+      newStream={<StreamForm talents={talents} run={run} command={command}/>}
+      notices={<><ImportAlert jobs={data.jobs} open={() => go('settings', 'jobs')}/>{data.role === 'owner' && <Duplicates items={!state.loading && !state.failed && state.report?.duplicates || []} reject={rejectDuplicates} outcome={batch?.command === 'candidate_reject' ? batch : null} busy={busy || !!pending}/>}</>}
+      songForm={(song, stream) => { const own = song.candidate!; const live = data.candidates.find(x => x.id === own.id); const candidate = live && live.version > own.version ? live : own; return <CandidateForm key={recordKey(candidate.id, candidate.version)} candidate={candidate} occupied={song.codes.includes('position')} duration={stream.duration} video={stream.video} command={command} run={run}/>; }}
+      details={row => <StreamDetails key={row.video} stream={row} data={data} ready={loaded === row.video} failed={!!error} epoch={newEpoch} recordKey={recordKey} command={command} run={run}
+        streamForm={stream && <StreamForm key={recordKey(stream.video_id, stream.version)} stream={stream} talents={talents} run={run} command={command}/>}
+        sources={demo ? <DemoSources video={video} command={command} run={run}/> : <ImageImport video={video} evidence={data.evidence} command={command} run={run}/>}/>}/>}</QualityPanel>}
     {section === 'songs' && <SongManager selected={targetSong} setSelected={setTargetSong} recordKey={recordKey} songs={data.songs} aliases={data.aliases} command={command} run={run}/>}
-    {section === 'management' && <><nav className="admin-tabs" aria-label={t('管理功能')}>{management.filter(([key]) => !['members', 'talents'].includes(key) || data.role === 'owner').map(([key, label]) => <button key={key} aria-pressed={tab === key} onClick={() => { if (tab !== key && !leave()) return; setTab(key); }}>{t(label)}</button>)}</nav>{tab === 'migration' ? demo ? <p>{t('展示模式：所有操作只修改假資料，不會寫入正式後台。')}</p> : <Migration owner={data.role === 'owner'} run={run}/> : <Management recordKey={recordKey} tab={tab} data={data} video={video} command={command} run={run}/>}</>}
-    {demo && <details className="admin-card admin-demo-controls"><summary>{c.demoOptions}</summary><label>{c.demoRole}<select value={data.role} onChange={e => { if (!leave()) return; sample.current!.role = e.target.value as 'owner' | 'editor'; void reload(); }}><option value="editor">{c.editor}</option><option value="owner">{c.owner}</option></select></label><label>{c.demoScenario}<select value={scenario} onChange={e => setScenario(e.target.value)}><option value="normal">{c.normal}</option><option value="readFailure">{c.readFailure}</option><option value="timeout">{c.timeout}</option></select></label><button onClick={() => { if (!leave()) return; sample.current = demoDashboard(); setData(structuredClone(sample.current)); setVideo(''); setResult(null); setPending(null); setNewEpoch(n => n + 1); setScenario('normal'); setSection('home'); }}>{c.reset}</button><button onClick={() => setPreview(v => !v)}>{c.demoPublic}</button>{preview && projectStreams(data.streams, data.performances, data.songs).map(s => <div key={s.videoId}><h3>{s.title}</h3><p>{s.count ? `${c.count} ${s.count} ${s.count === 1 ? c.unitSingle : c.unit}` : c.empty}</p><ol>{s.songs.map(p => <li key={p.id}>{p.name} · {p.artist} · {p.version.timestamp}</li>)}</ol></div>)}</details>}
-    </fieldset></>}
-    </main></div>
-    {confirmation && <ConfirmDialog detail={confirmation.detail} title={t(confirmation.title)} cancel={() => { confirmation.resolve(false); setConfirmation(null); }} accept={() => { confirmation.resolve(true); setConfirmation(null); }}/>}
+    {section === 'settings' && <Settings data={data} tab={tab} open={next => { if (leave()) setTab(tab === next ? '' : next); }} demo={demo} recordKey={recordKey} command={command} run={run}/>}
+    {demo && <details className="admin-card admin-demo-controls"><summary>{c.demoOptions}</summary><label>{c.demoRole}<select value={data.role} onChange={e => { if (!leave()) return; sample.current!.role = e.target.value as 'owner' | 'editor'; void reload(); }}><option value="editor">{c.editor}</option><option value="owner">{c.owner}</option></select></label><label>{c.demoScenario}<select value={scenario} onChange={e => setScenario(e.target.value)}><option value="normal">{c.normal}</option><option value="readFailure">{c.readFailure}</option><option value="timeout">{c.timeout}</option></select></label><button onClick={() => { if (!leave()) return; sample.current = demoDashboard(); setData(structuredClone(sample.current)); setAdding(false); setVideo(''); setResult(null); setPending(null); setBatch(null); setTargetSong(''); setNewEpoch(n => n + 1); setScenario('normal'); setSection('streams'); }}>{c.reset}</button><button onClick={() => setPreview(v => !v)}>{c.demoPublic}</button>{preview && projectStreams(data.streams, data.performances, data.songs).map(s => <div key={s.videoId}><h3>{s.title}</h3><p>{s.count ? `${c.count} ${s.count} ${s.count === 1 ? c.unitSingle : c.unit}` : c.empty}</p><ol>{s.songs.map(p => <li key={p.id}>{p.name} · {p.artist} · {p.version.timestamp}</li>)}</ol></div>)}</details>}
+    </fieldset>}
+    </main>
+    {confirmation && <ConfirmDialog detail={confirmation.detail} action={confirmation.action} title={t(confirmation.title)} cancel={() => { confirmation.resolve(false); setConfirmation(null); }} accept={() => { confirmation.resolve(true); setConfirmation(null); }}/>}
   </section></DraftContext.Provider>;
 }
 
-function StreamForm({ stream: incoming, talents, run, command, selected }: { stream?: Stream; talents: Talent[]; run: Run; command: Command; selected: (id: string) => void }) {
+function StreamForm({ stream: incoming, talents, run, command }: { stream?: Stream; talents: Talent[]; run: Run; command: Command }) {
   const stream = usePinned(incoming); const { t, lang } = useAdminCopy();
-  const [invalid, setInvalid] = useState(false);
-  return <DraftForm data-record={stream?.video_id} data-version={stream?.version} className="admin-card admin-grid" onSubmit={e => { e.preventDefault(); const f = values(e.currentTarget); const id = videoIdFromUrl(String(f.video)); if (!id) { setInvalid(true); (e.currentTarget.elements.namedItem('video') as HTMLInputElement).focus(); return; } setInvalid(false); run(async () => { await command('stream_save', { video_id: id, title: f.title, stream_date: f.date, duration: f.duration ? Number(f.duration) : null, talent_id: f.talent, version: stream?.version }); selected(id); }); }}><h2>{t(stream ? '編輯直播' : '新增直播')}</h2><p>{experienceCopy[lang].streamImpact}</p><label>{t('YouTube 網址')}<input name="video" required defaultValue={stream ? `https://www.youtube.com/watch?v=${stream.video_id}` : ''} readOnly={!!stream} aria-invalid={invalid} aria-describedby={invalid ? 'video-error' : undefined}/>{invalid && <span id="video-error" role="alert">{t('請提供有效的 YouTube 網址')}</span>}</label><label>{t('歌手')}<select name="talent" defaultValue={stream?.talent_id || 'culua'}>{talents.map(talent => <option key={talent.id} value={talent.id}>{talent.name}</option>)}</select></label><label>{t('標題')}<input name="title" required defaultValue={stream?.title}/></label><label>{t('直播日期')}<input name="date" type="date" required defaultValue={stream?.stream_date.slice(0, 10)}/></label><label>{t('影片長度（秒）')}<input name="duration" type="number" min="1" defaultValue={stream?.duration || ''}/></label><button className="admin-primary">{t('儲存直播')}</button>{stream && <button type="button" onClick={() => run(() => command('stream_retry', { video_id: stream.video_id }))}>{t('重新排入留言掃描')}</button>}</DraftForm>;
+  const [invalid, setInvalid] = useState(''); const errorId = useId();
+  return <DraftForm data-record={stream?.video_id} data-version={stream?.version} className="admin-card admin-grid" onSubmit={e => { e.preventDefault(); const f = values(e.currentTarget); const id = videoIdFromUrl(String(f.video)); const length = String(f.duration).trim(), duration = /^[1-9]\d*$/.test(length) ? Number(length) : parseTimestamp(length); const wrong = !id ? 'video' : length && !duration ? 'duration' : ''; setInvalid(wrong); if (wrong) { (e.currentTarget.elements.namedItem(wrong) as HTMLInputElement).focus(); return; } run(() => command('stream_save', { video_id: id, title: f.title, stream_date: f.date, duration, talent_id: f.talent, version: stream?.version })); }}>{!stream && <h2>{t('新增直播')}</h2>}<p>{experienceCopy[lang].streamImpact}</p><label>{t('YouTube 網址')}<input name="video" required defaultValue={stream ? `https://www.youtube.com/watch?v=${stream.video_id}` : ''} readOnly={!!stream} aria-invalid={invalid === 'video'} aria-describedby={invalid === 'video' ? errorId : undefined}/>{invalid === 'video' && <span id={errorId} role="alert">{t('請提供有效的 YouTube 網址')}</span>}</label><label>{t('歌手')}<select name="talent" defaultValue={stream?.talent_id || 'culua'}>{talents.map(talent => <option key={talent.id} value={talent.id}>{talent.name}</option>)}</select></label><label>{t('標題')}<input name="title" required defaultValue={stream?.title}/></label><label>{t('直播日期')}<input name="date" type="date" required defaultValue={stream?.stream_date.slice(0, 10)}/></label><label>{t('影片長度')}<input name="duration" placeholder="1:30:00" defaultValue={timestamp(stream?.duration || null)} aria-invalid={invalid === 'duration'} aria-describedby={invalid === 'duration' ? errorId : undefined}/>{invalid === 'duration' && <span id={errorId} role="alert">{t('時間格式需為 mm:ss 或 hh:mm:ss')}</span>}</label><button className="admin-primary">{t('儲存直播')}</button>{stream && <button type="button" onClick={() => run(() => command('stream_retry', { video_id: stream.video_id }))}>{t('重新排入留言掃描')}</button>}</DraftForm>;
 }
 
 function DemoSources({ video, command, run }: { video: string; command: Command; run: Run }) {

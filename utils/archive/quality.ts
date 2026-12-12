@@ -1,14 +1,55 @@
-import type { Dashboard } from './types';
+import type { Candidate, Dashboard } from './types';
 
 export const issueCodes = ['name', 'artist', 'time', 'duration', 'range', 'position', 'review', 'conflict', 'scan', 'legacy', 'empty'] as const;
 export type IssueCode = typeof issueCodes[number];
 export type QualityIssue = { id: string; entity: 'candidate' | 'stream' | 'unavailable'; video: string; title: string; streamTitle?: string; codes: IssueCode[] };
 // A review candidate whose slot already holds a performance of the same song: rejecting it loses nothing.
 export type DuplicateCandidate = { id: string; version: number; video: string; streamTitle?: string; position: number; name: string; artist: string; existing: { name: string; artist: string } };
-export type QualityReport = { items: QualityIssue[]; records: number; problems: number; counts: Record<IssueCode, number>; duplicates: DuplicateCandidate[]; complete: boolean; checkedAt: string };
+// ready: publishable. check: publishable, but matching left reasons a person should read. blocked: publishing would fail
+// or pick one of several songs for the same slot. A hidden song has a performance that is not public.
+export type OverviewSong = { id: string; position: number; state: 'ready' | 'check' | 'blocked' | 'published' | 'hidden'; codes: IssueCode[]; rival: boolean; candidate?: Candidate };
+export type OverviewStream = { video: string; title: string; date: string; talent?: string; duration: number | null; songs: OverviewSong[]; count: number; codes: IssueCode[] };
+// streams are those with songs left to publish. others carry only a count of their performances, not the songs.
+export type Overview = { streams: OverviewStream[]; others: OverviewStream[] };
+export type QualityReport = { overview: Overview; items: QualityIssue[]; records: number; problems: number; counts: Record<IssueCode, number>; duplicates: DuplicateCandidate[]; complete: boolean; checkedAt: string };
 export type QualityData = Pick<Dashboard, 'streams' | 'candidates' | 'performances' | 'unavailable' | 'songs'>;
 
 const sameName = (a: string, b: string) => a.normalize('NFKC').replace(/\s+/g, '').toLowerCase() === b.normalize('NFKC').replace(/\s+/g, '').toLowerCase();
+
+const blocking: IssueCode[] = ['name', 'artist', 'time', 'duration', 'range', 'position'];
+export const unpublished = (song: OverviewSong) => song.candidate !== undefined;
+export const publishable = (song: OverviewSong) => song.state === 'ready' || song.state === 'check';
+
+function streamOverview(data: QualityData, codes: Map<string, IssueCode[]>, streamCodes: Map<string, IssueCode[]>, duplicates: DuplicateCandidate[]): Overview {
+  const songs = new Map<string, OverviewSong[]>(data.streams.map(s => [s.video_id, []]));
+  const closed = new Set(duplicates.map(d => d.id));
+  const open = data.candidates.filter(c => codes.has(c.id) && !closed.has(c.id));
+  const slots = new Map<string, number>();
+  for (const c of open) slots.set(`${c.video_id}:${c.position}`, (slots.get(`${c.video_id}:${c.position}`) || 0) + 1);
+  for (const p of data.performances) songs.get(p.video_id)?.push({ id: p.id, position: p.position, state: p.published ? 'published' : 'hidden', codes: [], rival: false });
+  for (const c of open) {
+    const own = codes.get(c.id)!.filter(code => blocking.includes(code));
+    const rival = slots.get(`${c.video_id}:${c.position}`)! > 1;
+    songs.get(c.video_id)?.push({ id: c.id, position: c.position, state: own.length || rival ? 'blocked' : c.reasons?.length ? 'check' : 'ready', codes: own, rival, candidate: c });
+  }
+  const all = data.streams.map(s => ({ video: s.video_id, title: s.title, date: s.stream_date, talent: s.talent_id, duration: s.duration, songs: songs.get(s.video_id)!.sort((a, b) => a.position - b.position), count: songs.get(s.video_id)!.length, codes: (streamCodes.get(s.video_id) || []).filter(code => code !== 'empty') })).sort((a, b) => b.date.localeCompare(a.date));
+  return { streams: all.filter(s => s.songs.some(unpublished)), others: all.filter(s => !s.songs.some(unpublished)).map(s => ({ ...s, songs: [] })) };
+}
+
+// A refresh must not unmount an unsaved form because its record was closed or fixed elsewhere.
+export function keepDrafts(previous: Overview | undefined, fresh: Overview, dirty: Set<string>): Overview {
+  const streams = [...fresh.streams];
+  for (const old of previous?.streams || []) {
+    const drafts = old.songs.filter(s => dirty.has(s.id));
+    if (!drafts.length && !dirty.has(old.video)) continue;
+    const index = streams.findIndex(s => s.video === old.video);
+    const current = index < 0 ? { ...old, songs: [] } : streams[index];
+    const lost = drafts.filter(d => !current.songs.some(s => s.id === d.id)).map(d => ({ ...d, state: 'blocked' as const }));
+    const merged = { ...current, songs: [...current.songs, ...lost].sort((a, b) => a.position - b.position) };
+    if (index < 0) streams.push(merged); else streams[index] = merged;
+  }
+  return { streams, others: fresh.others.filter(s => !streams.some(kept => kept.video === s.video)) };
+}
 
 export function inspectQuality(data: QualityData): QualityReport {
   const items: QualityIssue[] = [];
@@ -16,6 +57,7 @@ export function inspectQuality(data: QualityData): QualityReport {
   const occupied = new Map(data.performances.map(p => [`${p.video_id}:${p.position}`, p]));
   const songs = new Map(data.songs.map(s => [s.id, s]));
   const duplicates: DuplicateCandidate[] = [];
+  const candidateCodes = new Map<string, IssueCode[]>();
   const publicVideos = new Set(data.performances.filter(p => p.published).map(p => p.video_id));
   for (const c of data.candidates) {
     if (c.status !== 'review') continue;
@@ -34,16 +76,19 @@ export function inspectQuality(data: QualityData): QualityReport {
     }
     if (c.reasons?.some(r => /conflict|disagree|矛盾|衝突/i.test(r))) codes.push('conflict');
     codes.push('review');
+    candidateCodes.set(c.id, codes);
     items.push({ id: c.id, entity: 'candidate', video: c.video_id, title: c.name, streamTitle: streams.get(c.video_id)?.title, codes });
   }
+  const streamCodes = new Map<string, IssueCode[]>();
   for (const s of data.streams) {
     const codes: IssueCode[] = [];
     if (!s.duration) codes.push('duration');
     if (s.last_error || ['failed', 'error', 'incomplete'].includes(s.scan_status)) codes.push('scan');
     if (!publicVideos.has(s.video_id)) codes.push('empty');
+    streamCodes.set(s.video_id, codes);
     if (codes.length) items.push({ id: s.video_id, entity: 'stream', video: s.video_id, title: s.title, codes });
   }
   for (const u of data.unavailable) if (!u.resolved_video_id) items.push({ id: u.id, entity: 'unavailable', video: '', title: String(u.raw_data['曲名'] || '—'), codes: ['legacy'] });
   const counts = Object.fromEntries(issueCodes.map(c => [c, items.filter(i => i.codes.includes(c)).length])) as Record<IssueCode, number>;
-  return { items, records: items.length, problems: items.reduce((sum, i) => sum + i.codes.length, 0), counts, duplicates, complete: true, checkedAt: new Date().toISOString() };
+  return { overview: streamOverview(data, candidateCodes, streamCodes, duplicates), items, records: items.length, problems: items.reduce((sum, i) => sum + i.codes.length, 0), counts, duplicates, complete: true, checkedAt: new Date().toISOString() };
 }

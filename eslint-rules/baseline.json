@@ -2,7 +2,6 @@
   "no-new-effects": [
     "app/admin/Admin.tsx",
     "app/admin/QualityPanel.tsx",
-    "app/admin/SavedResult.tsx",
     "app/admin/forms.tsx",
     "app/admin/ui.tsx",
     "app/components/FanPostEmbed.tsx",
