@@ -51,23 +51,44 @@ export const overviewCopy = {
   },
 };
 const legend = ['ready', 'check', 'blocked', 'published'] as const;
+export const exclusionCopy = {
+  zh: {
+    start: '批次排除非歌曲片段', finish: '結束批次排除', instruction: '勾選你已確認不是歌曲的待審片段，再檢查並排除。缺少歌手、時間或影片長度的片段也可選取。排除會保留歷史，已發布的歌不變。',
+    selectStream: (title: string) => `選取「${title}」的待審片段`, selected: (s: number, n: number) => `已選 ${s} 場，共 ${n} 個片段`, count: (n: number) => `${n} 個片段`, review: '檢查並排除', action: (n: number) => `排除 ${n} 個片段`,
+    confirm: (n: number) => `將逐筆排除你選取的 ${n} 個待審片段。請確認它們不是歌曲。修改歷史會保留，已發布的歌不變。`,
+    done: (n: number) => `已排除 ${n} 個片段。`, skipped: (n: number) => `${n} 個片段在你選取後已有變動，已略過：`, stopped: (name: string) => `在「${name}」停止，之後的片段未送出。請先處理上方的訊息，再繼續排除。`,
+  },
+  ja: {
+    start: '曲以外の候補をまとめて除外', finish: '一括除外を終了', instruction: '曲ではないと確認した候補を選び、確認して除外してください。歌手・時刻・動画の長さが未入力でも選択できます。履歴は残り、公開済みの曲は変わりません。',
+    selectStream: (title: string) => `「${title}」の確認待ち候補を選択`, selected: (s: number, n: number) => `${s} 件の配信、${n} 件の候補を選択中`, count: (n: number) => `${n} 件の候補`, review: '確認して除外', action: (n: number) => `${n} 件を除外`,
+    confirm: (n: number) => `選択した ${n} 件の候補を1件ずつ除外します。曲ではないことを確認してください。履歴は残り、公開済みの曲は変わりません。`,
+    done: (n: number) => `${n} 件の候補を除外しました。`, skipped: (n: number) => `${n} 件は選択後に変更されたため、スキップしました：`, stopped: (name: string) => `「${name}」で停止しました。以降の候補は送信していません。上のメッセージを確認してから続けてください。`,
+  },
+  en: {
+    start: 'Exclude non-song segments', finish: 'Finish excluding', instruction: 'Select review segments you have confirmed are not songs, then review and exclude them. Segments missing an artist, timestamp or video duration can also be selected. History is kept and published songs stay unchanged.',
+    selectStream: (title: string) => `Select review segments in “${title}”`, selected: (s: number, n: number) => `${en(n, 'segment')} selected in ${en(s, 'stream')}`, count: (n: number) => en(n, 'segment'), review: 'Review and exclude', action: (n: number) => `Exclude ${en(n, 'segment')}`,
+    confirm: (n: number) => `Excludes your ${en(n, 'selected segment')} one at a time. Confirm that these are not songs. History is kept and published songs stay unchanged.`,
+    done: (n: number) => `Excluded ${en(n, 'segment')}.`, skipped: (n: number) => `${en(n, 'segment')} changed after selection and were skipped: `, stopped: (name: string) => `Stopped at “${name}”; later segments were not sent. Resolve the message above before continuing.`,
+  },
+};
 const views = ['todo', 'empty', 'fix', 'all'] as const;
 const pageSize = 30;
 
-export default function Overview({ report, loading, failed, dirty, talentName, demo, outcome, publish, songForm, details, notices, video, expanded, open: openStream, adding, setAdding, newStream }: ReportState & {
+export default function Overview({ report, loading, failed, dirty, talentName, demo, outcome, publish, exclude, songForm, details, notices, video, expanded, open: openStream, adding, setAdding, newStream }: ReportState & {
   dirty: Set<string>; talentName: (id?: string) => string; demo: boolean; outcome: BatchOutcome | null;
-  publish: (songs: Publishing[]) => void; songForm: (song: OverviewSong, stream: OverviewStream) => ReactNode;
+  publish: (songs: Publishing[]) => void; exclude: (songs: Publishing[]) => void; songForm: (song: OverviewSong, stream: OverviewStream) => ReactNode;
   details: (stream: OverviewStream) => ReactNode; notices: ReactNode;
   video: string; expanded: boolean; open: (video: string) => void; adding: boolean; setAdding: (adding: boolean) => void; newStream: ReactNode;
 }) {
-  const { lang } = useLanguage(); const { known } = useAdminCopy(); const o = overviewCopy[lang];
+  const { lang } = useLanguage(); const { known } = useAdminCopy(); const o = overviewCopy[lang], e = exclusionCopy[lang];
+  const [rejecting, setRejecting] = useState(false);
   const [query, setQuery] = useState(''), [talent, setTalent] = useState(''), [picked, setPicked] = useState<Set<string>>(new Set());
   const [view, setView] = useState<typeof views[number]>('todo'), [limit, setLimit] = useState(pageSize);
   // Present means opened once: closing only hides the form, so an unsaved draft survives.
   const [edited, setEdited] = useState<Map<string, boolean>>(new Map());
   const streams = report?.overview.streams || [];
   const all = report ? [...streams, ...report.overview.others].sort((a, b) => b.date.localeCompare(a.date)) : [];
-  const can = (song: OverviewSong) => publishable(song) && !dirty.has(song.id);
+  const can = (song: OverviewSong) => !dirty.has(song.id) && (rejecting ? !loading && !failed && song.candidate?.status === 'review' : publishable(song));
   const pick = (songs: OverviewSong[], on: boolean) => setPicked(previous => { const next = new Set(previous); for (const song of songs) if (on) next.add(song.id); else next.delete(song.id); return next; });
   const matches = (s: OverviewStream) => (!talent || (s.talent || 'culua') === talent) && foldText([s.title, s.date, ...s.songs.flatMap(x => x.candidate ? [x.candidate.name, x.candidate.artist] : [])].join(' ')).includes(foldText(query));
   const inView = (s: OverviewStream, key = view) => key === 'all' || (key === 'todo' ? s.songs.some(unpublished) : key === 'empty' ? !s.count : s.codes.length > 0);
@@ -96,11 +117,12 @@ export default function Overview({ report, loading, failed, dirty, talentName, d
 
   return <section className="admin-overview" aria-label={o.title}>
     <div className="overview-heading"><div><h2>{!report ? o.title : total ? o.heading(streams.length, total) : failed ? o.title : o.clear}</h2>{total > 0 && <p className="admin-muted">{o.intro}</p>}</div>
-      <div className="overview-actions">{ready.some(song => !picked.has(song.id)) && <button type="button" className="admin-primary" onClick={() => pick(ready, true)}>{o.pick(ready.length)}</button>}<button type="button" aria-expanded={adding} onClick={() => setAdding(!adding)}>{adding ? o.addClose : o.add}</button></div></div>
+      <div className="overview-actions">{!rejecting && ready.some(song => !picked.has(song.id)) && <button type="button" className="admin-primary" onClick={() => pick(ready, true)}>{o.pick(ready.length)}</button>}<button type="button" aria-pressed={rejecting} disabled={!rejecting && (!report || loading || failed)} onClick={() => { setPicked(new Set()); setRejecting(!rejecting); }}>{rejecting ? e.finish : e.start}</button><button type="button" aria-expanded={adding} onClick={() => setAdding(!adding)}>{adding ? o.addClose : o.add}</button></div></div>
+    {rejecting && <p className="admin-warning">{e.instruction}</p>}
     {adding && newStream}
     {loading && !report && <p role="status">{o.loading}</p>}
     {failed && <p role="alert" className="admin-warning">{o.failed} {report && o.stale}</p>}
-    {outcome && <div role="status" className="overview-outcome"><p>{o.done(outcome.done)}</p>{outcome.skipped.length > 0 && <p>{o.skipped(outcome.skipped.length)}{outcome.skipped.join('、')}</p>}{outcome.stopped && <p>{o.stopped(outcome.stopped.name)}</p>}</div>}
+    {outcome && <div role="status" className="overview-outcome"><p>{(outcome.purpose === 'non-song' ? e : o).done(outcome.done)}</p>{outcome.skipped.length > 0 && <p>{(outcome.purpose === 'non-song' ? e : o).skipped(outcome.skipped.length)}{outcome.skipped.join('、')}</p>}{outcome.stopped && <p>{(outcome.purpose === 'non-song' ? e : o).stopped(outcome.stopped.name)}</p>}</div>}
     {notices}
     {report && <><div className="overview-filters"><div role="group" aria-label={o.viewLabel}>{views.map(key => <button type="button" key={key} aria-pressed={view === key} onClick={() => show(key)}>{o.views[key]} <span>{all.filter(s => inView(s, key)).length}</span></button>)}</div>
       {talents.length > 1 && <div role="group" aria-label={o.talents}>{['', ...talents].map(id => <button type="button" key={id} aria-pressed={talent === id} onClick={() => setTalent(id)}>{id ? talentName(id) : o.all}</button>)}</div>}
@@ -111,7 +133,7 @@ export default function Overview({ report, loading, failed, dirty, talentName, d
         const left = stream.songs.filter(unpublished), able = left.filter(can), on = able.filter(song => picked.has(song.id)).length, current = stream.video === video, open = current && expanded;
         const counts = (['ready', 'check', 'blocked'] as const).map(state => [state, left.filter(song => song.state === state).length] as const).filter(([, n]) => n);
         return <div key={stream.video} className="overview-stream">
-          <label className="overview-pick"><input type="checkbox" aria-label={o.selectStream(stream.title)} disabled={!able.length} checked={able.length > 0 && on === able.length} ref={element => { if (element) element.indeterminate = on > 0 && on < able.length; }} onChange={e => pick(able, e.target.checked)}/></label>
+          <label className="overview-pick"><input type="checkbox" aria-label={(rejecting ? e : o).selectStream(stream.title)} disabled={!able.length} checked={able.length > 0 && on === able.length} ref={element => { if (element) element.indeterminate = on > 0 && on < able.length; }} onChange={e => pick(able, e.target.checked)}/></label>
           <button type="button" className="overview-open" aria-expanded={open} onClick={() => openStream(stream.video)}>
             <span className="overview-name">{stream.title}<small>{stream.date.slice(0, 10)} · {talentName(stream.talent)}</small></span>
             {/* Keyed by slot: publishing replaces the record, and the same block should fade to its new state. */}
@@ -125,6 +147,6 @@ export default function Overview({ report, loading, failed, dirty, talentName, d
         </div>;
       })}
       {shown.length > limit && <button type="button" onClick={() => setLimit(limit + pageSize)}>{o.more(Math.min(pageSize, shown.length - limit))}</button>}</>}
-    {chosen.length > 0 && <div className="overview-bar"><strong>{o.selected(new Set(chosen.map(p => p.stream)).size, chosen.length)}</strong><div><button type="button" onClick={() => setPicked(new Set())}>{o.unselect}</button><button type="button" className="admin-primary" onClick={() => publish(chosen)}>{o.publish}</button></div></div>}
+    {chosen.length > 0 && <div className="overview-bar"><strong>{(rejecting ? e : o).selected(new Set(chosen.map(p => p.stream)).size, chosen.length)}</strong><div><button type="button" onClick={() => setPicked(new Set())}>{o.unselect}</button><button type="button" className="admin-primary" onClick={() => rejecting ? exclude(chosen) : publish(chosen)}>{rejecting ? e.review : o.publish}</button></div></div>}
   </section>;
 }

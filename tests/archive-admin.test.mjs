@@ -538,6 +538,63 @@ async function mountOverview(post=body=>new Response(JSON.stringify({id:body.inp
 }
 const tick=label=>act(async()=>document.querySelector(`input[aria-label="${label}"]`).click());
 
+test('collaborators can select blocked non-song fragments and review them before bulk exclusion',async()=>{
+ const {app,bodies,data}=await mountOverview((body,n,data)=>{
+  if(n===2)return new Response(JSON.stringify({error:'Version conflict',current:{id:body.input.id,version:9}}),{status:409});
+  data.candidates.find(c=>c.id===body.input.id).status='rejected';
+  return new Response(JSON.stringify({id:body.input.id,status:'rejected'}));
+ });
+ try{
+  await act(async()=>button('批次排除非歌曲片段').click());await openRow('歌枠');
+  await tick('選取「notime」');await tick('選取「twinA」');await tick('選取「twinB」');
+  assert.match(document.querySelector('.overview-bar').textContent,/共 3 個片段/);
+  assert.equal(button('檢查並發布'),undefined);
+  await act(async()=>button('檢查並排除').click());
+  assert.match(document.querySelector('dialog').textContent,/歌枠[\s\S]*notime[\s\S]*twinA[\s\S]*twinB/);
+  assert.equal(bodies.length,0);
+  await act(async()=>button('取消').click());assert.equal(bodies.length,0);
+  await act(async()=>button('檢查並排除').click());
+  data.candidates.find(c=>c.id==='twinB').version=2;
+  await accept();
+  assert.deepEqual(bodies.map(b=>[b.command,b.input.id,b.input.version]),[['candidate_reject','notime',1],['candidate_reject','twinA',1]]);
+  assert.equal(new Set(bodies.map(b=>b.input.request_id)).size,2);
+  assert.match(document.querySelector('.overview-outcome').textContent,/已排除 1 個片段[\s\S]*2 個片段/);
+  assert.equal(data.performances.length,3,'published and hidden performances are unchanged');
+ }finally{await app.close();}
+});
+
+test('non-song exclusion stops at a timeout and retries only that fragment with the original request ID',async()=>{
+ const {app,bodies}=await mountOverview((body,n)=>n===1?new Response(JSON.stringify({error:'upstream request timeout'}),{status:504}):new Response(JSON.stringify({id:body.input.id,status:'rejected'})));
+ try{
+  await act(async()=>button('批次排除非歌曲片段').click());await openRow('歌枠');
+  await tick('選取「notime」');await tick('選取「twinA」');
+  await act(async()=>button('檢查並排除').click());await accept();
+  assert.equal(bodies.length,1);assert.match(document.querySelector('.overview-outcome').textContent,/已排除 0 個片段[\s\S]*停止/);
+  await act(async()=>button('以同一識別碼重試').click());
+  assert.deepEqual(bodies[1],bodies[0]);assert.equal(bodies.length,2);
+  assert.match(document.querySelector('.overview-outcome').textContent,/已排除 1 個片段/);
+ }finally{await app.close();}
+});
+
+test('non-song selection excludes drafts and stale reports and resets when returning to publishing',async()=>{
+ const {app,state}=await mountOverview();
+ try{
+  await act(async()=>button('批次排除非歌曲片段').click());await openRow('歌枠');
+  await tick('選取「notime」');
+  await act(async()=>document.querySelector('button[aria-label="修正 notime"]').click());
+  const form=document.querySelector('form[data-record="notime"]');
+  await act(async()=>{form.elements.namedItem('name').value='Draft';form.elements.namedItem('name').dispatchEvent(new window.Event('input',{bubbles:true}));});
+  assert.equal(document.querySelector('input[aria-label="選取「notime」"]').disabled,true);
+  assert.equal(document.querySelector('.overview-bar'),null);
+  state.fail=true;await act(async()=>button('重新讀取資料').click());
+  assert.equal(document.querySelector('input[aria-label="選取「twinA」"]').disabled,true);
+  state.fail=false;await act(async()=>button('重新讀取資料').click());
+  await tick('選取「twinA」');await act(async()=>button('結束批次排除').click());
+  assert.equal(document.querySelector('.overview-bar'),null);
+  assert.equal(document.querySelector('input[aria-label="選取「twinA」"]').disabled,true);
+ }finally{await app.close();}
+});
+
 test('overview separates streams with songs left and never offers a song that cannot be published',()=>{
  const {inspectQuality}=loadModule(path.join(repo,'utils/archive/quality.ts'));
  const {streams,others}=inspectQuality(overviewData()).overview;

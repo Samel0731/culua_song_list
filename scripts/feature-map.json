@@ -969,6 +969,55 @@
       ]
     },
     {
+      "id": "admin-exclude-segments",
+      "names": {
+        "zh": "批次排除非歌曲片段",
+        "ja": "曲以外の候補の一括除外",
+        "en": "bulk exclude non-song segments"
+      },
+      "steps": [
+        {
+          "goto": "/admin/demo"
+        },
+        {
+          "click": ".overview-actions button >> text=批次排除非歌曲片段"
+        },
+        {
+          "click": ".overview-open >> text=缺影片長度示範"
+        },
+        {
+          "click": "input[aria-label='選取「Sample 歌枠 · 缺影片長度示範」的待審片段']"
+        },
+        {
+          "expect": ".overview-bar",
+          "text": "個片段"
+        },
+        {
+          "screenshot": "admin-exclude-segments-selected"
+        },
+        {
+          "click": ".overview-bar button >> text=檢查並排除"
+        },
+        {
+          "expect": "dialog",
+          "text": "請確認它們不是歌曲"
+        },
+        {
+          "screenshot": "admin-exclude-segments-confirm"
+        },
+        {
+          "click": "dialog button.admin-primary"
+        },
+        {
+          "expect": ".overview-outcome",
+          "text": "已排除"
+        },
+        {
+          "screenshot": "admin-exclude-segments"
+        }
+      ]
+    },
+    {
       "id": "admin-overview",
       "names": {
         "zh": "未發布歌曲總覽",

@@ -223,6 +223,7 @@ export const adminCopy = {
   '已刪除':['削除済み','Deleted'],
   '重新確認並儲存':['確認して保存し直す','Review and save again'],
   '批次發布歌曲':['選択した曲をまとめて公開','Publish selected songs'],
+  '批次排除非歌曲片段':['曲以外の候補をまとめて除外','Exclude non-song segments'],
   '請先儲存修改':['先に変更を保存してください','Save your changes first'],
   '請先選擇直播':['先に歌枠を選択してください','Choose a stream first'],
   '已啟用':['有効','Enabled'],

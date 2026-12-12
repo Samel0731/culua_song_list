@@ -9,7 +9,7 @@ import { Comparison, ConfirmDialog, DraftContext, DraftForm, Technical, OcrRows,
 import { adminCopy, type CopyKey } from './copy';
 import { demoDashboard, demoCommand } from './demoData';
 import QualityPanel, { Duplicates, type BatchOutcome } from './QualityPanel';
-import Overview, { overviewCopy, type Publishing } from './Overview';
+import Overview, { exclusionCopy, overviewCopy, type Publishing } from './Overview';
 import { ImportAlert } from './ImportStatus';
 import StreamDetails from './StreamDetails';
 import Settings, { type SettingKey } from './Settings';
@@ -180,8 +180,8 @@ export default function Admin({ authenticated, allowed, demo = false, configured
     if (!report.complete || !Array.isArray(report.duplicates)) throw new Error('讀取失敗');
     return report;
   };
-  const runBatch = async (name: BatchOutcome['command'], items: { id: string; version: number; name: string }[], eligible: (report: QualityReport) => { id: string; version: number }[]) => {
-    const outcome: BatchOutcome = { command: name, done: 0, skipped: [], stopped: null };
+  const runBatch = async (name: BatchOutcome['command'], items: { id: string; version: number; name: string }[], eligible: (report: QualityReport) => { id: string; version: number }[], purpose?: BatchOutcome['purpose']) => {
+    const outcome: BatchOutcome = { command: name, purpose, done: 0, skipped: [], stopped: null };
     setBatch(null);
     await run(async () => {
       const still = new Map(eligible(await currentReport()).map(row => [row.id, row.version]));
@@ -212,6 +212,16 @@ ${effect}`)) return false;
     const check = picked.filter(p => p.song.state === 'check').map(p => p.song.candidate!.name);
     if (!await confirm('批次發布歌曲', [o.confirm(picked.length), '', ...groups, ...(check.length ? [o.confirmCheck(check.length) + check.join('、')] : [])].join('\n').trim(), o.publishCount(picked.length))) return;
     await runBatch('candidate_publish', picked.map(p => p.song.candidate!), report => report.overview.streams.flatMap(s => s.songs.filter(publishable).map(song => song.candidate!)));
+  };
+  const excludeSegments = async (picked: Publishing[]) => {
+    if (lock.current || pending || !picked.length) return;
+    const e = exclusionCopy[lang];
+    const groups = [...new Set(picked.map(p => p.stream))].map(stream => [
+      `${stream.date.slice(0, 10)} ${stream.title} · ${e.count(picked.filter(p => p.stream === stream).length)}`,
+      ...picked.filter(p => p.stream === stream).map(p => `${p.song.position}. ${p.song.candidate!.name} — ${p.song.candidate!.artist || '—'} · ${timestamp(p.song.candidate!.timestamp_seconds) || '—'}`), '',
+    ].join('\n'));
+    if (!await confirm('批次排除非歌曲片段', [e.confirm(picked.length), '', ...groups].join('\n').trim(), e.action(picked.length))) return;
+    await runBatch('candidate_reject', picked.map(p => p.song.candidate!), report => report.overview.streams.flatMap(stream => stream.songs.filter(song => song.candidate?.status === 'review' && !dirtyRef.current.has(song.id)).map(song => song.candidate!)), 'non-song');
   };
   const reload = async () => { setReloads(n => n + 1); setResult(null); setError(''); try { await load(); setMessage('資料已重新讀取'); } catch (e) { setError((e as Error).message); } };
   const confirmPending = async () => {
@@ -249,10 +259,10 @@ ${effect}`)) return false;
       {result && data && <SavedResult record={result} demo={demo} hasPublic={result.command === 'candidate_publish' || data.performances.some(p => p.published && (result.values.video_id ? p.video_id === result.values.video_id : p.song_id === result.values.id))} issues={inspectQuality(data).items.find(i => i.id === String(result.values.id || result.values.video_id))?.codes || []}/>}<button type="button" onClick={clear}>{t('關閉')}</button></>}</div>}
     {!data && <div className="admin-card"><p role="status">{t(error ? '讀取失敗' : '正在載入角色與資料…')}</p></div>}
     {data && <fieldset disabled={busy || !!pending} className="admin-work">
-    {section === 'streams' && <QualityPanel demo={demo ? data : undefined} revision={saved + reloads} drafts={dirtyRef}>{state => <Overview {...state} dirty={dirtyIds} talentName={talentName} demo={demo} outcome={batch?.command === 'candidate_publish' ? batch : null} publish={publishSongs}
+    {section === 'streams' && <QualityPanel demo={demo ? data : undefined} revision={saved + reloads} drafts={dirtyRef}>{state => <Overview {...state} dirty={dirtyIds} talentName={talentName} demo={demo} outcome={batch?.command === 'candidate_publish' || batch?.purpose === 'non-song' ? batch : null} publish={publishSongs} exclude={excludeSegments}
       video={video} expanded={expanded} open={openStream} adding={adding} setAdding={next => { if (next || leave()) setAdding(next); }}
       newStream={<StreamForm talents={talents} run={run} command={command}/>}
-      notices={<><ImportAlert jobs={data.jobs} open={() => go('settings', 'jobs')}/>{data.role === 'owner' && <Duplicates items={!state.loading && !state.failed && state.report?.duplicates || []} reject={rejectDuplicates} outcome={batch?.command === 'candidate_reject' ? batch : null} busy={busy || !!pending}/>}</>}
+      notices={<><ImportAlert jobs={data.jobs} open={() => go('settings', 'jobs')}/>{data.role === 'owner' && <Duplicates items={!state.loading && !state.failed && state.report?.duplicates || []} reject={rejectDuplicates} outcome={batch?.command === 'candidate_reject' && !batch.purpose ? batch : null} busy={busy || !!pending}/>}</>}
       songForm={(song, stream) => { const own = song.candidate!; const live = data.candidates.find(x => x.id === own.id); const candidate = live && live.version > own.version ? live : own; return <CandidateForm key={recordKey(candidate.id, candidate.version)} candidate={candidate} occupied={song.codes.includes('position')} duration={stream.duration} video={stream.video} command={command} run={run}/>; }}
       details={row => <StreamDetails key={row.video} stream={row} data={data} ready={loaded === row.video} failed={!!error} epoch={newEpoch} recordKey={recordKey} command={command} run={run}
         streamForm={stream && <StreamForm key={recordKey(stream.video_id, stream.version)} stream={stream} talents={talents} run={run} command={command}/>}
