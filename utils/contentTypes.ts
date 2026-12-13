@@ -18,10 +18,8 @@ export interface WorkSelection { sourceUrl: string; pinned: boolean; order: numb
 export interface SourceState {
   name: string; url: string; updatedAt: string | null; status: 'ready' | 'stale' | 'error' | 'unconfigured';
 }
-/** Official channel feed compared with the archive; an unreadable feed is never reported as zero. */
-export type ChannelCheck =
-  | { status: 'ready'; talent: string; feedSize: number; streams: { videoId: string; title: string; published: string }[] }
-  | { status: 'error'; talent: string };
+/** Singing streams found in one official channel feed. */
+export interface ChannelCheck { status: 'ready'; talent: string; feedSize: number; streams: { videoId: string; title: string; published: string }[] }
 export interface HubContent {
   news: NewsItem[]; works: OfficialWork[]; timeline: TimelineItem[];
   fanPosts: FanPost[]; selections: WorkSelection[]; sources: SourceState[];

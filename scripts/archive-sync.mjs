@@ -1,16 +1,17 @@
 import { randomUUID } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
-import { reconcileSetlists, parseSetlist } from '../utils/archive/ingestion.mjs';
+import { reconcileSetlists } from '../utils/archive/ingestion.mjs';
 import { youtubeClient, isoDuration, BudgetExceeded } from '../utils/archive/youtube.mjs';
 import { cleanupUploads } from '../utils/archive/storage.mjs';
-import { checkStreamVideo, isSingingStream, scanFailure } from '../utils/archive/worker.mjs';
+import { checkStreamVideo, commentEvidence, isSingingStream, refusesProject, scanFailure, streamDate, freshScanState, pageScanState, failureState } from '../utils/archive/worker.mjs';
 import { talentById } from '../utils/archive/talentRules.mjs';
 
 const env=name=>{const value=process.env[name];if(!value)throw new Error(`Missing ${name}`);return value;};
 const db=createClient(env('NEXT_PUBLIC_SUPABASE_URL'),env('SUPABASE_SERVICE_ROLE_KEY'),{auth:{persistSession:false,autoRefreshToken:false}});
 const yt=youtubeClient(env('YOUTUBE_API_KEY'),{maxMs:570000});
 const result=async promise=>{const response=await promise;if(response.error)throw new Error(response.error.message);return response.data;};
-async function all(table,configure=q=>q) {
+// Pages need a stable unique order, or rows can be skipped between them.
+async function all(table,configure=q=>q.order('id')) {
   const rows=[];
   for(let offset=0;;offset+=1000) {const page=await result(configure(db.from(table).select('*')).range(offset,offset+999));rows.push(...page);if(page.length<1000)return rows;}
 }
@@ -18,7 +19,6 @@ const jobKey=process.env.ARCHIVE_JOB_KEY||`daily:${new Date().toISOString().slic
 const job=await result(db.rpc('archive_job_claim',{key:jobKey}));
 if(!job){console.log('Already completed or another worker holds the lease');process.exit(0);}
 const errors=[], warnings=[], stats={discovered:0,scanned:0,published:0,deferred:0}, discoveredBy={};
-const streamDate=value=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(value));
 
 // Each collected talent keeps its own channel, cursor and activation time in archive_talents.
 async function discover(talent) {
@@ -42,28 +42,25 @@ async function discover(talent) {
 }
 
 async function scan(stream,catalog,aliases,channels) {
-  let cursor=stream.scan_cursor,count=stream.scan_count,generation=stream.scan_generation;
+  let cursor=stream.scan_cursor,count=stream.scan_count,generation=stream.scan_generation,clearRetry=false;
   if(!cursor) {
+    clearRetry=true;
     const videos=await yt.get('videos',{part:'snippet,contentDetails,liveStreamingDetails',id:stream.video_id});
     const video=videos.items?.[0];
     checkStreamVideo(video,stream.channel_id||channels.get(stream.talent_id));
     stream.duration=isoDuration(video.contentDetails.duration);count=0;generation=randomUUID();
-    await result(db.from('archive_streams').update({duration:stream.duration,scan_generation:generation,scan_count:0,scan_complete:false,scan_status:'incomplete',retry_requested:false,last_error:null}).eq('video_id',stream.video_id));
+    await result(db.from('archive_streams').update(freshScanState(stream.duration,generation)).eq('video_id',stream.video_id));
   }
   while(count<1000) {
     const page=await yt.get('commentThreads',{part:'snippet',videoId:stream.video_id,maxResults:100,textFormat:'plainText',order:'time',pageToken:cursor});
-    const comments=page.items.map(item=>({id:item.snippet.topLevelComment.id,...item.snippet.topLevelComment.snippet}));
-    const evidence=comments.filter(c=>c.authorChannelId?.value&&parseSetlist(c.textOriginal||c.textDisplay).length>=2).map(c=>({
-      video_id:stream.video_id,kind:'youtube',status:'ready',comment_id:c.id,author_id:c.authorChannelId.value,
-      source_url:`https://www.youtube.com/watch?v=${stream.video_id}&lc=${c.id}`,raw_text:c.textOriginal||c.textDisplay,
-      expires_at:new Date(Date.now()+30*86400000).toISOString(),scan_generation:generation,
-    }));
+    const evidence=commentEvidence(page.items,stream.video_id,generation,new Date());
     if(evidence.length)await result(db.from('archive_evidence').upsert(evidence,{onConflict:'video_id,comment_id'}));
-    count+=comments.length;cursor=page.nextPageToken||null;
+    count+=page.items.length;cursor=page.nextPageToken||null;
     const complete=!cursor;
-    await result(db.from('archive_streams').update({scan_cursor:cursor,scan_count:count,scan_complete:complete,scan_status:complete?'ready':'incomplete',last_checked_at:new Date().toISOString()}).eq('video_id',stream.video_id));
+    await result(db.from('archive_streams').update(pageScanState(cursor,count,clearRetry,new Date())).eq('video_id',stream.video_id));
+    clearRetry=false;
     if(complete||count>=1000) {
-      const stored=await all('archive_evidence',q=>q.eq('video_id',stream.video_id).eq('kind','youtube').eq('scan_generation',generation));
+      const stored=await all('archive_evidence',q=>q.eq('video_id',stream.video_id).eq('kind','youtube').eq('scan_generation',generation).order('id'));
       const candidates=reconcileSetlists(stored.filter(c=>c.raw_text&&c.author_id).map(c=>({id:c.comment_id,author_id:c.author_id,text:c.raw_text})),catalog,aliases,stream.duration,complete);
       stats.published+=await result(db.rpc('archive_apply_scan',{vid:stream.video_id,candidates}));
       await result(db.from('archive_streams').update({scan_status:complete?(candidates.length?'ready':'no_setlist'):'incomplete',retry_requested:false}).eq('video_id',stream.video_id));
@@ -76,23 +73,24 @@ try {
   await result(db.rpc('archive_expire_evidence'));
   const [talents,catalog,aliases]=await Promise.all([all('archive_talents'),all('archive_songs'),all('archive_aliases')]);
   const channels=new Map(talents.map(t=>[t.id,t.channel_id]));
+  let refused=false;
   for(const talent of talents.filter(t=>t.activation_at)) {
     if(!talentById(talent.id)){warnings.push(`${talent.id}: no title rule for this talent`);continue;}
     try{await discover(talent);}
-    catch(error){if(error instanceof BudgetExceeded){stats.deferred++;break;}errors.push(`discovery ${talent.id}: ${error.message}`);}
+    catch(error){if(error instanceof BudgetExceeded){stats.deferred++;break;}errors.push(`discovery ${talent.id}: ${error.message}`);refused=refusesProject(error);if(refused)break;}
   }
   const cutoff=new Date(Date.now()-14*86400000).toISOString().slice(0,10);
-  const streams=await all('archive_streams',q=>q.or(`retry_requested.eq.true,stream_date.gte.${cutoff},scan_cursor.not.is.null`).order('last_checked_at',{ascending:true,nullsFirst:true}));
+  const streams=await all('archive_streams',q=>q.or(`retry_requested.eq.true,stream_date.gte.${cutoff},scan_cursor.not.is.null`).order('listed',{ascending:false,nullsFirst:true}).order('last_checked_at',{ascending:true,nullsFirst:true}).order('video_id'));
   for(const stream of streams) {
+    if(refused){stats.deferred++;break;}
     // A capped 1,000-comment scan remains review-only; a manual retry starts a fresh scan.
     if(stream.scan_count>=1000 && !stream.retry_requested && !stream.scan_complete)continue;
     try{yt.check();await scan(stream,catalog,aliases,channels);}
     catch(error){
       if(error instanceof BudgetExceeded){stats.deferred++;break;}
+      if(refusesProject(error)){stats.deferred++;errors.push(`${stream.video_id}: ${error.message}`);break;}
       const failure=scanFailure(error);
-      // A stopped retry also drops a partial cursor so the stream is not reselected every run.
-      const stop=failure.retry===false?{retry_requested:false,scan_cursor:null}:{};
-      await result(db.from('archive_streams').update({scan_status:failure.status,last_error:error.message,last_checked_at:new Date().toISOString(),scan_complete:false,...stop}).eq('video_id',stream.video_id));
+      await result(db.from('archive_streams').update(failureState(failure,error.message,new Date())).eq('video_id',stream.video_id));
       if(failure.fails)errors.push(`${stream.video_id}: ${error.message}`);
       else if(failure.warn)warnings.push(`${stream.video_id}: ${error.message}`);
     }

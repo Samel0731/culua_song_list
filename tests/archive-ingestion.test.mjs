@@ -1,11 +1,11 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {parseSetlist,parseTimestamp,reconcileSetlists,videoIdFromUrl,validateImageUrl,validateXPost,imageMime,normalizeDate} from '../utils/archive/ingestion.mjs';
+import {parseSetlist,parseDescriptionSetlist,parseTimestamp,reconcileSetlists,videoIdFromUrl,validateImageUrl,validateXPost,imageMime,normalizeDate} from '../utils/archive/ingestion.mjs';
 import {parseSheet,groupSheetRows} from '../utils/archive/sheet.mjs';
 import {encryptBackup,decryptBackup} from '../utils/archive/backup.mjs';
 import {youtubeClient,YouTubeError,BudgetExceeded,isoDuration} from '../utils/archive/youtube.mjs';
-import {checkStreamVideo,isSingingStream,scanFailure,StreamProblem} from '../utils/archive/worker.mjs';
+import {checkStreamVideo,isSingingStream,scanFailure,refusesProject,StreamProblem,streamDate,freshScanState,pageScanState,failureState,backfillPage} from '../utils/archive/worker.mjs';
 const fixtures=JSON.parse(await readFile(new URL('./fixtures/culua-comments.json',import.meta.url)));
 const catalogFor=comments=>parseSetlist(comments[0].text).map((s,i)=>({...s,id:`song-${i}`}));
 
@@ -95,15 +95,40 @@ test('a stream that cannot be scanned stops its own retry instead of failing eve
   // YouTube refusals tied to one video stop that stream only; comments switched off stays a quiet status.
   assert.deepEqual(scanFailure(new YouTubeError('YouTube 404: videoNotFound','videoNotFound',404)),{status:'error',retry:false,fails:false,warn:true});
   assert.deepEqual(scanFailure(new YouTubeError('YouTube 403: commentsDisabled','commentsDisabled',403)),{status:'comments_disabled',retry:false,fails:false,warn:false});
-  // Quota, network and server failures still fail the run and leave the retry untouched.
+  // Quota, network and server failures still fail the run.
   for(const error of [new YouTubeError('YouTube 403: quotaExceeded','quotaExceeded',403),new YouTubeError('YouTube 503: backendError','backendError',503),new Error('fetch failed')])
     assert.deepEqual(scanFailure(error),{status:'error',retry:null,fails:true,warn:false});
+});
+test('scan state: a budget stop keeps the retry request, the first page or any other failure clears it',()=>{
+  assert.equal(streamDate('2026-12-04T16:00:01Z'),'2026-12-05');
+  assert.equal(streamDate('2026-12-04T15:59:59Z'),'2026-12-04');
+  // BudgetExceeded writes nothing after the fresh-scan reset, so retry_requested stays true.
+  assert.deepEqual(freshScanState(3600,'gen'),{duration:3600,scan_generation:'gen',scan_count:0,scan_complete:false,scan_status:'incomplete',last_error:null});
+  const now=new Date('2026-12-05T00:17:00Z');
+  assert.deepEqual(pageScanState('next',100,true,now),{scan_cursor:'next',scan_count:100,scan_complete:false,scan_status:'incomplete',last_checked_at:now.toISOString(),retry_requested:false});
+  assert.deepEqual(pageScanState(null,150,false,now),{scan_cursor:null,scan_count:150,scan_complete:true,scan_status:'ready',last_checked_at:now.toISOString()});
+  // An unexpected first-page error stops the flag so a backfilled stream without a cursor is not failed again every day.
+  const unexpected=failureState({status:'error',retry:null},'fetch failed',now);
+  assert.equal(unexpected.retry_requested,false);assert.equal('scan_cursor' in unexpected,false);
+  assert.deepEqual(failureState({status:'comments_disabled',retry:false},'off',now),{scan_status:'comments_disabled',last_error:'off',last_checked_at:now.toISOString(),scan_complete:false,retry_requested:false,scan_cursor:null});
+});
+test('backfill keeps uploads from from-date up to, not including, activation and stops past from-date',()=>{
+  const item=(videoId,at)=>({contentDetails:{videoId,videoPublishedAt:at}});
+  const from=Date.parse('2025-01-01T00:00:00+08:00'),until=Date.parse('2026-12-02T03:00:00Z');
+  const newer=[item('atActivate','2026-12-02T03:00:00Z'),item('inside0001','2026-06-01T12:00:00Z'),item('atFrom0001','2024-12-31T16:00:00Z')];
+  assert.deepEqual(backfillPage(newer,from,until),{keep:[newer[1],newer[2]],done:false});
+  const older=[item('inside0002','2025-03-01T12:00:00Z'),item('beforeFrom','2024-12-31T15:59:59Z')];
+  assert.deepEqual(backfillPage(older,from,until),{keep:[older[0]],done:true});
+  // Items without a publish time (scheduled streams) are neither kept nor end the walk.
+  assert.deepEqual(backfillPage([item('scheduled1',undefined)],from,until),{keep:[],done:false});
 });
 test('each talent has its own singing-stream title rule; Shorts and premieres are excluded by length',()=>{
   const video=(channelId,title,{duration='PT1H30M',ended=true}={})=>({snippet:{channelId,title},contentDetails:{duration},liveStreamingDetails:ended?{actualEndTime:'2026-12-01T15:00:00Z'}:{}});
   const neun='UCFWD2vvDJqjimIzhjEvogNQ',meda='UC0HX1e5jJnhN5Xn0epV2wzA',culua='UCn1Zf28m6WbhMDjMjdIjOIA';
   assert.equal(isSingingStream(video(neun,'[ SINGING ] 神にちわ～ [ NEUN ]'),'neun'),true);
   assert.equal(isSingingStream(video(neun,'[SINGING] レツゴー'),'neun'),true);
+  for(const title of ['LIVE999 ( piano ) = SINGING =','【 歌枠 / #karaoke 】残暑【 NEUN 】','【 #MELUNE1周年記念 】THX ≀ SINGING STREAM【 NEUN 】'])assert.equal(isSingingStream(video(neun,title),'neun'),true,title);
+  assert.equal(isSingingStream(video(neun,'LIVE999 ( リズム天国 ) = GAMING ='),'neun'),false);
   assert.equal(isSingingStream(video(neun,'此処 / のあ - Cover【NEUN / RK Music】'),'neun'),false,'covers are not streams');
   assert.equal(isSingingStream(video(meda,'【#歌枠】れべるあ～っぷ！！！【MEDA / RK Music】'),'meda'),true);
   assert.equal(isSingingStream(video(meda,'【#色づく夜の歌枠リレー】染脳！【MEDA / RK Music】'),'meda'),true);
@@ -115,4 +140,20 @@ test('each talent has its own singing-stream title rule; Shorts and premieres ar
   assert.equal(isSingingStream(video(culua,'【歌枠】新曲出ました｜Culua′s PlayList 31【CULUA】'),'culua'),true);
   assert.equal(isSingingStream(video(culua,'[ SINGING ] x'),'culua'),false);
   assert.equal(isSingingStream(video(culua,'【歌枠】'),'unknown'),false);
+});
+test('viewer decorations around a title or artist do not become part of the song',()=>{
+  const rows=text=>parseSetlist(text).map(s=>[s.name,s.artist]);
+  assert.deepEqual(rows('0:00:56 ~ 0:04:34 飛翔 / V.W.P\n01:43 ~ 04:50 いらないもの / なとり\n0:21:46 #03  カタオモイ / Aimer\n0:01:41 ├01🎶  クイーンオブハート / 奏音69\n0:32:17 🎶God knows... / 涼宮ハルヒ(平野綾)'),
+    [['飛翔','V.W.P'],['いらないもの','なとり'],['カタオモイ','Aimer'],['クイーンオブハート','奏音69'],['God knows...','涼宮ハルヒ(平野綾)']]);
+  assert.deepEqual(rows('1:17:46 ダーリンダンス / かいりきベア   ( 1:17:17 )\n0:08:53 ローリンガール / wowaka  ( →09:47 )'),[['ダーリンダンス','かいりきベア'],['ローリンガール','wowaka']]);
+  assert.deepEqual(rows('1:00 -ERROR / niki\n3:00 1/3の純情な感情 / SIAM SHADE\n4:00 #1 / X\n5:00 🎶 / Y'),
+    [['-ERROR','niki'],['1/3の純情な感情','SIAM SHADE'],['#1','X'],['🎶','Y']]);
+  assert.deepEqual(rows('2:00 #03 MC\n3:00 🎤 ED\n4:00 曲 / 歌手'),[['曲','歌手']],'a decorated talk line is still not a song');
+  assert.deepEqual(rows('0:15 4:00 A.M. / 大貫妙子'),[['4:00 A.M.','大貫妙子']]);
+  assert.deepEqual(parseDescriptionSetlist('0:15 01. 4:00 A.M. / 大貫妙子').map(s=>s.name),['4:00 A.M.'],'a title may start with a time');
+  assert.deepEqual(parseDescriptionSetlist('00:32:17 01. 🎶God knows...／涼宮ハルヒ').map(s=>s.name),['God knows...']);
+});
+test('a refused YouTube project stops the run; a refusal tied to one video does not',()=>{
+  for(const [reason,status] of [['quotaExceeded',403],['rateLimitExceeded',403],['rateLimitExceeded',429]])assert.equal(refusesProject(new YouTubeError(reason,reason,status)),true);
+  for(const error of [new YouTubeError('x','commentsDisabled',403),new YouTubeError('x','forbidden',403),new YouTubeError('x','backendError',503),new Error('fetch failed')])assert.equal(refusesProject(error),false);
 });

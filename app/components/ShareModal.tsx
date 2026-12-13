@@ -4,7 +4,7 @@ import Image from 'next/image';
 import React, { useRef, useState, useEffect } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { toPng } from 'html-to-image';
-import { X, Download, Share2, Music2 } from 'lucide-react';
+import { X, Download } from 'lucide-react';
 import { GroupedSong, SongVersion } from '@/utils/dataProcessor';
 import { stageCopy } from '@/utils/stageCopy';
 import { useLanguage } from '@/context/LanguageContext';
@@ -80,53 +80,43 @@ export default function ShareModal({ isOpen, onClose, song, version }: ShareModa
   };
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
+    <div className="dialog-backdrop fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/70">
 
-      <div ref={dialogRef} role="dialog" aria-modal="true" aria-label={t.share_modal_title} className="relative w-full max-w-md bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl overflow-hidden flex flex-col">
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-label={t.share_modal_title} className="dialog-panel relative w-full max-w-md max-h-full bg-slate-800 overflow-y-auto flex flex-col">
 
-        <div className="flex items-center justify-between p-4 border-b border-slate-800">
-          <h3 className="text-lg font-bold text-white flex items-center gap-2">
-            <Share2 size={18} className="text-blue-400" />
+        <div className="flex items-center justify-between py-2 pl-5 pr-2">
+          <h3 className="text-lg font-bold text-white">
             {t.share_modal_title}
           </h3>
-          <button aria-label={stageCopy[lang].collapse} onClick={onClose} className="text-slate-400 hover:text-white transition-colors">
+          <button aria-label={stageCopy[lang].collapse} onClick={onClose} className="icon-button">
             <X size={20} />
           </button>
         </div>
 
-        <div className="p-6 flex flex-col items-center bg-slate-950/50">
-          <div className="relative overflow-hidden rounded-xl shadow-lg transform scale-[0.85] sm:scale-100 origin-center">
+        <div className="flex flex-col items-center bg-slate-900 py-6">
+          <div className="overflow-hidden">
              <div
                ref={cardRef}
-               className="w-[320px] bg-gradient-to-br from-indigo-900 to-slate-900 border border-slate-700/50 p-6 text-center text-white relative overflow-hidden"
+               className="w-[300px] bg-indigo-900 p-6 text-left text-white"
              >
-                <div className="absolute top-0 right-0 -mr-8 -mt-8 w-32 h-32 bg-blue-500/20 rounded-full blur-2xl" />
-                <div className="absolute bottom-0 left-0 -ml-8 -mb-8 w-32 h-32 bg-purple-500/20 rounded-full blur-2xl" />
+                <Image width={56} height={56} unoptimized src="/icon-512x512.png" alt="CULUA" className="mb-6" />
 
-                <div className="relative z-10 mx-auto w-20 h-20 rounded-full p-1 bg-gradient-to-tr from-blue-400 to-purple-500 mb-4 shadow-lg">
-                   <Image width={80} height={80} unoptimized
-                     src="/icon-512x512.png"
-                     alt="CULUA"
-                     className="w-full h-full rounded-full bg-slate-900 object-cover"
-                   />
-                </div>
-
-                <div className="relative z-10 mb-6">
-                  <h2 className="text-xl font-bold leading-tight mb-1 text-blue-100 drop-shadow-md line-clamp-2">
+                <div className="mb-5">
+                  <h2 className="text-2xl font-extrabold leading-tight mb-1 line-clamp-2" lang="ja">
                     {song.songName}
                   </h2>
-                  <p className="text-sm text-blue-300/80 font-medium flex items-center justify-center gap-1">
-                    <Music2 size={12} /> {song.artist}
+                  <p className="text-sm text-blue-300">
+                    {song.artist}
                   </p>
                 </div>
 
-                <div className="relative z-10 my-4 border-t border-white/10 pt-4">
-                  <p className="text-xs text-slate-300 italic font-serif opacity-80">
+                <div className="my-5">
+                  <p className="text-sm text-slate-200">
                     &ldquo;{t.share_card_desc}&rdquo;
                   </p>
                 </div>
 
-                <div className="relative z-10 bg-white p-2 rounded-lg inline-block shadow-lg mb-2">
+                <div className="bg-white p-2 inline-block">
                   <QRCodeSVG
                     value={shareUrl}
                     size={90} //稍微加大一點點方便掃描
@@ -143,23 +133,23 @@ export default function ShareModal({ isOpen, onClose, song, version }: ShareModa
                     }}
                   />
                 </div>
-                <p className="relative z-10 text-[10px] text-slate-500 uppercase tracking-widest mt-1">
-                  Scan to Listen
+                <p className="text-xs text-slate-200 mt-1">
+                  Scan to listen
                 </p>
              </div>
           </div>
         </div>
 
-        <div className="p-4 bg-slate-900 border-t border-slate-800 flex justify-end">
+        <div className="p-5 flex flex-wrap items-start gap-3">
           <ShareSiteLink path={songPath(song.songName, version)} title={song.songName}/>
           <button
             onClick={handleDownload}
             disabled={isGenerating}
-            className="flex items-center gap-2 bg-blue-600 hover:bg-blue-500 text-white px-6 py-2.5 rounded-full font-bold transition-all shadow-lg active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
+            className="stage-button primary"
           >
             {isGenerating ? (
               <>
-                 <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                 <div className="w-4 h-4 border-2 border-current/30 border-t-current rounded-full animate-spin" />
                  {t.share_downloading}
               </>
             ) : (

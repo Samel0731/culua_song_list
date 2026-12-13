@@ -1,0 +1,3 @@
+# Only main gets a site. Netlify skips the build when `ignore` exits 0.
+[build]
+  ignore = '[ "$CONTEXT" != "production" ]'

@@ -3,13 +3,11 @@ export type Language = 'zh' | 'ja' | 'en';
 export interface Translation {
   // 通用導航與列表
   title: string;
-  search_placeholder: string;
   loading: string;
   no_results: string;
   search_approximate: string;
   nav_home: string;
   nav_songs: string;
-  nav_artists: string;
   nav_recommend: string;
   nav_stats: string;
   nav_social: string;
@@ -17,8 +15,6 @@ export interface Translation {
   new_tag: string;
   sort_name: string;
   sort_count: string;
-  select_artist_prompt: string;
-  total_songs: string;
 
   // 首頁區塊 (Home Sections)
   section_most_performed: string;
@@ -94,45 +90,16 @@ export interface Translation {
   share_download: string;
   share_downloading: string;
 
-  // 數據統計頁面 (Stats Page)
-  stats_title: string;
-  stats_quick_filter_all: string;
-  stats_quick_filter_year: string;
-  stats_card_total_performances: string;
-  stats_card_song_library: string;
-  stats_card_artists: string;
-  stats_card_new_songs: string;
-  stats_card_unit_times: string;
-  stats_card_unit_songs: string;
-  stats_card_unit_groups: string;
-  stats_new_song_ratio: string;
-  stats_chart_trend: string;
-  stats_chart_diversity: string;
-  stats_chart_bubble: string;
-  stats_chart_top_artists: string;
-  stats_diversity_mainstay: string;
-  stats_diversity_favorite: string;
-  stats_diversity_occasional: string;
-  stats_diversity_first: string;
-  stats_bubble_legend_current: string;
-  stats_bubble_legend_past: string;
-  stats_table_rank: string;
-  stats_table_song: string;
-  stats_table_artist: string;
-  stats_table_count: string;
-  stats_tooltip_latest_year: string;
 }
 
 export const translations: Record<Language, Translation> = {
   zh: {
     title: "Culua 歌單",
-    search_placeholder: "搜尋歌名、歌手...",
     loading: "載入中...",
     no_results: "沒有找到相關歌曲",
     search_approximate: "沒有完全符合的歌曲，以下是拼法相近的結果。",
     nav_home: "首頁",
     nav_songs: "所有歌曲",
-    nav_artists: "原唱歌手",
     nav_recommend: "推薦",
     nav_stats: "數據洞察",
     nav_social: "社群動態",
@@ -140,8 +107,6 @@ export const translations: Record<Language, Translation> = {
     new_tag: "最新",
     sort_name: "依歌名",
     sort_count: "依次數",
-    select_artist_prompt: "請選擇一位歌手查看詳細資訊",
-    total_songs: "共 {count} 首歌",
     section_most_performed: "演唱最多",
     section_discover: "隨機探索",
     section_twitter: "X 最新動態",
@@ -198,42 +163,14 @@ export const translations: Record<Language, Translation> = {
     share_card_desc: "我在聽這首神曲，你也來聽！",
     share_download: "下載推坑圖",
     share_downloading: "生成中...",
-    stats_title: "數據洞察",
-    stats_quick_filter_all: "全部時間",
-    stats_quick_filter_year: "{year} 年",
-    stats_card_total_performances: "演唱總次數",
-    stats_card_song_library: "歌曲庫總量",
-    stats_card_artists: "涵蓋原唱",
-    stats_card_new_songs: "區間內本站首次紀錄的歌曲",
-    stats_card_unit_times: "次",
-    stats_card_unit_songs: "首",
-    stats_card_unit_groups: "組",
-    stats_new_song_ratio: "佔區間演唱次數之 {ratio}%",
-    stats_chart_trend: "每月演唱活躍趨勢",
-    stats_chart_diversity: "歌手翻唱廣度組成",
-    stats_chart_bubble: "常唱歌曲分佈（本站最早紀錄日期／次數）",
-    stats_chart_top_artists: "最常翻唱的原唱 Top 10",
-    stats_diversity_mainstay: "11 次以上",
-    stats_diversity_favorite: "5–10 次",
-    stats_diversity_occasional: "2–4 次",
-    stats_diversity_first: "1 次",
-    stats_bubble_legend_current: "今年唱過",
-    stats_bubble_legend_past: "區間內最近一次早於今年",
-    stats_table_rank: "排名",
-    stats_table_song: "歌曲名稱",
-    stats_table_artist: "原唱歌手",
-    stats_table_count: "次數",
-    stats_tooltip_latest_year: "最近演唱年份",
   },
   ja: {
     title: "Culua ソングリスト",
-    search_placeholder: "曲名、歌手で検索...",
     loading: "読み込み中...",
     no_results: "該当する曲が見つかりません",
     search_approximate: "完全に一致する曲がないため、表記が近い曲を表示しています。",
     nav_home: "ホーム",
     nav_songs: "全曲リスト",
-    nav_artists: "原曲アーティスト",
     nav_recommend: "おすすめ",
     nav_stats: "統計",
     nav_social: "SNS",
@@ -241,8 +178,6 @@ export const translations: Record<Language, Translation> = {
     new_tag: "最新",
     sort_name: "曲名順",
     sort_count: "回数順",
-    select_artist_prompt: "歌手を選択して詳細を表示",
-    total_songs: "全 {count} 曲",
     section_most_performed: "歌唱回数の多い曲",
     section_discover: "ディスカバリー",
     section_twitter: "X 最新ポスト",
@@ -299,42 +234,14 @@ export const translations: Record<Language, Translation> = {
     share_card_desc: "この曲めっちゃいい！聴いてみて！",
     share_download: "画像を保存",
     share_downloading: "生成中...",
-    stats_title: "データインサイト",
-    stats_quick_filter_all: "全期間",
-    stats_quick_filter_year: "{year} 年",
-    stats_card_total_performances: "歌唱回数合計",
-    stats_card_song_library: "総楽曲数",
-    stats_card_artists: "カバー歌手数",
-    stats_card_new_songs: "期間内に初めて記録された曲",
-    stats_card_unit_times: "回",
-    stats_card_unit_songs: "曲",
-    stats_card_unit_groups: "組",
-    stats_new_song_ratio: "歌唱回数の {ratio}% を占める",
-    stats_chart_trend: "月別歌唱アクティビティ推移",
-    stats_chart_diversity: "カバー歌手の多様性",
-    stats_chart_bubble: "よく歌う曲の分布（本サイトの最初の記録日 / 回数）",
-    stats_chart_top_artists: "カバー回数の多いアーティスト Top 10",
-    stats_diversity_mainstay: "11回以上",
-    stats_diversity_favorite: "5〜10回",
-    stats_diversity_occasional: "2〜4回",
-    stats_diversity_first: "1回",
-    stats_bubble_legend_current: "今年歌唱",
-    stats_bubble_legend_past: "期間内の最新が今年より前",
-    stats_table_rank: "順位",
-    stats_table_song: "曲名",
-    stats_table_artist: "アーティスト",
-    stats_table_count: "回数",
-    stats_tooltip_latest_year: "最近の歌唱年",
   },
   en: {
     title: "Culua Song List",
-    search_placeholder: "Search songs, artists...",
     loading: "Loading...",
     no_results: "No songs found",
     search_approximate: "No exact match. Showing songs with similar spelling.",
     nav_home: "Home",
     nav_songs: "All Songs",
-    nav_artists: "Original artists",
     nav_recommend: "Recommended",
     nav_stats: "Stats",
     nav_social: "Social",
@@ -342,8 +249,6 @@ export const translations: Record<Language, Translation> = {
     new_tag: "New",
     sort_name: "By Name",
     sort_count: "By Count",
-    select_artist_prompt: "Select an artist to view details",
-    total_songs: "{count} songs",
     section_most_performed: "Most Performed",
     section_discover: "Discover",
     section_twitter: "Latest X Posts",
@@ -400,31 +305,5 @@ export const translations: Record<Language, Translation> = {
     share_card_desc: "Listening to this masterpiece!",
     share_download: "Download Image",
     share_downloading: "Generating...",
-    stats_title: "Data Insights",
-    stats_quick_filter_all: "All Time",
-    stats_quick_filter_year: "Year {year}",
-    stats_card_total_performances: "Total Performances",
-    stats_card_song_library: "Song Library Size",
-    stats_card_artists: "Artists Covered",
-    stats_card_new_songs: "First Recorded Here in Period",
-    stats_card_unit_times: "times",
-    stats_card_unit_songs: "songs",
-    stats_card_unit_groups: "groups",
-    stats_new_song_ratio: "{ratio}% of performances in this period",
-    stats_chart_trend: "Monthly Activity Trend",
-    stats_chart_diversity: "Artist Diversity Composition",
-    stats_chart_bubble: "Frequently Sung Songs (earliest record here / count)",
-    stats_chart_top_artists: "Top 10 Covered Artists",
-    stats_diversity_mainstay: "11+ times",
-    stats_diversity_favorite: "5–10 times",
-    stats_diversity_occasional: "2–4 times",
-    stats_diversity_first: "Once",
-    stats_bubble_legend_current: "Sang This Year",
-    stats_bubble_legend_past: "Last sung in this period before this year",
-    stats_table_rank: "Rank",
-    stats_table_song: "Song Title",
-    stats_table_artist: "Original Artist",
-    stats_table_count: "Count",
-    stats_tooltip_latest_year: "Last Sang in",
   }
 };

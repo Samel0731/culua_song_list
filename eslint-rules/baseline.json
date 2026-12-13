@@ -2,16 +2,12 @@
   "no-new-effects": [
     "app/admin/Admin.tsx",
     "app/admin/QualityPanel.tsx",
-    "app/admin/SavedResult.tsx",
     "app/admin/forms.tsx",
     "app/admin/ui.tsx",
     "app/components/FanPostEmbed.tsx",
     "app/components/RightPanel.tsx",
     "app/components/ShareModal.tsx",
     "app/components/YouTubePlayer.tsx",
-    "app/components/archive/ArtistsContent.tsx",
-    "app/components/archive/SongsContent.tsx",
-    "app/components/archive/StatsContent.tsx",
     "app/components/archive/StreamSetlists.tsx",
     "app/focus/page.tsx",
     "context/LanguageContext.tsx"

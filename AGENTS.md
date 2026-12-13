@@ -4,7 +4,7 @@
 
 Unofficial, non-commercial CULUA archive; news and timeline also cover NEUN and MEDA. Preserve official attribution, source links and the fan-site disclaimer. Read `README.md` for local commands and source provenance; read `PRODUCT_SETUP.md` for operating procedures, dated verification and remaining work. Keep only these three repository Markdown documents; update existing sections instead of adding reports.
 
-Next.js 16.3.8 App Router, React/React DOM 19.2.8 with React Compiler, TypeScript 5 strict, Tailwind CSS 4, npm/package-lock. Node.js 22+. Use Webpack for dev/build with next-pwa. Match surrounding formatting; avoid unrelated rewrites. Use `@/*` imports. Preserve unrelated working-tree changes and local configuration.
+Next.js 16.5.1 App Router, React/React DOM 19.2.8 with React Compiler, TypeScript 5 strict, Tailwind CSS 4, npm/package-lock. Node.js 22+. Use Webpack for dev/build with next-pwa. Match surrounding formatting; avoid unrelated rewrites. Use `@/*` imports. Preserve unrelated working-tree changes and local configuration.
 
 ## Code boundaries
 
@@ -38,7 +38,7 @@ Preserve black/purple stage design, readable contrast, responsive navigation, se
 
 Admin counts must label their scope. Whole-archive quality checks cannot use truncated Dashboard arrays; failed reads are not zero issues. Public latest streams mean latest recorded date, not necessarily latest official broadcast; empty/unavailable data must be explicit. Keep player identity while refreshing listings.
 
-Song snapshots revalidate every 300 seconds with song-archive tag; retain last successful/bundled data on failure without claiming freshness. Hub/curation sources revalidate every 1800 seconds on demand; independent of the worker. Isolate source failures; never fabricate releases, dates, performances or fan posts. Use actual event dates in Japan time, exclude unconfirmed release dates, preserve exact official MV matching and source URL allowlists.
+Song snapshots revalidate every 3600 seconds, and at once through the song-archive tag on writes and worker runs; retain last successful/bundled data on failure without claiming freshness. Hub/curation sources revalidate every 1800 seconds on demand; independent of the worker. Isolate source failures; never fabricate releases, dates, performances or fan posts. Use actual event dates in Japan time, exclude unconfirmed release dates, preserve exact official MV matching and source URL allowlists.
 
 Preserve canonical URLs, shared SEO helpers, JSON-LD escaping, sitemap, robots, OG and public/llms.txt. Exclude admin/auth from indexing. PWA content must receive fresh ISR results; admin/auth/Supabase remain network-only. Do not hand-edit generated public/sw.js or workbox files.
 
@@ -53,6 +53,8 @@ Runtime check: `npm run build`, `npx next start -p 3100`, then `node scripts/dri
 Record only checks actually performed in PRODUCT_SETUP.md. Dates and prior deployment/OAuth/worker observations are not current guarantees. Local builds do not deploy. Distinguish user-run Chinese testing from AI/automated Japanese/English checks; do not call either proof of novice usability for all audiences. Dependency audit warnings remain; do not claim vulnerability-free dependencies.
 
 ## Agent collaboration
+
+`dev` is the integration branch: start work from it, branch larger features off it and merge them back into it. `main` deploys production and spends Netlify credits, so never push to it or merge into it without the owner's explicit instruction for that release.
 
 Claude Code and Codex share this file. Both run the same hooks (`.claude/settings.json`, `.codex/hooks.json` → `scripts/hooks/`): ESLint on every edited file, `tsc` plus architecture tests before a turn ends. Keep both hook files pointing at the same scripts; Codex must re-trust `.codex/hooks.json` in `/hooks` after it changes.
 

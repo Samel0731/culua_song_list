@@ -1,19 +1,23 @@
 import ArchiveTabs from '@/app/components/archive/ArchiveTabs';
 import Link from 'next/link';
 import { fetchArchiveCoverage, fetchSongsServer } from '@/utils/fetchSongsServer';
-import { fetchChannelStreams } from '@/utils/fetchHubContent';
+import { jsonLd } from '@/utils/seo';
 import { songPath } from '@/utils/songLinks';
-import { isTalent } from '@/utils/talentScope';
-export default async function Page({ searchParams }: { searchParams: Promise<{ tab?: string; q?: string; view?: string; talent?: string }> }) {
-  const { tab, q, view, talent } = await searchParams;
+import { songPreview } from '@/utils/songPreview';
+import { isTalent, songsBy, withEarlier } from '@/utils/talentScope';
+export default async function Page({ searchParams }: { searchParams: Promise<{ tab?: string; view?: string; q?: string; talent?: string }> }) {
+  const { tab, view, q, talent } = await searchParams;
   const selected = isTalent(talent) ? talent : 'all';
   const [songs, coverage] = await Promise.all([fetchSongsServer(), fetchArchiveCoverage()]);
-  // Only collected talents are compared with their channel; others have nothing to be missing from.
-  const checks = view === 'streams' ? await fetchChannelStreams((coverage || []).map(t => t.name).filter(name => selected === 'all' || name === selected).join(',')) : undefined;
-  // A talent collected without backfill is only compared from its first collected date (Taiwan time, like stream dates).
-  const channels = checks?.map(check => {
-    const since = coverage?.find(t => t.name === check.talent)?.since;
-    return check.status === 'ready' && since ? { ...check, streams: check.streams.filter(s => Date.parse(s.published) >= Date.parse(`${since}T00:00:00+08:00`)) } : check;
-  });
-  return <><ArchiveTabs tab={tab === 'artists' || tab === 'stats' ? tab : 'songs'} query={q || ''} talent={selected} coverage={coverage} channels={channels}/><details className="song-directory"><summary>歌曲索引 / 歌枠セトリ / Song index ({songs.length})</summary><div>{songs.map(s => <Link key={s.songName} href={songPath(s.songName)}>{s.songName}<small>{s.artist}</small></Link>)}</div></details></>;
+  const finder = tab !== 'artists' && tab !== 'stats' && view !== 'streams';
+  const listed = songsBy(songs, selected);
+  const structured = {
+    '@context': 'https://schema.org',
+    '@type': 'ItemList',
+    name: 'CULUA・NEUN・MEDA 歌回演唱歌曲列表',
+    description: '粉絲整理的 YouTube 直播演唱紀錄；各藝人的收錄範圍不同，以頁面上的說明為準。',
+    numberOfItems: listed.length,
+    itemListElement: listed.slice(0, 100).map((song, index) => ({ '@type': 'ListItem', position: index + 1, item: { '@type': 'MusicRecording', name: song.songName, byArtist: { '@type': 'MusicGroup', name: song.artist } } })),
+  };
+  return <>{finder && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(structured) }}/>}<ArchiveTabs tab={tab === 'artists' || tab === 'stats' ? tab : 'songs'} query={q || ''} talent={selected} coverage={withEarlier(coverage, songs)} preview={finder ? songPreview(songs, q || '', selected) : null}/><details className="song-directory"><summary>歌曲索引 / 歌枠セトリ / Song index ({songs.length})</summary><div>{songs.map(s => <Link key={s.songName} href={songPath(s.songName)}>{s.songName}<small>{s.artist}</small></Link>)}</div></details></>;
 }

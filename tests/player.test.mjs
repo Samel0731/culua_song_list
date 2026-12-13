@@ -107,6 +107,13 @@ test('failed storage writes do not prevent a language change', async () => {
   assert.equal(document.getElementById('root').textContent, 'ja');
 });
 
+const packed = { streams: [{ videoId: 'Hx1KAdapT1M', title: 'Live', date: '2026-01-01', talent: 'CULUA', count: 2 }], songs: [['A', 'CULUA', [[0, 90]]], ['B', 'CULUA', [[0, 200]]]], stale: false, checkedAt: null };
+/** Counts requests; respond may be replaced to hold or fail them. */
+function serveSongs(respond = async () => new Response(JSON.stringify(packed))) {
+  const server = { calls: [], respond };
+  global.fetch = async url => { server.calls.push(String(url)); return server.respond(); };
+  return server;
+}
 const featuredWorks = [track("Official A", [version(0)]), track("Official B", [version(0, "https://youtu.be/tXPQo3HHAi4")])];
 async function provider(songs, originals = featuredWorks) {
   let state;
@@ -116,14 +123,126 @@ async function provider(songs, originals = featuredWorks) {
 }
 
 test('refreshing archive data preserves active playback and uses the refreshed queue', async () => {
-  const a=track('A',[version(90)]), b=track('B',[version(200)]);
+  const a=track('A',[version(90)]);
   const p=await provider([a]);await p.call('playSong',a);
   const request=p.state.playbackRequest, active=p.state.currentVersion;
-  await p.call('refreshSongs',[a,b]);
-  assert.equal(p.state.allSongs.length,2);assert.equal(p.state.currentVersion,active);
+  serveSongs();
+  await act(async()=>p.state.library.load());
+  assert.equal(p.state.library.get().songs.length,2);assert.equal(p.state.currentVersion,active);
   assert.equal(p.state.playbackRequest,request);assert.equal(p.state.isPlaying,true);
   await p.call('playNext');assert.equal(p.state.currentSong.songName,'B');
 });
+test('the song list loads only when next is needed, once, and then advances a single time', async () => {
+  let release;
+  const server = serveSongs(() => new Promise(resolve => { release = () => resolve(new Response(JSON.stringify(packed))); }));
+  const p = await provider(undefined);
+  const song = track('A', [version(90), version(10)]);
+  await p.call('playSong', song);
+  await p.call('toggleMode'); await p.call('playNext');
+  assert.equal(p.state.currentVersion.timestampSeconds, 10);
+  assert.deepEqual(server.calls, [], 'playing a song and looping its versions need no list');
+  await p.call('toggleMode'); await p.call('toggleMode');
+  const request = p.state.playbackRequest;
+  await p.call('playNext'); await p.call('playNext');
+  assert.equal(p.state.queueStatus, 'loading');
+  assert.equal(p.state.currentSong, song, 'the current song stays while the list loads');
+  assert.deepEqual(server.calls, ['/api/archive/songs']);
+  await act(async () => release());
+  assert.equal(p.state.currentSong.songName, 'B');
+  assert.equal(p.state.playbackRequest, request + 1);
+  assert.equal(p.state.queueStatus, 'ready');
+  await p.call('playNext');
+  assert.equal(p.state.currentSong.songName, 'A');
+  assert.equal(server.calls.length, 1);
+});
+
+test('a song chosen or the player closed while the list loads cancels the waiting step', async () => {
+  let release;
+  serveSongs(() => new Promise(resolve => { release = () => resolve(new Response(JSON.stringify(packed))); }));
+  const p = await provider(undefined);
+  await p.call('playSong', track('A', [version(90)]));
+  await p.call('playNext');
+  await p.call('playSong', track('Chosen', [version(5)]));
+  assert.equal(p.state.queueStatus, 'ready');
+  await act(async () => release());
+  assert.equal(p.state.currentSong.songName, 'Chosen');
+  const q = await (async () => { await act(async () => root.unmount()); root = createRoot(document.getElementById('root')); return provider(undefined); })();
+  await q.call('playSong', track('A', [version(90)]));
+  await q.call('playNext'); await q.call('closePlayer');
+  await act(async () => release());
+  assert.equal(q.state.currentSong, null);
+});
+
+test('the last of several steps asked for while the list loads is the one that happens', async () => {
+  let release;
+  const three = { ...packed, songs: [...packed.songs, ['C', 'CULUA', [[0, 300]]]] };
+  serveSongs(() => new Promise(resolve => { release = () => resolve(new Response(JSON.stringify(three))); }));
+  const p = await provider(undefined);
+  await p.call('playSong', track('B', [version(200)]));
+  await p.call('playNext'); await p.call('playPrev');
+  await act(async () => release());
+  assert.equal(p.state.currentSong.songName, 'A');
+});
+
+test('a failed list keeps the current song and retry performs the step that was asked for', async () => {
+  const server = serveSongs(async () => new Response('{}', { status: 503 }));
+  const p = await provider(undefined);
+  await p.call('playSong', track('A', [version(90)]));
+  const request = p.state.playbackRequest;
+  await p.call('playPrev');
+  assert.equal(p.state.queueStatus, 'failed');
+  assert.equal(p.state.currentSong.songName, 'A');
+  assert.equal(p.state.playbackRequest, request, 'playback is not restarted');
+  server.respond = async () => new Response(JSON.stringify(packed));
+  await p.call('retryQueue');
+  assert.equal(p.state.queueStatus, 'ready');
+  assert.equal(p.state.currentSong.songName, 'B');
+});
+
+test('a failed refresh keeps the last list, and an official work never needs it', async () => {
+  const server = serveSongs();
+  const p = await provider(undefined);
+  await p.call('playSong', featuredWorks[0]);
+  await p.call('playNext');
+  assert.equal(p.state.currentSong, featuredWorks[1]);
+  assert.deepEqual(server.calls, []);
+  await act(async () => p.state.library.load());
+  server.respond = async () => new Response(JSON.stringify({ ...packed, songs: [packed.songs[0]], stale: true }));
+  await act(async () => p.state.library.load());
+  assert.deepEqual([p.state.library.get().songs.length, p.state.library.get().failed], [2, true], 'older fallback data does not replace a current list');
+  server.respond = async () => { throw new Error('offline'); };
+  await act(async () => p.state.library.load());
+  assert.deepEqual([p.state.library.get().songs.length, p.state.library.get().loaded, p.state.library.get().failed], [2, true, true]);
+});
+
+test('packed songs restore every version, custom link and artist, and send each stream once', () => {
+  const { packSongs, unpackSongs } = loadSource('utils/archive/packedSongs.ts');
+  const stream = (id, title, talent) => ({ videoId: id, title, date: '2026-01-02', talent, count: 1 });
+  const streams = [stream('AAAAAAAAAAA', '【歌枠】一', 'CULUA'), stream('BBBBBBBBBBB', '歌枠 二', 'MEDA')];
+  const sung = (s, seconds, timestamp, songLink, artist) => ({ artist, talent: s.talent, date: s.date, streamUrl: `https://www.youtube.com/watch?v=${s.videoId}`, streamTitle: s.title, timestamp, timestampSeconds: seconds, songLink });
+  const songs = [
+    { songName: '夢追い人', artist: 'A / B', versions: [
+      sung(streams[1], 4385, '1:13:05', 'https://www.youtube.com/watch?v=BBBBBBBBBBB&t=4385s', 'A'),
+      sung(streams[0], 0, '0:00:00', 'https://www.youtube.com/watch?v=AAAAAAAAAAA', 'B'),
+      sung(streams[0], 61, '0:01:01', 'https://example.com/custom', 'A / B'), sung(streams[0], 90, '0:01:30', '', 'A / B')] },
+    { songName: '"引用"<b>', artist: '', versions: [sung(streams[0], 5, '0:00:05', '', '')] },
+  ];
+  const text = JSON.stringify(packSongs(songs, streams));
+  assert.deepEqual(unpackSongs(JSON.parse(text)), songs);
+  assert.equal(text.split('【歌枠】一').length, 2);
+});
+
+test('the bundled fallback list survives packing, with one title per stream', () => {
+  const { packSongs, unpackSongs } = loadSource('utils/archive/packedSongs.ts');
+  const { videoId: id } = loadSource('utils/featuredWorks.ts');
+  const { songs } = nativeRequire('../utils/archive/legacy-snapshot.json');
+  const streams = [...new Map(songs.flatMap(s => s.versions).map(v => [id(v.streamUrl), { videoId: id(v.streamUrl), title: v.streamTitle, date: v.date, talent: 'CULUA', count: 0 }])).values()];
+  const withTalent = songs.map(s => ({ ...s, versions: s.versions.map(v => ({ ...v, talent: 'CULUA', streamTitle: streams.find(stream => stream.videoId === id(v.streamUrl)).title })) }));
+  const sent = packSongs(songs, streams);
+  assert.deepEqual(unpackSongs(sent), withTalent);
+  assert.ok(Buffer.byteLength(JSON.stringify(sent)) * 4 < Buffer.byteLength(JSON.stringify(songs)));
+});
+
 test('missing archive and official sources never substitute fabricated tracks', async () => {
   const p = await provider([], []);
   await p.call('playRandom');

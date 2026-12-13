@@ -1,15 +1,14 @@
 import type { Metadata, Viewport } from "next";
-import { Inter } from "next/font/google";
+import { Archivo } from "next/font/google";
 import "./globals.css";
 import { LanguageProvider } from "@/context/LanguageContext";
 import ClientLayout from "@/app/components/ClientLayout";
-import { fetchSongsServer } from "@/utils/fetchSongsServer";
 import { fetchHubContent } from '@/utils/fetchHubContent';
 
-const inter = Inter({ subsets: ["latin"] });
+const archivo = Archivo({ subsets: ["latin"], axes: ["wdth"] });
 
 export const viewport: Viewport = {
-  themeColor: "#0c0a11",
+  themeColor: "#0d0915",
   width: "device-width",
   initialScale: 1,
 };
@@ -91,8 +90,7 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  // 透過 ISR 機制，這份資料會被快取，不需要每次請求都去 Google Sheet 抓
-  const [songs, content] = await Promise.all([fetchSongsServer(), fetchHubContent()]);
+  const content = await fetchHubContent();
   const originals = content.works.flatMap(w => w.videos.map(v => ({ songName: v.title, artist: w.artists.join(' / '), versions: [{ date: w.releaseDate || '', streamUrl: v.url, streamTitle: v.title, timestamp: '0:00', timestampSeconds: 0, songLink: w.sourceUrl }] })));
 
   const jsonLd = {
@@ -112,10 +110,10 @@ export default async function RootLayout({
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
         />
       </head>
-      <body className={inter.className}>
+      <body className={archivo.className}>
         <LanguageProvider>
           <a href="#main-content" className="skip-link">Skip to content</a>
-          <ClientLayout initialSongs={songs} initialOriginals={originals}>
+          <ClientLayout initialOriginals={originals}>
             {children}
           </ClientLayout>
         </LanguageProvider>

@@ -1,6 +1,7 @@
-import { unstable_cache } from 'next/cache';
+import { cache } from 'react';
 import type { GroupedSong } from '@/utils/dataProcessor';
 import { parseSheet, groupSheetRows, SHEET_URL } from '@/utils/archive/sheet.mjs';
+import { compressedCache } from '@/utils/archive/compressedCache';
 import bundled from '@/utils/archive/legacy-snapshot.json';
 import type { TalentCoverage } from '@/utils/talentScope';
 
@@ -32,15 +33,16 @@ async function readSnapshot(): Promise<Snapshot> {
     return snapshot;
 }
 
-const readCached=unstable_cache(readSnapshot,['song-archive-v4'],{revalidate:300,tags:['song-archive']});
-export async function fetchArchiveSnapshot(): Promise<Snapshot> {
+const readCached=compressedCache(readSnapshot,'song-archive-v5');
+/** Decoded once per page render, however many of the helpers below it uses. */
+export const fetchArchiveSnapshot = cache(async (): Promise<Snapshot> => {
   try { return await readCached(); } catch(error) {
     console.error('Song archive read failed; retaining successful snapshot:',error instanceof Error?error.message:error);
     if(lastSuccess)return lastSuccess;
     if(bundled.songs.length)return {songs:bundled.songs as GroupedSong[],aliases:bundled.aliases as Snapshot['aliases']};
     throw error;
   }
-}
+});
 export async function fetchSongsServer(): Promise<GroupedSong[]> {return (await fetchArchiveSnapshot()).songs;}
 /** Collected talents, or null when only the bundled fallback could be read. */
 export async function fetchArchiveCoverage(): Promise<TalentCoverage[] | null> {return (await fetchArchiveSnapshot()).talents ?? null;}

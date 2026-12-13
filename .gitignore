@@ -47,3 +47,5 @@ next-env.d.ts
 
 # local verification, review and scratch output
 /artifacts/
+__pycache__/
+.venv-analysis/

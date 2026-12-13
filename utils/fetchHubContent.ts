@@ -1,9 +1,8 @@
 import 'server-only';
 import { unstable_cache } from 'next/cache';
 import { cache } from 'react';
-import type { ChannelCheck, HubContent, SourceState } from './contentTypes';
-import { talentById, talentRules } from './archive/talentRules.mjs';
-import { parseNewsList, unattributedEvents, eventPerformers, pageLinks, releaseLinks, parseRelease, parseEvent, parseTuneCore, parseLinkCore, mergeWorks, parseFanPosts, parseSelections, safeUrl, parseOfficialVideos, parseChannelStreams, attachOfficialVideos } from './contentParsers';
+import type { HubContent, SourceState } from './contentTypes';
+import { parseNewsList, unattributedEvents, eventPerformers, pageLinks, releaseLinks, parseRelease, parseEvent, parseTuneCore, parseLinkCore, mergeWorks, parseFanPosts, parseSelections, safeUrl, parseOfficialVideos, attachOfficialVideos } from './contentParsers';
 
 const NEWS = 'https://rkmusic.jp/info/';
 const RELEASES = 'https://rkmusic.jp/release/?release_cat=fused';
@@ -74,19 +73,9 @@ const getDistributor = unstable_cache(async () => {
 }, ['culua-distributor-v2'], { revalidate: 1800 });
 let lastVideos: ReturnType<typeof parseOfficialVideos> = [];
 const getVideos = unstable_cache(async () => {
-  try {const xml=await read(VIDEOS);lastVideos=parseOfficialVideos(xml);return {videos:lastVideos,channel:parseChannelStreams(xml),updatedAt:new Date().toISOString(),error:null};}
-  catch(error){return {videos:lastVideos,channel:null,updatedAt:null,error:error instanceof Error?error.message:'fetch failed'};}
+  try {const xml=await read(VIDEOS);lastVideos=parseOfficialVideos(xml);return {videos:lastVideos,updatedAt:new Date().toISOString(),error:null};}
+  catch(error){return {videos:lastVideos,updatedAt:null,error:error instanceof Error?error.message:'fetch failed'};}
 }, ['culua-official-videos-v3'], {revalidate:1800});
-const getTalentFeed = unstable_cache(async (id: string) => parseChannelStreams(await read(`https://www.youtube.com/feeds/videos.xml?channel_id=${talentById(id)!.channelId}`), id),
-  ['talent-channel-feed-v1'], { revalidate: 1800 });
-/** Latest singing streams on each named talent's channel, checked independently; unrelated to the archive worker. */
-export const fetchChannelStreams = cache(async (names: string): Promise<ChannelCheck[]> => Promise.all(names.split(',').filter(Boolean).map(async (talent): Promise<ChannelCheck> => {
-  const id = Object.keys(talentRules).find(key => talentById(key)?.name === talent);
-  try {
-    if (id === 'culua') return (await getVideos()).channel || { status: 'error', talent };
-    return id ? await getTalentFeed(id) : { status: 'error', talent };
-  } catch { return { status: 'error', talent }; }
-})));
 const getCuration = unstable_cache(async (url: string, kind: 'fanart' | 'works') => {
   const allowed = safeUrl(url, ['docs.google.com']);
   if (!allowed || !new URL(allowed).pathname.startsWith('/spreadsheets/d/e/')) throw new Error('Use a published Google Sheets CSV URL');

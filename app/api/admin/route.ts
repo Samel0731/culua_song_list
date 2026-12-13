@@ -5,7 +5,7 @@ import { apiError, rpcError } from '@/utils/archive/api';
 import { readAll } from '@/utils/archive/readAll';
 
 export const dynamic = 'force-dynamic';
-const commands = new Set(['member_invite','member_revoke','enable_auto_publish','stream_save','stream_retry','song_save','alias_add','alias_revoke','candidate_save','candidate_publish','candidate_reject','performance_save','source_ocr','revision_restore','unavailable_resolve','talent_activate']);
+const commands = new Set(['member_invite','member_revoke','enable_auto_publish','stream_save','stream_retry','song_save','alias_add','alias_revoke','candidate_save','candidate_publish','candidate_publish_batch','candidate_reject','performance_save','source_ocr','revision_restore','unavailable_resolve','talent_activate']);
 const headers = { 'Cache-Control': 'private, no-store' };
 
 export async function GET(request: Request) {
@@ -23,8 +23,10 @@ export async function GET(request: Request) {
     const tables = ['streams','songs','aliases','candidates','evidence','performances','revisions','jobs','settings','unavailable','talents', ...(role === 'owner' ? ['members'] : [])];
     const data: Record<string, unknown> = { role, members: [] };
     await Promise.all(tables.map(async table => {
-      let query = db.from(`archive_${table}`).select('*');
+      // The full analysis result is large: the overview lists the latest evidence without it.
+      let query = db.from(`archive_${table}`).select(table === 'evidence' && !vid ? 'id,video_id,kind,source_url,storage_path,raw_text,status,submitted_by,created_at' : '*');
       if (vid && ['candidates','evidence','performances'].includes(table)) query = query.eq('video_id',vid);
+      if (table === 'evidence' && !vid) query = query.order('created_at',{ascending:false});
       if (table==='streams') query = query.order('stream_date',{ascending:false});
       if (['revisions','jobs'].includes(table)) query = query.order(table==='jobs'?'started_at':'id',{ascending:false});
       if (table==='songs' || table==='streams' || table==='aliases') {
@@ -59,7 +61,7 @@ export async function POST(request: Request) {
     if (!commands.has(command) || !input || typeof input!=='object' || !/^[a-f0-9-]{36}$/i.test(input.request_id||'')) throw new AccessError('無效操作，請更新頁面後重試',400);
     const { data,error } = await db.rpc('archive_command',{command,input});
     if (error) throw rpcError(error);
-    if(['candidate_publish','performance_save','song_save','stream_save','revision_restore','talent_activate'].includes(command))revalidateTag('song-archive',{expire:0});
+    if(['candidate_publish','candidate_publish_batch','performance_save','song_save','stream_save','revision_restore','talent_activate'].includes(command))revalidateTag('song-archive',{expire:0});
     return NextResponse.json(data,{headers});
   } catch(error) { return apiError(error); }
 }

@@ -2,6 +2,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import { PGlite } from '@electric-sql/pglite';
+import { DESCRIPTION_ONLY_REASON, writtenSetlistCandidates } from '../utils/archive/analysis.mjs';
 
 let db;
 const owner='11111111-1111-4111-8111-111111111111',editor='22222222-2222-4222-8222-222222222222',stranger='33333333-3333-4333-8333-333333333333';
@@ -255,8 +256,207 @@ test('talents: owner-only activation starts dated collection; streams and snapsh
   await db.query("insert into public.archive_streams(video_id,title,stream_date,channel_id,talent_id) values('MEDAstream1','歌枠','2026-12-02','UC0HX1e5jJnhN5Xn0epV2wzA',null)");
   assert.equal((await db.query("select talent_id from public.archive_streams where video_id='MEDAstream1'")).rows[0].talent_id,'meda');
 });
+test('backfilled streams get comment candidates but never auto-publish; regular streams still do',async()=>{
+  await db.exec('reset role');
+  const song=(await db.query('select * from public.archive_songs limit 1')).rows[0];
+  await db.exec(`update public.archive_settings set dry_run_started_at=now()-interval '8 days',auto_publish=true;
+    insert into public.archive_streams(video_id,title,stream_date,duration,scan_complete,scan_generation,talent_id,listed) values
+     ('BACKFILL001','歌枠','2025-01-01',3600,true,'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','meda',false),
+     ('REGULAR0001','歌枠','2025-01-02',3600,true,'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','meda',default);`);
+  assert.equal((await db.query("select listed from public.archive_streams where video_id='REGULAR0001'")).rows[0].listed,true);
+  for(const [vid,generation] of [['BACKFILL001','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'],['REGULAR0001','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb']])
+    await db.query("insert into public.archive_evidence(video_id,kind,comment_id,author_id,expires_at,scan_generation) values($1,'youtube',$1||'a','author-a',now()+interval '30 days',$2),($1,'youtube',$1||'b','author-b',now()+interval '30 days',$2)",[vid,generation]);
+  const input=vid=>[{position:1,name:song.name,artist:song.artist,song_id:song.id,timestamp_seconds:60,reasons:[],auto_publish:true,
+    votes:[vid+'a',vid+'b'].map(comment_id=>({comment_id,name:song.name,artist:song.artist,timestamp_seconds:60}))}];
+  await login('', 'service_role');
+  assert.equal((await db.query('select public.archive_apply_scan($1,$2::jsonb) n',['BACKFILL001',JSON.stringify(input('BACKFILL001'))])).rows[0].n,0);
+  assert.equal((await db.query('select public.archive_apply_scan($1,$2::jsonb) n',['REGULAR0001',JSON.stringify(input('REGULAR0001'))])).rows[0].n,1);
+  await db.exec('reset role');
+  assert.deepEqual((await db.query("select status from public.archive_candidates where video_id='BACKFILL001'")).rows.map(r=>r.status),['review']);
+  assert.equal((await db.query("select count(*)::integer n from public.archive_performances where video_id='BACKFILL001'")).rows[0].n,0);
+  await db.exec("update public.archive_settings set auto_publish=false");
+});
+test('description-only candidates of a past stream are stored for review, with auto-publish on',async()=>{
+  await db.exec(`reset role;update public.archive_settings set dry_run_started_at=now()-interval '8 days',auto_publish=true;
+    insert into public.archive_streams(video_id,title,stream_date,duration,talent_id,listed) values('DESCRIBED01','歌枠','2025-01-03',3600,'meda',false);`);
+  const songs=[{number:1,name:'概要欄の曲',artist:'誰か',timestamp_seconds:60},{number:2,name:'二曲目',artist:'誰か',timestamp_seconds:300}];
+  const input=JSON.stringify(writtenSetlistCandidates(songs,[],[],3600,DESCRIPTION_ONLY_REASON));
+  await login('', 'service_role');
+  for(let run=0;run<2;run++)assert.equal((await db.query('select public.archive_apply_scan($1,$2::jsonb) n',['DESCRIBED01',input])).rows[0].n,0);
+  await db.exec('reset role');
+  assert.deepEqual((await db.query("select position,name,status from public.archive_candidates where video_id='DESCRIBED01' order by position")).rows,[{position:1,name:'概要欄の曲',status:'review'},{position:2,name:'二曲目',status:'review'}]);
+  assert.equal((await db.query("select count(*)::integer n from public.archive_performances where video_id='DESCRIBED01'")).rows[0].n,0);
+  await db.exec("update public.archive_settings set auto_publish=false");
+});
+test('restoring a backup made before listed existed leaves listed null (visible)',async()=>{
+  await login(owner);
+  const backup=(await db.query('select public.archive_export_backup() data')).rows[0].data;
+  for(const row of backup.streams) delete row.listed;
+  await db.query('select public.archive_restore_backup($1::jsonb)',[JSON.stringify(backup)]);
+  await db.exec('reset role');
+  assert.deepEqual((await db.query('select distinct listed from public.archive_streams')).rows.map(r=>r.listed),[null]);
+});
+test('candidate_save keeps end_seconds unless the key is sent, and validates it before writing',async()=>{
+  await db.exec('reset role');
+  await db.exec("insert into public.archive_streams(video_id,title,stream_date,duration,talent_id) values('ENDTIME0001','歌枠','2025-02-01',600,'meda')");
+  await login(editor);
+  const created=await command('candidate_save',{video_id:'ENDTIME0001',position:1,name:'深海少女',artist:'ゆうゆ',timestamp_seconds:60,end_seconds:300});
+  assert.equal(created.end_seconds,300);
+  const withoutEnd={...created};delete withoutEnd.end_seconds;
+  const renamed=await command('candidate_save',{...withoutEnd,name:'深海少女 (edit)'});
+  assert.equal(renamed.end_seconds,300,'a save without the key keeps the stored end time');
+  const invalid=async(input,version)=>{
+    const error=await command('candidate_save',{...input,version}).then(()=>null,e=>e);
+    assert.ok(error,'expected a validation error');
+    assert.match(error.message,/End time must be after the start and inside the video/);
+    assert.equal(error.code,'P0001');
+  };
+  const renamedNoEnd={...renamed};delete renamedNoEnd.end_seconds;
+  await invalid({...renamedNoEnd,end_seconds:60},renamed.version);
+  await invalid({...renamedNoEnd,end_seconds:601},renamed.version);
+  await invalid({...renamedNoEnd,timestamp_seconds:null,end_seconds:300},renamed.version);
+  await invalid({...renamedNoEnd,timestamp_seconds:300},renamed.version);
+  const cleared=await command('candidate_save',{...renamedNoEnd,end_seconds:null});
+  assert.equal(cleared.end_seconds,null);
+});
+test('archive_comment_scan_finished: complete, capped or comments disabled, not retrying, older than 14 days',async()=>{
+  await db.exec('reset role');
+  const rows=[['FIN_COMPL01',true,0,'ready',false,'2025-01-01',true],['FIN_CAPPED1',false,1000,'incomplete',false,'2025-01-01',true],
+    ['FIN_DISABL1',false,0,'comments_disabled',false,'2025-01-01',true],['FIN_RETRY01',true,0,'ready',true,'2025-01-01',false],
+    ['FIN_RECENT1',true,0,'ready',false,null,false],['FIN_STOPPD1',false,10,'error',false,'2025-01-01',false]];
+  for(const [vid,complete,count,status,retry,date] of rows)
+    await db.query("insert into public.archive_streams(video_id,title,stream_date,duration,scan_complete,scan_count,scan_status,retry_requested,talent_id,listed) values($1,'歌枠',coalesce($6,to_char(now() at time zone 'Asia/Taipei','YYYY-MM-DD')),600,$2,$3,$4,$5,'meda',false)",[vid,complete,count,status,retry,date]);
+  const result=(await db.query("select video_id,public.archive_comment_scan_finished(v) f from public.archive_streams v where video_id like 'FIN_%'")).rows;
+  assert.deepEqual(Object.fromEntries(result.map(r=>[r.video_id,r.f])),Object.fromEntries(rows.map(r=>[r[0],r[6]])));
+});
+test('archive_apply_analysis: service role only, backfilled finished streams only, replaces untouched machine rows as a set',async()=>{
+  await db.exec('reset role');
+  const song=(await db.query('select * from public.archive_songs limit 1')).rows[0];
+  const stream=(vid,over='')=>db.exec(`insert into public.archive_streams(video_id,title,stream_date,duration,scan_complete,scan_status,retry_requested,talent_id,listed) values('${vid}','歌枠','2025-03-01',1000,true,'ready',false,'meda',false)${over}`);
+  for(const vid of ['ANALYSIS001','ANALYSIS002','ANALYSIS003'])await stream(vid);
+  await db.exec("insert into public.archive_streams(video_id,title,stream_date,duration,scan_complete,scan_status,retry_requested,talent_id,listed) values('ANALYUNFIN1','歌枠','2025-03-01',1000,false,'incomplete',true,'meda',false),('ANALYREGUL1','歌枠','2025-03-01',1000,true,'ready',false,'meda',true)");
+  const cand=(t,end,over={})=>({name:song.name,artist:song.artist,song_id:song.id,timestamp_seconds:t,end_seconds:end,reasons:['機器分析，未經留言確認'],...over});
+  const analysis=(vid,candidates)=>({result:{schema:1,video_id:vid,segments:candidates.map(c=>({start:c.timestamp_seconds,end:c.end_seconds}))},candidates});
+  const apply=(vid,input)=>db.query('select public.archive_apply_analysis($1,$2::jsonb) data',[vid,JSON.stringify(input)]).then(r=>r.rows[0].data);
+  const count=async(sql,args=[])=>(await db.query(sql,args)).rows[0].n;
+  await login(editor);
+  await assert.rejects(apply('ANALYSIS001',analysis('ANALYSIS001',[cand(10,100)])),/Forbidden|permission denied/);
+  await login('', 'service_role');
+  for(const vid of ['ANALYUNFIN1','ANALYREGUL1'])await assert.rejects(apply(vid,analysis(vid,[cand(10,100)])),e=>e.code==='PT409');
+  await assert.rejects(apply('ANALYSIS001',analysis('ANALYSIS002',[cand(10,100)])),/Invalid analysis input/);
+  await assert.rejects(apply('ANALYSIS001',analysis('ANALYSIS001',[cand(10,10)])),/Invalid analysis input/);
+  await assert.rejects(apply('ANALYSIS001',analysis('ANALYSIS001',[{...cand(10,100),extra:1}])),/Invalid analysis input/);
+  assert.equal(await count("select count(*)::integer n from public.archive_evidence where kind='media'"),0,'refusals write nothing');
+  // The analyzer rounds a last segment up past the whole-second duration; the RPC clamps it.
+  let out=await apply('ANALYSIS001',analysis('ANALYSIS001',[cand(900,1001),cand(10,100,{song_id:null,name:'未辨識的歌曲',artist:'',reasons:['未能辨識歌名']})]));
+  assert.equal(out.candidates,2);
+  let rows=(await db.query("select source_key,position,timestamp_seconds,end_seconds,status from public.archive_candidates where video_id='ANALYSIS001' order by position")).rows;
+  assert.deepEqual(rows.map(r=>[r.source_key,r.position,r.timestamp_seconds,r.end_seconds,r.status]),[['analysis:ANALYSIS001:1',1,10,100,'review'],['analysis:ANALYSIS001:2',2,900,1000,'review']]);
+  assert.equal(await count("select count(*)::integer n from public.archive_performances where video_id='ANALYSIS001'"),0);
+  out=await apply('ANALYSIS001',analysis('ANALYSIS001',[cand(20,120),cand(300,400),cand(600,700)]));
+  assert.equal(out.candidates,3);
+  assert.deepEqual((await db.query("select position,timestamp_seconds from public.archive_candidates where video_id='ANALYSIS001' order by position")).rows.map(r=>[r.position,r.timestamp_seconds]),[[1,20],[2,300],[3,600]]);
+  assert.equal(await count("select count(*)::integer n from public.archive_evidence where kind='media' and video_id='ANALYSIS001'"),1,'a rerun replaces the evidence row');
+  const evidence=(await db.query("select segments from public.archive_evidence where kind='media' and video_id='ANALYSIS001'")).rows[0].segments;
+  assert.equal(evidence.segments.length,3);
+  // Once a person handled one machine row, a rerun is refused and changes nothing.
+  await db.exec("reset role;update public.archive_candidates set human_edited=true where source_key='analysis:ANALYSIS001:2'");
+  await login('', 'service_role');
+  await assert.rejects(apply('ANALYSIS001',analysis('ANALYSIS001',[cand(30,130)])),e=>e.code==='PT409'&&/already reviewed/.test(e.message));
+  assert.equal(await count("select count(*)::integer n from public.archive_candidates where video_id='ANALYSIS001'"),3);
+  assert.equal((await db.query("select jsonb_array_length(segments->'segments') n from public.archive_evidence where kind='media' and video_id='ANALYSIS001'")).rows[0].n,3);
+  // A comment setlist appearing later does not reopen it: the reviewed row's evidence stays as it was.
+  await db.exec("reset role;insert into public.archive_candidates(video_id,source_key,position,name) values('ANALYSIS001','youtube:ANALYSIS001:1',1,'x')");
+  await login('', 'service_role');
+  await assert.rejects(apply('ANALYSIS001',analysis('ANALYSIS001',[cand(40,140)])),e=>e.code==='PT409'&&/already reviewed/.test(e.message));
+  assert.equal((await db.query("select jsonb_array_length(segments->'segments') n from public.archive_evidence where kind='media' and video_id='ANALYSIS001'")).rows[0].n,3);
+  // An editor-made setlist also stops machine candidates (M7).
+  await db.exec("reset role;insert into public.archive_candidates(video_id,source_key,position,name) values('ANALYSIS002','manual:x',1,'x')");
+  await login('', 'service_role');
+  out=await apply('ANALYSIS002',analysis('ANALYSIS002',[cand(40,140)]));
+  assert.equal(out.reason,'setlist');
+  assert.equal(await count("select count(*)::integer n from public.archive_candidates where video_id='ANALYSIS002' and source_key like 'analysis:%'"),0);
+  assert.equal(await count("select count(*)::integer n from public.archive_evidence where kind='media' and video_id='ANALYSIS002'"),1);
+  // A position already published gets a reason, never a performance.
+  await db.exec(`reset role;insert into public.archive_performances(video_id,position,song_id,timestamp_seconds) values('ANALYSIS003',1,'${song.id}',5)`);
+  await login('', 'service_role');
+  await apply('ANALYSIS003',analysis('ANALYSIS003',[cand(40,140)]));
+  assert.deepEqual((await db.query("select reasons from public.archive_candidates where source_key='analysis:ANALYSIS003:1'")).rows[0].reasons,['機器分析，未經留言確認','位置與已發布演唱重複']);
+  await db.exec('reset role');
+  await assert.rejects(db.exec("insert into public.archive_evidence(video_id,kind) values('ANALYSIS003','video')"),/archive_evidence_kind_check/);
+  // Media evidence never expires.
+  await db.exec("update public.archive_evidence set expires_at=now()-interval '1 day' where kind='media'");
+  await login('', 'service_role');await db.query('select public.archive_expire_evidence()');
+  await db.exec('reset role');
+  assert.equal(await count("select count(*)::integer n from public.archive_evidence where kind='media' and segments is not null"),3);
+});
 test('owner-only receipts stay hidden from non-owners, including restore and talent activation',async()=>{
   await db.exec('reset role');
   const qual=(await db.query("select qual from pg_policies where tablename='archive_requests' and policyname='own_request_receipts'")).rows[0].qual;
   for(const command of ['member_invite','member_revoke','enable_auto_publish','sheet_import','backup_restore','talent_activate']) assert.match(qual,new RegExp(command));
+});
+test('candidate_publish_batch publishes in one transaction, skips conflicts by row and reuses known songs',async()=>{
+  await db.exec(`reset role;insert into public.archive_streams(video_id,title,stream_date,duration,talent_id) values('BATCH000001','歌枠','2025-04-01',3600,'meda')`);
+  const n=async sql=>(await db.query(sql)).rows[0].n,head=()=>n('select max(id)::integer n from public.archive_snapshots');
+  await login(editor);
+  const song=await command('song_save',{name:'Batch Song',artist:'Artist'});
+  await command('alias_add',{song_id:song.id,name:'バッチの歌',artist:'Artist'});
+  const add=(position,name,artist='Artist')=>command('candidate_save',{video_id:'BATCH000001',position,name,artist,timestamp_seconds:position*100});
+  const rows=[await add(1,'Ｂａｔｃｈ Song'),await add(2,'バッチの歌\u3000'),await add(3,'Brand new'),await add(4,'Brand new'),await add(5,'No artist',''),await add(6,'Edited'),await add(9,'長'.repeat(301)),await add(10,'Rejected')];
+  rows[7]=await command('candidate_reject',{id:rows[7].id,version:rows[7].version});
+  await command('candidate_save',{...rows[5],name:'Edited again'});
+  const songs=await n('select count(*)::integer n from public.archive_songs'),before=await head();
+  const input={request_id:'aaaaaaaa-0000-4000-8000-000000000001',items:rows.map(({id,version})=>({id,version}))};
+  const result=await command('candidate_publish_batch',input);
+  assert.deepEqual(result.published,rows.slice(0,4).map(r=>r.id));
+  assert.deepEqual(result.skipped,[{id:rows[4].id,reason:'Artist and timestamp required'},{id:rows[5].id,reason:'Version conflict'},{id:rows[6].id,reason:result.skipped[2].reason},{id:rows[7].id,reason:'Version conflict'}]);
+  assert.equal(await head(),before+1,'one snapshot for the whole batch');
+  assert.equal(await n('select count(*)::integer n from public.archive_songs'),songs+1,'width variants and aliases reuse the song; a repeated new song is created once');
+  assert.deepEqual((await db.query("select position,song_id from public.archive_performances where video_id='BATCH000001' order by position")).rows.slice(0,2).map(r=>r.song_id),[song.id,song.id]);
+  assert.equal(await n("select count(*)::integer n from public.archive_revisions where action='candidate_publish' and entity='performances' and after_data->>'video_id'='BATCH000001'"),4);
+  const versions=(await db.query('select public.archive_public_snapshot() data')).rows[0].data.songs.find(s=>s.songName==='Brand new').versions;
+  assert.equal(versions.length,2);
+  assert.deepEqual(await command('candidate_publish_batch',input),result,'the same request returns its receipt');
+  assert.equal(await head(),before+1);
+  await assert.rejects(command('candidate_publish_batch',{...input,items:input.items.slice(1)}),/Request identity mismatch/);
+  for(const items of [undefined,[],[input.items[0],input.items[0]],Array.from({length:51},(_,i)=>({id:`bbbbbbbb-0000-4000-8000-${String(i).padStart(12,'0')}`,version:1}))])
+    await assert.rejects(command('candidate_publish_batch',{items}),/Invalid batch/);
+  // A later single write refreshes the snapshot again.
+  const last=await add(7,'Single');await command('candidate_publish',{id:last.id,version:last.version});
+  assert.equal(await head(),before+2);
+  await assert.rejects(db.query("select public.archive_publish_batch('{}')"),/permission denied/);
+  await login(stranger);await assert.rejects(command('candidate_publish_batch',input),/Forbidden/);
+});
+test('publishing creates the song as written when two songs match after normalization',async()=>{
+  await login(editor);
+  for(const name of ['Ａmbiguous','Aｍbiguous'])await command('song_save',{name,artist:'Artist'});
+  const c=await command('candidate_save',{video_id:'BATCH000001',position:8,name:'Ambiguous',artist:'Artist',timestamp_seconds:900});
+  await command('candidate_publish',{id:c.id,version:c.version});
+  assert.equal((await db.query("select s.name from public.archive_performances p join public.archive_songs s on s.id=p.song_id where video_id='BATCH000001' and position=8")).rows[0].name,'Ambiguous');
+});
+test('renaming a song to an existing one merges them only when asked, keeping history and old links',async()=>{
+  await login(editor);
+  const target=await command('song_save',{name:'Merge Me',artist:'Artist'}),source=await command('song_save',{name:'🎶Merge Me',artist:'Artist'});
+  const c=await command('candidate_save',{video_id:'BATCH000001',position:20,name:source.name,artist:source.artist,timestamp_seconds:2000});
+  await command('candidate_publish',{id:c.id,version:c.version});
+  const input={id:source.id,version:source.version,name:'Merge Me',artist:'Artist'};
+  const performance=async()=>(await db.query("select * from public.archive_performances where video_id='BATCH000001' and position=20")).rows[0];
+  const before=await performance();assert.equal(before.song_id,source.id);
+  await assert.rejects(command('song_save',input),/Song already exists/);
+  await assert.rejects(command('song_save',{name:'Merge Me',artist:'Artist',merge:target.id}),/Song already exists/,'a new song never takes over another');
+  await assert.rejects(command('song_save',{...input,version:99,merge:target.id}),/Version conflict/);
+  await assert.rejects(command('song_save',{...input,name:'Free name',merge:target.id}),/Song already exists/,'the confirmed song lost the name');
+  await command('alias_add',{song_id:source.id,name:source.name,artist:source.artist});
+  assert.equal((await performance()).song_id,source.id,'refusals change nothing');
+  assert.equal((await command('song_save',{...input,merge:target.id})).id,target.id);
+  await assert.rejects(command('song_save',{...input,name:'Stale edit'}),/Record missing/,'a stale save does not bring the merged song back');
+  const after=await performance();
+  assert.equal(after.song_id,target.id);assert.equal(after.version,before.version+1);assert.equal(after.timestamp_seconds,2000);
+  assert.equal((await db.query('select count(*)::integer n from public.archive_songs where id=$1',[source.id])).rows[0].n,0);
+  const snapshot=(await db.query('select public.archive_public_snapshot() data')).rows[0].data;
+  assert.equal(snapshot.songs.find(s=>s.songName==='Merge Me').versions.length,1);assert.ok(!snapshot.songs.some(s=>s.songName==='🎶Merge Me'));
+  assert.ok(snapshot.aliases.some(a=>a.from==='🎶Merge Me'&&a.to==='Merge Me'));
+  const history=(await db.query("select before_data,after_data from public.archive_revisions where action='song_merge' and entity_id=$1",[before.id])).rows;
+  assert.deepEqual(history.map(r=>[r.before_data.song_id,r.after_data.song_id]),[[source.id,target.id]]);
+  await assert.rejects(db.query("select public.archive_merge_song(null,'x','y',null)"),/permission denied/);
 });

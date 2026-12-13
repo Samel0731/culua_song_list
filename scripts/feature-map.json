@@ -1,5 +1,5 @@
 {
-  "about": "User-facing features and how to verify each in a running app. Used by scripts/drive.mjs. Names are the words a requester may use; steps use Playwright selectors ('nav' clicks a main-navigation link on desktop or through the mobile menu). A feature may list allowConsoleErrors regexes for known third-party noise. tag/expectTagged prove an element was kept rather than remounted. Add or update an entry whenever a user-visible feature changes.",
+  "about": "User-facing features and how to verify each in a running app. Used by scripts/drive.mjs. Names are the words a requester may use; steps use Playwright selectors ('nav' clicks a main-navigation link on desktop or through the mobile menu). A feature may list allowConsoleErrors regexes for known third-party noise. block/unblock make matching requests fail and work again. tag/expectTagged prove an element was kept rather than remounted. Add or update an entry whenever a user-visible feature changes.",
   "features": [
     {
       "id": "home",
@@ -23,7 +23,7 @@
           "state": "attached"
         },
         {
-          "expect": ".hub-hero h1.shimmer-text"
+          "expect": ".hub-hero h1"
         },
         {
           "expect": "link[rel=canonical]",
@@ -76,6 +76,23 @@
           "expect": "text=可能仍有缺漏"
         },
         {
+          "click": ".song-index button:has-text('漢字')"
+        },
+        {
+          "expect": ".song-index button[aria-pressed=true]",
+          "text": "漢字"
+        },
+        {
+          "click": ".song-rows > li:nth-child(2) .song-pick"
+        },
+        {
+          "expect": ".song-rows > li:nth-child(2) .song-pick[aria-expanded=true]"
+        },
+        {
+          "expect": ".song-versions ol button:visible",
+          "min": 1
+        },
+        {
           "screenshot": "songs-list"
         }
       ]
@@ -92,29 +109,29 @@
           "goto": "/songs?q=よるしか"
         },
         {
-          "expect": ".songs-all-content .grid > button",
+          "expect": ".song-rows > li",
           "text": "ヨルシカ"
         },
         {
-          "expect": ".songs-all-content [role=status]",
+          "expect": ".song-finder [role=status]",
           "state": "detached"
         },
         {
           "goto": "/songs?q=ＹＯＡＳＯＢＩ"
         },
         {
-          "expect": ".songs-all-content .grid > button",
+          "expect": ".song-rows > li",
           "text": "YOASOBI"
         },
         {
           "goto": "/songs?q=yoasbi"
         },
         {
-          "expect": ".songs-all-content [role=status]",
+          "expect": ".song-finder [role=status]",
           "text": "拼法相近"
         },
         {
-          "expect": ".songs-all-content .grid > button",
+          "expect": ".song-rows > li",
           "text": "YOASOBI"
         },
         {
@@ -142,11 +159,11 @@
           "min": 3
         },
         {
-          "expect": ".songs-all-content .grid > button",
+          "expect": ".song-rows > li",
           "min": 1
         },
         {
-          "select": ".archive-scope select",
+          "select": ".archive-head select",
           "value": "NEUN"
         },
         {
@@ -157,7 +174,7 @@
           "text": "NEUN：歌單尚未收錄"
         },
         {
-          "expect": ".songs-all-content .grid > button",
+          "expect": ".song-rows > li",
           "state": "detached"
         },
         {
@@ -175,6 +192,83 @@
         },
         {
           "screenshot": "songs-talent-streams"
+        }
+      ]
+    },
+    {
+      "id": "songs-stats",
+      "names": {
+        "zh": "演唱統計（各藝人並列與共同歌曲）",
+        "ja": "歌唱統計（タレント別と共通の曲）",
+        "en": "statistics by talent and shared songs"
+      },
+      "steps": [
+        {
+          "goto": "/songs?tab=stats"
+        },
+        {
+          "expect": ".lane-label",
+          "min": 3
+        },
+        {
+          "expect": ".cohort-lists > section",
+          "min": 3
+        },
+        {
+          "screenshot": "songs-stats"
+        },
+        {
+          "click": ".cohort-page .song-index button:nth-child(2)"
+        },
+        {
+          "expect": ".cohort-page .song-index button:nth-child(2)[aria-pressed=true]"
+        },
+        {
+          "click": ".cohort-lists .cohort-play"
+        },
+        {
+          "expect": ".player-track strong"
+        },
+        {
+          "screenshot": "songs-stats-year"
+        }
+      ]
+    },
+    {
+      "id": "songs-artists",
+      "names": {
+        "zh": "原唱歌手（各藝人唱過幾首）",
+        "ja": "原曲アーティスト（タレント別の曲数）",
+        "en": "original artists by talent"
+      },
+      "steps": [
+        {
+          "goto": "/songs?tab=artists"
+        },
+        {
+          "expect": ".artist-head button",
+          "min": 4
+        },
+        {
+          "expect": ".artist-row",
+          "min": 20
+        },
+        {
+          "click": ".artist-row:has-text('YOASOBI')"
+        },
+        {
+          "expect": ".artist-songs li",
+          "min": 3
+        },
+        {
+          "screenshot": "songs-artists"
+        },
+        {
+          "click": ".artist-songs .cohort-play"
+        },
+        {
+          "expect": ".player-track small",
+          "text": "YOASOBI"
         }
       ]
     },
@@ -201,7 +295,27 @@
           "state": "detached"
         },
         {
-          "expect": "section.stream-setlists >> text=官方頻道"
+          "expect": "section.stream-setlists .stream-rows > li"
+        },
+        {
+          "expect": ".stream-strip button",
+          "state": "attached"
+        },
+        {
+          "click": ".stream-months button:nth-child(3)"
+        },
+        {
+          "expect": ".stream-months button[aria-pressed=true]"
+        },
+        {
+          "expect": ".stream-rows > li",
+          "min": 1
+        },
+        {
+          "click": ".stream-rows > li:nth-child(2) button"
+        },
+        {
+          "expect": ".stream-rows > li:nth-child(2) button[aria-current=true]"
         },
         {
           "screenshot": "streams-view"
@@ -336,6 +450,133 @@
         },
         {
           "screenshot": "player-navigation"
+        }
+      ]
+    },
+    {
+      "id": "player-queue-on-demand",
+      "names": {
+        "zh": "需要時才載入歌單：下一首、失敗重試",
+        "ja": "次の曲で曲リストを読み込む・再試行",
+        "en": "song list loads when next is needed, with retry"
+      },
+      "allowConsoleErrors": [
+        "net::ERR_FAILED"
+      ],
+      "steps": [
+        {
+          "block": "**/api/archive/songs"
+        },
+        {
+          "goto": "/songs/夢追い人"
+        },
+        {
+          "click": ".song-detail-actions button.stage-button.primary"
+        },
+        {
+          "expect": ".player-track strong",
+          "text": "夢追い人"
+        },
+        {
+          "expect": ".player-video iframe",
+          "state": "attached"
+        },
+        {
+          "tag": ".player-video iframe",
+          "as": "player-iframe"
+        },
+        {
+          "nav": "/timeline"
+        },
+        {
+          "expectUrl": "/timeline"
+        },
+        {
+          "click": ".player-bar .transport button:nth-child(3)"
+        },
+        {
+          "expect": ".player-status[role=alert]",
+          "text": "歌單載入失敗"
+        },
+        {
+          "expect": ".player-track strong",
+          "text": "夢追い人"
+        },
+        {
+          "screenshot": "player-queue-failed"
+        },
+        {
+          "unblock": "**/api/archive/songs"
+        },
+        {
+          "click": ".player-status[role=alert] button"
+        },
+        {
+          "expect": ".player-track strong:not(:text-is('夢追い人'))"
+        },
+        {
+          "expect": ".player-status[role=alert]",
+          "state": "detached"
+        },
+        {
+          "expectTagged": ".player-video iframe",
+          "as": "player-iframe"
+        },
+        {
+          "screenshot": "player-queue-next"
+        }
+      ]
+    },
+    {
+      "id": "songs-load-failure",
+      "names": {
+        "zh": "歌單載入失敗與重試",
+        "ja": "曲リストの読み込み失敗と再試行",
+        "en": "song list load failure and retry"
+      },
+      "allowConsoleErrors": [
+        "net::ERR_FAILED"
+      ],
+      "steps": [
+        {
+          "block": "**/api/archive/songs"
+        },
+        {
+          "goto": "/songs?tab=stats"
+        },
+        {
+          "expect": ".cohort-page [role=alert]",
+          "text": "歌單載入失敗"
+        },
+        {
+          "screenshot": "songs-load-failure-stats"
+        },
+        {
+          "goto": "/songs"
+        },
+        {
+          "expect": ".song-rows > li",
+          "min": 20
+        },
+        {
+          "expect": ".song-finder [role=alert]",
+          "text": "歌單載入失敗"
+        },
+        {
+          "unblock": "**/api/archive/songs"
+        },
+        {
+          "click": ".song-finder [role=alert] button"
+        },
+        {
+          "expect": ".song-finder .more-button"
+        },
+        {
+          "expect": ".song-finder [role=alert]",
+          "state": "detached"
+        },
+        {
+          "screenshot": "songs-load-recovered"
         }
       ]
     },
@@ -698,6 +939,9 @@
           "expect": "body"
         },
         {
+          "expect": ".player-track strong"
+        },
+        {
           "screenshot": "focus"
         }
       ]
@@ -736,17 +980,7 @@
           "goto": "/admin/demo"
         },
         {
-          "expect": "h1"
-        },
-        {
-          "expect": "section.admin-import-status",
-          "text": "每日匯入"
-        },
-        {
-          "click": "button.admin-primary >> text=開始整理直播"
-        },
-        {
-          "expect": "select[name=talent]",
+          "expect": "h1",
           "state": "attached"
         },
         {
@@ -757,23 +991,55 @@
           "value": "owner"
         },
         {
-          "click": "button.admin-menu:visible, #admin-navigation button:has-text(\"管理\"):visible"
+          "click": ".overview-actions button >> text=新增直播"
         },
         {
-          "click": "#admin-navigation button:has-text(\"管理\"):visible"
+          "expect": "select[name=talent]"
         },
         {
-          "click": ".admin-tabs button >> text=收錄對象"
+          "screenshot": "admin-demo-new-stream"
         },
         {
-          "expect": "main",
+          "click": "#admin-navigation button >> text=歌曲"
+        },
+        {
+          "expect": ".admin-row-open",
+          "text": "深海少女"
+        },
+        {
+          "click": ".admin-row-open >> text=深海少女"
+        },
+        {
+          "expect": ".admin-row-body input[name=artist]"
+        },
+        {
+          "screenshot": "admin-demo-songs"
+        },
+        {
+          "click": "#admin-navigation button >> text=設定"
+        },
+        {
+          "expect": ".admin-rows",
+          "text": "每日匯入"
+        },
+        {
+          "screenshot": "admin-demo"
+        },
+        {
+          "click": ".admin-row-open >> text=每日匯入"
+        },
+        {
+          "expect": "section.admin-import-status"
+        },
+        {
+          "click": ".admin-row-open >> text=收錄對象"
+        },
+        {
+          "expect": ".admin-row-body",
           "text": "尚未收錄"
         },
         {
           "screenshot": "admin-demo-talents"
-        },
-        {
-          "screenshot": "admin-demo"
         }
       ]
     },
@@ -789,7 +1055,8 @@
           "goto": "/admin/demo"
         },
         {
-          "expect": "h1"
+          "expect": "h1",
+          "state": "attached"
         },
         {
           "click": "details.admin-demo-controls > summary"
@@ -824,10 +1091,281 @@
         },
         {
           "expect": "section.admin-batch",
-          "text": "目前沒有可批次排除的重複候選"
+          "text": "重複候選已清完"
         },
         {
           "screenshot": "admin-bulk-reject"
+        }
+      ]
+    },
+    {
+      "id": "admin-exclude-segments",
+      "names": {
+        "zh": "批次排除非歌曲片段",
+        "ja": "曲以外の候補の一括除外",
+        "en": "bulk exclude non-song segments"
+      },
+      "steps": [
+        {
+          "goto": "/admin/demo"
+        },
+        {
+          "click": ".overview-actions button >> text=批次排除非歌曲片段"
+        },
+        {
+          "click": ".overview-open >> text=缺影片長度示範"
+        },
+        {
+          "click": "input[aria-label='選取「Sample 歌枠 · 缺影片長度示範」的待審片段']"
+        },
+        {
+          "expect": ".overview-bar",
+          "text": "個片段"
+        },
+        {
+          "screenshot": "admin-exclude-segments-selected"
+        },
+        {
+          "click": ".overview-bar button >> text=檢查並排除"
+        },
+        {
+          "expect": "dialog",
+          "text": "請確認它們不是歌曲"
+        },
+        {
+          "screenshot": "admin-exclude-segments-confirm"
+        },
+        {
+          "click": "dialog button.admin-primary"
+        },
+        {
+          "expect": ".overview-outcome",
+          "text": "已排除"
+        },
+        {
+          "screenshot": "admin-exclude-segments"
+        }
+      ]
+    },
+    {
+      "id": "admin-backfill-backlog",
+      "names": {
+        "zh": "補抓直播進度",
+        "ja": "補完配信の進捗",
+        "en": "backfill progress"
+      },
+      "steps": [
+        {
+          "goto": "/admin/demo"
+        },
+        {
+          "expect": "p.admin-backlog",
+          "text": "共 2 部"
+        },
+        {
+          "screenshot": "admin-backfill-backlog"
+        }
+      ]
+    },
+    {
+      "id": "admin-analysis-adopt",
+      "names": {
+        "zh": "採用機器結束時間",
+        "ja": "機械の終了時刻を採用",
+        "en": "adopt machine end time"
+      },
+      "steps": [
+        {
+          "goto": "/admin/demo"
+        },
+        {
+          "click": ".overview-open >> text=示範直播"
+        },
+        {
+          "click": "button[aria-label='編輯 深海少女']"
+        },
+        {
+          "expect": "button.admin-adopt-end"
+        },
+        {
+          "screenshot": "admin-analysis-adopt-before"
+        },
+        {
+          "click": "button.admin-adopt-end"
+        },
+        {
+          "expect": ".overview-song .overview-name",
+          "text": "12:33 – 16:52"
+        },
+        {
+          "screenshot": "admin-analysis-adopt"
+        }
+      ]
+    },
+    {
+      "id": "admin-overview",
+      "names": {
+        "zh": "未發布歌曲總覽",
+        "ja": "未公開の曲の一覧",
+        "en": "unpublished songs overview"
+      },
+      "steps": [
+        {
+          "goto": "/admin/demo"
+        },
+        {
+          "expect": ".admin-import-alert button"
+        },
+        {
+          "expect": ".admin-overview h2",
+          "text": "未發布"
+        },
+        {
+          "screenshot": "admin-overview"
+        },
+        {
+          "click": ".overview-open >> text=重複候選示範"
+        },
+        {
+          "expect": ".stream-details",
+          "text": "已發布的歌"
+        },
+        {
+          "click": "button[aria-label='修正 ワールドイズマイン']"
+        },
+        {
+          "expect": ".overview-form input[name=time]"
+        },
+        {
+          "screenshot": "admin-overview-open"
+        },
+        {
+          "click": "button[aria-label='收起 ワールドイズマイン']"
+        },
+        {
+          "click": ".stream-fold > summary >> text=已發布的歌"
+        },
+        {
+          "click": ".stream-fold .admin-song-item > summary"
+        },
+        {
+          "expect": ".stream-fold input[name=published]"
+        },
+        {
+          "screenshot": "admin-overview-details"
+        },
+        {
+          "expect": ".overview-song",
+          "text": "メルト"
+        },
+        {
+          "click": ".admin-overview button >> text=選取可發布的 3 首"
+        },
+        {
+          "click": ".overview-new > summary"
+        },
+        {
+          "click": "input[aria-label='選取所有「新しい歌」']"
+        },
+        {
+          "expect": ".overview-bar",
+          "text": "共 4 首"
+        },
+        {
+          "screenshot": "admin-overview-selected"
+        },
+        {
+          "click": ".overview-bar button >> text=檢查並發布"
+        },
+        {
+          "expect": "dialog",
+          "text": "メルト"
+        },
+        {
+          "screenshot": "admin-overview-confirm"
+        },
+        {
+          "click": "dialog button >> text=發布 4 首"
+        },
+        {
+          "expect": ".overview-outcome",
+          "text": "已發布 4 首"
+        },
+        {
+          "screenshot": "admin-overview-published"
+        },
+        {
+          "click": ".overview-filters button >> text=全部直播"
+        },
+        {
+          "expect": ".overview-stream",
+          "min": 3
+        }
+      ]
+    },
+    {
+      "id": "admin-song-merge",
+      "names": {
+        "zh": "合併重複歌曲",
+        "ja": "重複した曲の統合",
+        "en": "merge duplicate songs"
+      },
+      "steps": [
+        {
+          "goto": "/admin/demo"
+        },
+        {
+          "expect": "h1",
+          "state": "attached"
+        },
+        {
+          "click": "button >> text=歌曲庫"
+        },
+        {
+          "click": "button >> text=新增歌曲"
+        },
+        {
+          "fill": ".admin-row-body input[name=name]",
+          "value": "🎶深海少女"
+        },
+        {
+          "fill": ".admin-row-body input[name=artist]",
+          "value": "ゆうゆ"
+        },
+        {
+          "click": ".admin-row-body button >> text=儲存名稱"
+        },
+        {
+          "expect": ".admin-row-open[aria-expanded=true]",
+          "text": "🎶深海少女"
+        },
+        {
+          "fill": ".admin-row-body input[name=name]",
+          "value": "深海少女"
+        },
+        {
+          "click": ".admin-row-body button >> text=儲存名稱"
+        },
+        {
+          "expect": "dialog",
+          "text": "合併到既有歌曲"
+        },
+        {
+          "screenshot": "admin-song-merge-confirm"
+        },
+        {
+          "click": "dialog button >> text=確認"
+        },
+        {
+          "expect": "#saved-result",
+          "text": "深海少女"
+        },
+        {
+          "expect": ".admin-shell",
+          "text": "1 / 1"
+        },
+        {
+          "screenshot": "admin-song-merge"
         }
       ]
     }

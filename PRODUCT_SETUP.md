@@ -5,22 +5,34 @@
 ## 整理一場直播
 
 1. 使用受邀的 Google 帳號進入 `/admin`。未受邀時請聯絡擁有者加入同一個 Google 驗證信箱；系統不自動寄邀請信。
-2. 從工作台開始整理直播，選取或新增 YouTube 直播，填入標題、日期、影片長度。儲存後核對確認卡。直播基本資料可在前台顯示，歌曲需要另行發布。
-3. 整理歌曲：逐首填曲名、歌手、時間及演唱順序；也可上傳來源圖片、預覽、辨識，再逐首校正。裁切與倍率在進階設定。OCR 不猜歌手或時間，也不自動發布。
-4. 儲存候選表示待審，不表示公開。從缺漏清單補上必要欄位；核對已儲存版本後逐首發布。演唱順序已被使用時修改既有紀錄或改用其他順序。
-5. 發布後從確認卡前往 `/songs?view=streams` 查看該場歌單。前台可切換歷史場次、按演唱時間播放及重新整理清單；更新不應中斷播放。
+2. 工作台打開就是「直播」總覽。點一場展開，或按「新增直播」填入網址、標題、日期與影片長度（可寫 1:30:00 或秒數）。儲存後新的一場會自動展開。直播基本資料可在前台顯示，歌曲需要另行發布。
+3. 整理歌曲：在展開的那一場按「新增歌曲」，逐首填曲名、歌手、時間及演唱順序；也可用「從歌單圖片辨識歌曲」上傳來源圖片、辨識，再逐首校正。裁切與倍率在進階設定。OCR 不猜歌手或時間，也不自動發布。
+4. 儲存候選表示待審，不表示公開。橘色的歌按「修正」補上欄位；核對後逐首發布，或勾選後批次發布。演唱順序已被使用時，在同一場的「已發布的歌」修改既有紀錄，或改用其他順序。
+5. 發布後從儲存提示的連結前往 `/songs?view=streams` 查看該場歌單。前台可切換歷史場次、按演唱時間播放及重新整理清單；更新不應中斷播放。
 
 新增正式歌曲只建立歌曲資料，不會自動建立直播演唱。修改已有公開演唱的曲名、歌手、直播資訊或演唱紀錄，儲存後會影響前台；不要將所有「儲存」理解為私人草稿。
 
-工作台缺漏總覽以完整取得的已儲存資料計算。受影響筆數和問題數不同，一筆可以有多個問題。未公開歌單、待人工審核、掃描問題和阻擋發布的缺漏分開列出；掃描完成不證明歌單完整。查詢失敗不代表零問題。可按曲名／直播與問題類型篩選並前往修正。
+工作台分三頁：「直播」處理所有歌單工作，「歌曲庫」改正式曲名、歌手與別名，「設定」放每日匯入、收錄對象、成員、匯出與備份、修改歷史及舊資料待補。
 
-擁有者在缺漏總覽另有「重複候選」：只列出待審候選所在的演唱順序已有**同名**公開演唱者（曲名比對忽略空白與全半形），可預覽直播、順序、候選與既有演唱，確認後逐筆送出 `candidate_reject`。每筆有自己的識別碼並保留修改歷史，前台不變。他人已修改的那筆（409）略過並列出；其他失敗或逾時就停止，之後的不送出，逾時那筆照「結果待確認」以原識別碼確認或重試。順序已被使用但曲名不同的候選不會批次排除，需逐筆判斷。送出前會重新完整讀取一次，預覽後已變動的列略過；批次進行中他人才改動的既有演唱不會再檢查（伺服器端不驗證重複條件，需另寫 migration），被排除的候選可在編輯後重新送審。
+「直播」總覽每格代表一首歌，可切換待發布、還沒有歌、資料有缺（缺影片長度或掃描需要處理）與全部直播。一次展開一場；有未儲存的修改時，換場會先確認。可發布的歌曲可跨直播勾選，確認後每 50 首一次送出 `candidate_publish_batch`，每輪最多 500 首，協作者與擁有者都能使用；公開一律由人勾選並確認。
+
+有歌手、時間與影片長度的候選分三級：
+
+- 「可發布」：人工儲存或兩位留言者一致、影片說明欄的歌單，以及單一留言中曲名和歌手已在歌曲庫（含核准別名，只忽略全半形與前後空白）的歌。「選取可發布」只勾這一級。
+- 「新歌」：單一留言中歌曲庫還沒有的歌。「歌曲庫沒有的新歌」把相同的曲名和歌手合成一列，勾一次選取目前清單中所有場次；發布時加入歌曲庫。
+- 「建議先確認」：留有其他原因、開始時間與前後首或片尾相距不到 60 秒或順序不合、或歌曲庫有寫法相近的歌（大小寫、空白、標點、feat.、曲名與歌手對調）。相近的寫法不會自動合併；確定是同一首時，修正該筆或在歌曲庫核准別名。
+
+分級只看資料是否完整合理，不代表與影片核對過；人工儲存、沒有留下原因的候選不再檢查時間間隔與相近寫法。整份留言時間偏移看不出來，大量發布前先抽查。缺資料、順序已被使用、同一順序有多筆候選的歌曲不能勾選，可在該列直接修正。同名重複候選不算未發布，列在該場的「重複或已排除的候選」。送出前重新完整讀取，已變動的略過；批次中有衝突或無法發布的歌由伺服器逐首略過並列出，其他失敗整批不寫入並停止，逾時的那一批以原識別碼確認或重試。讀取失敗時保留上次內容並標示可能過期。
+
+總覽以完整取得的已儲存資料計算；掃描完成不證明歌單完整，查詢失敗不代表零問題。展開一場時會另外讀取該場的完整資料，讀完前不顯示已發布的歌。
+
+有重複候選時，擁有者會在總覽看到整批處理的提示：只列出待審候選所在的演唱順序已有**同名**公開演唱者（曲名比對忽略空白與全半形），可預覽直播、順序、候選與既有演唱，確認後逐筆送出 `candidate_reject`。每筆有自己的識別碼並保留修改歷史，前台不變。他人已修改的那筆（409）略過並列出；其他失敗或逾時就停止，之後的不送出，逾時那筆照「結果待確認」以原識別碼確認或重試。順序已被使用但曲名不同的候選不會批次排除，需逐筆判斷。送出前會重新完整讀取一次，預覽後已變動的列略過；批次進行中他人才改動的既有演唱不會再檢查（伺服器端不驗證重複條件，需另寫 migration），被排除的候選可在編輯後重新送審。
 
 三語切換沿用網站偏好，首次繁中；歌曲名稱、歌手、來源保留原文。切換語言不丟草稿，離開有修改的區域先確認。版本衝突保留原稿並比較目前版本，確認後再儲存；已刪除資料不能藉更新復活。
 
 ### 儲存或讀取失敗
 
-- 「已儲存，清單更新失敗」：寫入已完成，核對確認卡後重新讀取，勿重複新增。
+- 「已儲存，清單更新失敗」：寫入已完成，核對儲存提示後重新讀取，勿重複新增。
 - 「結果待確認」：請先確認操作結果。收據存在就定位該筆資料；尚無收據可能仍在執行。需要重試時使用原識別碼，勿換新 ID 重送。
 - 公開歌單資料來源失敗：介面標示既有歌單，可能不是最新，且不包含尚無公開歌曲的直播。
 - 「最新直播」按資料庫直播日期排序，不等同官方頻道最新直播；同日順序不代表實際直播先後。
@@ -69,11 +81,12 @@
 | ARCHIVE_SITE_URL | worker 即時更新快取的部署 origin |
 | FANART_SHEET_CSV_URL、FEATURED_WORKS_SHEET_CSV_URL | 選填的公開策展 CSV；空白時停用來源 |
 
-新 Supabase 專案才按本地 migration 檔名順序建立，開啟 Google provider、設定 callback，再以經授權的 Google 信箱建立唯一 owner。既有專案已完成 owner 與 migrations，不重播、不重新首次匯入。遠端前九筆 migration 的版本號與本機檔名全部不同（早期 worker migration 也拆成兩筆），因此**不得使用 `supabase db push`**：它只比對版本號，會把早已套用的舊 migration 全部重播。新增 migration 時：在 Supabase SQL Editor 只執行該檔，頭尾以 `begin;`／`commit;` 包住；若 migration 會比對既有函式原文，比對前先去掉 ``（Windows 工作區 `core.autocrlf=true` 與 SQL Editor 都可能帶入 CRLF，跨行原文會對不上）。成功後以 `supabase migration repair <版本> --status applied --remote` 記錄，再用 `supabase migration list --remote` 核對。Supabase CLI 3.x 預設連本機資料庫，查正式專案必須加 `--remote`。
+新 Supabase 專案才按本地 migration 檔名順序建立，開啟 Google provider、設定 callback，再以經授權的 Google 信箱建立唯一 owner。既有專案已完成 owner 與 migrations，不重播、不重新首次匯入。遠端前九筆 migration 的版本號與本機檔名全部不同（早期 worker migration 也拆成兩筆），因此**不得使用 `supabase db push`**：它只比對版本號，會把早已套用的舊 migration 全部重播。新增 migration 時：在 Supabase SQL Editor 只執行該檔，頭尾以 `begin;`／`commit;` 包住；若 migration 會比對既有函式原文，比對前先去掉 `
+`（Windows 工作區 `core.autocrlf=true` 與 SQL Editor 都可能帶入 CRLF，跨行原文會對不上）。成功後以 `supabase migration repair <版本> --status applied --remote` 記錄，再用 `supabase migration list --remote` 核對。Supabase CLI 3.x 預設連本機資料庫，查正式專案必須加 `--remote`。
 
 目前專案 `culua-song-list`／`akmktondfagxhsksnsbz` 位於 Tokyo。Google authorized redirect URI 為 `https://akmktondfagxhsksnsbz.supabase.co/auth/v1/callback`；Supabase redirect allowlist 包含 `http://localhost:3000/auth/callback` 與 `https://culuasonglist.netlify.app/auth/callback`。非預設連接埠需同步配置，勿用正式 origin 測本機登入。
 
-登入只索取基本 Google 身分 scopes。擁有者從管理頁加入協作者信箱，首次登入綁定經驗證 UUID；撤銷後私有讀寫重新查驗資格。私人圖片短效網址最長 60 秒失效。未受邀帳號不能因為已通過 Google 登入而取得權限。
+登入只索取基本 Google 身分 scopes。擁有者從「設定 → 成員」加入協作者信箱，首次登入綁定經驗證 UUID；撤銷後私有讀寫重新查驗資格。私人圖片短效網址最長 60 秒失效。未受邀帳號不能因為已通過 Google 登入而取得權限。
 
 ### 匯入、排程與成本
 
@@ -81,15 +94,90 @@
 
 每日工作在 00:17 UTC／08:17 台灣執行，受 GitHub `ARCHIVE_ENABLED=true` 控制；所需 secrets 見 `.github/workflows/archive-sync.yml`。七天試運轉需七個實際成功工作與人工檢查，之後仍需 owner 決定才啟用自動發布。系統要求完整掃描、核准曲名／歌手或別名、兩位不同作者、順序／數量一致、時間差不超過三秒及已知片長。OCR、衝突與未知拼寫留待審。
 
-工作台首頁的「每日匯入」卡依資料庫保留的最近 30 天工作紀錄，顯示最後成功時間；超過 48 小時沒有完全成功時醒目提醒。手動新增的其他頻道直播、已刪除或非直播影片，worker 會停止該場重試並列入提醒，不再讓整個每日工作失敗；這類直播請人工整理歌單，需要時按「重新排入留言掃描」。
+「設定 → 每日匯入」依資料庫保留的最近 30 天工作紀錄，顯示最後成功時間；超過 48 小時沒有完全成功時醒目提醒。手動新增的其他頻道直播、已刪除或非直播影片，worker 會停止該場重試並列入提醒，不再讓整個每日工作失敗；這類直播請人工整理歌單，需要時按「重新排入留言掃描」。
 
 ### 收錄 NEUN／MEDA
 
-worker 只掃描 `archive_talents` 中已開始收錄的歌手頻道；CULUA 保留既有的啟用時間與匯入的歷史資料，NEUN、MEDA 預設尚未收錄。歌枠判斷依 `utils/archive/talentRules.mjs`：CULUA、MEDA 標題含「歌枠」，NEUN 標題含 `[ SINGING ]`，且須為已結束直播、片長至少 20 分鐘（排除 Shorts 與首播翻唱）。
+worker 只掃描 `archive_talents` 中已開始收錄的歌手頻道；CULUA 保留既有的啟用時間與匯入的歷史資料，NEUN、MEDA 預設尚未收錄。歌枠判斷依 `utils/archive/talentRules.mjs`：CULUA、MEDA 標題含「歌枠」，NEUN 標題含 `SINGING`、「歌枠」或 `karaoke`（不分大小寫；涵蓋 2024–2026 年的各種舊標題），且須為已結束直播、片長至少 20 分鐘（排除 Shorts 與首播翻唱）。
 
 1. `20261202000000_archive_talents.sql` 已於 2026-12-03 由 owner 套用到正式專案並記入遠端歷史（見下方同日紀錄）；它必須在部署依賴它的程式之前套用。
-2. 部署包含本變更的版本後（前台已能依藝人顯示），由 owner 在「管理 → 收錄對象」按「從現在開始收錄」。只收這之後的新歌枠，不補收過去直播；前台以收錄開始日說明範圍。目前不能停用，需停用時再新增 migration。
+2. 部署包含本變更的版本後（前台已能依藝人顯示），由 owner 在「設定 → 收錄對象」按「從現在開始收錄」。只收這之後的新歌枠，不補收過去直播；前台以收錄開始日說明範圍。目前不能停用，需停用時再新增 migration。
 3. 隔天 `gh run list --workflow archive-sync.yml` 確認成功，工作 details 的 `discoveredBy` 顯示各歌手發現數。候選照常人工審核；MEDA 約每天 1–2 場，審核量會增加。
+
+#### 補抓過去直播（NEUN、MEDA）
+
+`scripts/archive-backfill.mjs` 只用官方 YouTube Data API 的文字資料，不下載影音、不使用帳號或 cookies。歌單依序取自：說明欄的編號歌單（至少兩首，不再讀留言）→ 留言（約 1,000 則內，只取歌曲最多的一則，不混合不同人的留言；有標歌手的歌單會略過沒有歌手的聊天時間點）→ 都沒有就留空，由人手動填。所有歌曲都是待審，永不自動發布。
+
+- 預覽：`node scripts/archive-backfill.mjs <neun|meda> <起始日> --preview` 只需 `YOUTUBE_API_KEY`，不連資料庫，結果寫到 `artifacts/backfill/`；它不知道 `activation_at`，所以會多算啟用後的直播。
+- 寫入：拿掉 `--preview`，另需 Supabase 伺服器金鑰。寫入前先確認當天加密備份存在。金鑰只在 GitHub Secrets，因此以臨時分支的 workflow 執行，不從 owner 的網路連 YouTube。
+- 每次最多 500 單位配額；YouTube 回報配額或限流時，最多短暫重試兩次就停止整輪（結束代碼 2），隔天重跑會接續未完成的場次。已存在的直播不更動，重跑是安全的。
+- 上限是該歌手的 `activation_at`，之後的直播由每日 worker 收錄。worker 不會重掃補抓的直播（14 天內的除外），除非有人在後台要求重掃。只用說明欄的場次沒有掃過留言，要用本機影音分析前須先在後台要求重掃。
+- `failedTitleRule` 是長度足夠但標題不符歌枠規則的直播存檔，需人工判斷。
+
+補抓的直播以 `listed=false` 寫入：`dev` 的前台在它有已發布歌曲之前不列出；2026-12-13 的正式站（`d5681a7`）不認得這個欄位，會列出歌數為 0 的舊直播。`listed` 為 NULL（舊備份還原）視為公開。
+
+後台「還沒有歌」會列出已查過但沒有歌單的補抓直播。「補抓直播」一行只計算 `listed=false` 的直播：等待留言掃描、留言已關閉、已停止（掃描錯誤），「共」為全部補抓直播。
+
+#### 歌單在需要時才載入（程式已完成，尚未發布到正式站）
+
+- `app/layout.tsx` 不再帶歌單。歌曲、場次、統計、原唱歌手與專注頁，或播放器需要上一首／下一首時，才從 `/api/archive/songs` 載入一次，由 `utils/songLibrary.ts` 保存並共用；超過 300 秒後再進入這些頁面會更新一次，更新失敗保留原清單。第一次載入失敗會顯示三語訊息與重試，播放器保留目前歌曲，重試後完成剛才的切歌。官方 MV 的佇列與單曲版本循環不需要歌單。
+- 每場的標題、日期、影片 ID 與歌手只送一次，歌曲只記場次索引與秒數（`utils/archive/packedSongs.ts`）；自訂連結與不同的原唱歌手另外保留。`/api/archive/streams` 只剩 `?video=` 查單場。發布時仍開著的舊分頁若進入「場次」會看到讀取失敗，重新載入頁面即可，播放不中斷。
+- `/songs` 的伺服器輸出保留歌曲索引、前 20 首與結構化資料。`/songs/[name]` 與 sitemap 不變。
+- `/api/admin/quality` 改用陣列格式（`packQuality`／`unpackQuality`），不含逐筆問題清單；數量、重複候選與所有待審歌曲完整保留，回應不完整時後台顯示讀取失敗，不會顯示為零。
+
+在發布到正式站之前，每次最多發布約 500 首，之後執行 `node scripts/verify-capacity.mjs`（唯讀）；任一頁解壓後超過 3 MB 或讀到備援資料就會失敗，不得繼續發布。需要退回時，在後台取消該演唱的「公開此紀錄」。
+
+#### 整批發布補抓的歌（程式已完成，migration 尚未套用）
+
+1. 先備份，再於正式資料庫套用 `20261213000000_publish_batch.sql`，然後才部署依賴它的後台；順序相反時批次發布會顯示錯誤，不會寫入。它新增 `candidate_publish_batch`（一批一個交易、一次公開快照、一張收據），並讓單筆與批次發布都沿用歌曲庫已有的歌或核准別名，不再因全半形差異建立重複歌曲。
+2. 從 MEDA、NEUN 的留言歌單各抽約 10 場，每場點開 2–3 首核對時間，確認沒有整份偏移。
+3. 先發布「可發布」，再處理新歌。新歌進入歌曲庫後，其他場次的同一首會變成「可發布」。每輪後執行 `verify-capacity.mjs`。
+
+每批的收據（`archive_requests`）記有已發布與略過的候選；目前沒有整批取消公開的按鈕，需在該場逐首取消「公開此紀錄」。正式資料量下的批次耗時尚未量測。
+
+#### 合併重複歌曲與修正公開歌名（程式已完成，migration 與資料修正尚未套用）
+
+- 在後台把歌曲改成已存在的曲名與歌手時，會先詢問，再把演唱、候選與別名移到既有歌曲，舊網址導向它。每筆被移動的演唱都有修改歷史，但沒有一鍵還原。
+- 順序：先備份 → `20261213000000_publish_batch.sql` → `20261213010000_song_merge.sql` → `20261213020000_backup_timeout.sql` → 部署後台。
+- 2026-12-13 大量發布後，`archive_export_backup` 超過預設時限而失敗（Actions 49092338545），每日備份會受同樣影響；`20261213020000` 把時限放寬到 50 秒。發布前的備份改以分頁唯讀取得：Actions 49092540562 的 artifact，2,882 首、13,880 筆演唱，約 12-20 到期。
+- 留言中的 `~ 0:04:34`、`#01`、`├01🎶` 與開頭表情符號不再成為曲名。已公開的 170 首（171 筆演唱）由一次性的 `artifacts/song-name-fix/fix.sql` 修正，其中 116 首併入既有歌曲；它需要上述 migration。2026-12-13 以當天的公開資料在 PGlite 執行：演唱數與開始時間不變，重跑不再改動。正式資料庫尚未執行。
+- 2026-12-13 在獨立副本安裝 Next.js 16.5.1 後，`npm run check` 通過（206 項測試），本機正式版 12 項 `verify:ui` 通過。Netlify 上尚未驗證。
+- 歌單快取改為 1 小時；後台寫入與每日 worker 仍會立即更新。直接執行 SQL 不會通知網站，最多 1 小時後才顯示。
+- 不要在每日 worker（台灣 08:17）或補抓執行時合併：它們啟動時已讀入歌曲庫，碰到剛被合併的歌曲時，該場的候選會寫入失敗，需重掃。還原合併前的演唱修訂也會被拒絕，資料不變。
+
+#### 本機影音分析（結束時間，僅供審核）
+
+`scripts/analysis/analyze.py` 只在 owner 的電腦執行（RTX 3060 等 CUDA 顯示卡）：下載補抓直播的音訊與 ≤720p 畫面、找出唱歌區段、只轉錄每首歌開始前（上一首結束後、最多 90 秒）的口白並辨識畫面文字，寫出 `artifacts/stream-analysis/results/<id>.json`。媒體只在 `work/<id>/` 暫存並於每部結束時刪除；保留的只有結果 JSON 與資料庫中的 `media` 證據。機器結果只建立待審候選，永不自動發布。前一段的口白或畫面文字中出現過的歌名一律略過（畫面與口白常仍是剛唱完的那首），畫面文字讀到的歌名若已分給同一場較早的段落也略過（直播畫面的 Set List 會持續列出唱過的歌）；同一場真的重唱時，只有口白且前一段未提到該曲才能讓第二次得到同名，否則交由人工審查。結果檔記錄轉錄範圍與畫面解析度（`tool.capture`），改動後必須重新校準才能 `submit`；選歌名的規則改動時遞增 `utils/archive/analysis.mjs` 的 `CANDIDATE_RULES`，舊的校準報告即不再放行。唱歌區段的判定：每秒 Music 或 Singing ≥ 0.5 算音樂，但 Speech ≥ 0.5 且沒有 Singing 的秒數不算（談話墊 BGM）；8 秒內的空檔補起，短於 90 秒的區段捨去。結果檔另存每秒的 PANNs Music／Singing／Speech 分數（`scores`），供校準時離線試不同判斷規則而不必重新下載；`submit` 不會把這些分數送進資料庫。
+
+影片說明欄有編號歌單時（MEDA 的「00:02:51 01. 曲名／歌手」），`submit` 改以說明欄為曲名與開始時間的主要來源：只取有編號的行（`parseDescriptionSetlist`），オープニングトーク、アナウンス、声入り、START 等沒有編號的行不算歌，位置因此不會錯開；留言仍用原本的 `parseSetlist`。結束時間取自配對的機器區段（不超過下一首開始），機器分析只做交叉檢查：說明欄的歌找不到區段、開始時間相差超過 3 秒、或有區段不在說明欄（標在前一首；第一首之前的區段標在第一首），都附上原因；全部仍是待審候選，永不自動發布。說明欄可能在直播後被修改，`analyze.py` 在下載時一併記錄說明欄全文與讀取時間（`description.read_at`），存於 `media` 證據。說明欄時間超過影片長度時 `submit` 拒絕該部，需人工檢查。校準只量測機器分段與機器猜的曲名，不量測說明欄曲名（由頻道撰寫）；加入說明欄規則時 `CANDIDATE_RULES` 已遞增，須重新 `calibrate` 才能 `submit`。後台「採用結束時間」也不會超過同一場下一首（未排除）候選的開始時間，因為一個機器區段可能橫跨兩首。
+
+一次性安裝（Windows，安裝前先確認版本，結果記到下方驗證紀錄）：
+
+```powershell
+winget install Gyan.FFmpeg
+py -3.11 -m venv .venv-analysis
+.venv-analysis\Scripts\pip install -r scripts/analysis/requirements.txt
+.venv-analysis\Scripts\python -c "import torch;print(torch.cuda.is_available())"
+```
+
+`.env.local` 另加 `ARCHIVE_SITE_URL`（正式網址）供校準讀取公開歌單。`requirements.txt` 的版本為 2026-12-05 當日最新版（torch 取 cu124 索引）。yt-dlp 讀取 YouTube 需要 JavaScript runtime；`analyze.py` 使用專案已要求的 Node.js 22+，不需安裝 Deno。ffmpeg 安裝後需開新的終端機才會在 PATH 上。第一次執行會下載 PANNs 模型（約 330 MB，`~/panns_data`）與 Whisper large-v3（約 3 GB，`~/.cache/huggingface`）；Windows 未開開發人員模式時 Hugging Face 會警告無法使用 symlink，不影響執行。
+
+執行順序：
+
+1. 套用 `20261206000000_stream_analysis.sql`，以 `select segments from archive_evidence limit 1` 確認成功後才併入 `dev`；新版後台總覽會讀取 `end_seconds`，欄位不存在時讀取失敗。
+2. 先寫好 `artifacts/stream-analysis/calibration/thresholds.json`，例如 `{"min_starts_within_3s":0.9,"max_median_start_error":2,"end_tolerance_seconds":5,"min_ends_within_tolerance":0.8,"min_title_hit_rate":0.7,"max_wrong_title_rate":0.05}`（六項皆必填，缺一項即不通過；沒有人工結束時間時結束時間一項也不通過）；需要結束時間驗證時，在 `calibration/end-times.csv`（`video_id,position,end`，`end` 為 `h:mm:ss`）記錄人工量測值。
+3. 分析校準用 CULUA 直播與 `npm run archive:analysis -- queue meda --validate` 列出的 3–5 部 MEDA 驗證直播，再執行 `npm run archive:analysis -- calibrate --calibration <id>... --validation <id>...`，閱讀 `calibration/report.json`。兩組都通過才可送出。
+4. 等「補抓直播」一行的留言掃描完成；第一次 `submit` 當天另行合併 PR C（`llms.txt` 第 12 行）。
+5. `npm run archive:analysis -- queue meda` → `.venv-analysis\Scripts\python scripts/analysis/analyze.py <ids>` → `npm run archive:analysis -- submit <ids>`（或 `--all`）。
+6. 在後台審核：先「採用結束時間」，再發布。
+
+`submit` 只接受留言已掃完（含已達 1000 則或留言關閉）、14 天前且為補抓（`listed=false`）的直播；已有留言、編輯或圖片歌單時只保存證據。尚未審核的機器候選重跑會整組取代；任一筆被人處理後重跑會被拒絕（PT409），不寫入任何資料。逾時時結果不明，直接重跑即可。
+
+錯誤與停止規則（`analyze.py` 結束代碼）：0 全部完成；1 至少一部失敗（其他照常執行，下次再試）；2 疑似被 YouTube 限流（429、機器人驗證或同一輪第二部 403），寫入 `state.json` 並停到隔天（台灣時間）；3 `state.json` 尚未到可執行日；4 yt-dlp 超過 60 天未更新；5 缺 ffmpeg、CUDA 或套件。第一次 403 只略過該部；會員限定、年齡限制、私人、已移除與地區限制寫成 `unavailable` 後不再排入，要重試請手動刪除該結果檔。
+
+下載 YouTube 影片違反其服務條款，即使檔案用後即刪。owner 接受這項風險：僅限本機、非商業、不使用 cookies 或登入。
+
+Python 測試：`py -3.11 -m unittest scripts/analysis/test_segments.py`。
 
 預算目標 NT$0、每月上限 NT$100。每月核對 Supabase DB／Storage／egress、Netlify 及 Actions／artifact 用量；接近額度先減少或停用工作，不自動升級或加值，不啟用付費 AI OCR／X API。
 
@@ -129,6 +217,116 @@ CLI restore 額外需要有效 `SUPABASE_OWNER_ACCESS_TOKEN` 及 publishable key
 
 ## 驗證與尚待完成
 
+### 2026-12-13 歌單改為需要時才載入（本機，未發布）
+
+以本機假資料庫量測：14,000 筆演唱、2,177 個曲名、1,211 場直播，另加 11,000 筆待審。解壓後大小，MB 以 1,048,576 位元組計：
+
+| 回應 | 之前 | 之後 |
+| --- | --- | --- |
+| `/` | 4.73 MB | 0.06 MB |
+| `/news` | 4.72 MB | 0.05 MB |
+| `/songs` | 5.45 MB | 0.87 MB（其餘主要是歌曲索引） |
+| `/songs?view=streams` | 5.42 MB | 0.76 MB |
+| `/focus` | 4.69 MB | 0.02 MB |
+| `/songs/夢追い人` | 4.72 MB | 0.05 MB |
+| 完整歌單 API | 4.02 MB（`/api/archive/streams`） | 0.46 MB（`/api/archive/songs`） |
+| `/api/admin/quality` 的內容（由同一函式產生，未經登入連線） | 8.59 MB | 1.99 MB |
+
+- 同一份假資料的新舊建置比對：`/songs`（含歌手篩選、搜尋與統計分頁）、單曲頁與首頁的標題、meta、canonical、結構化資料、歌曲索引及前 20 首相同，sitemap 相同。「統計」「原唱歌手」分頁的內容改由瀏覽器載入後才出現；兩者的 canonical 都是 `/songs`。
+- 假資料建置上 `verify-capacity.mjs` 與 `verify-release.mjs` 通過。沒有登入正式後台，也沒有連到正式資料庫。
+- `npm run check` 通過（193 項測試）；公開試算表建置上 `verify:ui` 桌面 28/28，審查修正前另跑手機 9/9，並查看主要截圖。
+- Codex（`gpt-6.2-sol`）審查 4 項：修正 3 項（備援資料覆蓋較新清單、等待載入時以最後一次切歌為準、`verify-capacity.mjs` 相容尚未發布的正式站）；未採納 1 項：同一場在內建備援資料有兩種標題時只保留一種，資料庫本來就是每場一個標題。
+- 單一快取項目超過 2 MB 時，Next.js 不寫入資料快取（開發模式會報錯），因此公開歌單快取改為壓縮後存放。以正式公開資料（13,880 首）實測快取檔 1.04 MB；本機正式建置的 `/`、`/songs`、`/songs?view=streams` 最大 0.97 MB。本機沒有伺服器金鑰，`/api/archive/songs` 走備援，其正常路徑與 Netlify 上的快取尚未驗證；發布後執行 `verify-capacity.mjs` 一併看回應時間。
+- 同日正式站（尚未發布上述改動）唯讀檢查：`/songs` 5.86 MB，超過 3 MB 停止線，接近 Netlify 6 MB 回應上限。
+
+### 2026-12-13 補登 NEUN、MEDA 過去歌枠（寫入正式資料庫，未發布網站）
+
+- 在 GitHub Actions 以官方 API 執行，臨時分支已刪除。MEDA 482 場、8,080 首待審（說明欄 62 場、留言 418 場、無歌單 2 場）；NEUN 307 場、2,819 首待審（留言 242 場、無歌單 65 場）。範圍從兩人出道到 2026-12-03 開始收錄之前。
+- 寫入前後：既有直播 429、演唱 3,235、已發布候選 104、已排除 78 皆不變；待審 89 → 10,988。寫入前備份為 Actions 48987179932 的 artifact（保留 7 天，約 12-19 到期）。
+- MEDA 第一批 14 場、249 首與說明欄原文逐行比對，0 筆不符。留言來源的歌單只抽看過內容，沒有逐首與影片核對。重跑一次新增 0 場。
+- 預覽時 YouTube 有一次整批影片少回傳且沒有報錯，因此加入 `readVideos` 補查與上傳清單總數核對。
+- 標題不符規則的長直播存檔 MEDA 59、NEUN 65，多為遊戲與雜談，也包含演唱會與少數歌回（例如「#アコースティックに溺れる」「#魂ふるわす弾き語りリレー」），未收錄，需人工判斷。
+- Codex 兩輪審查後修正確認的問題；未處理的是中斷重跑時可能留下多餘待審項目（極少見，僅待審）。Codex 設定的預設模型不支援目前帳號，改以 `-m gpt-6.2-sol` 單次執行。
+- `npm run check` 通過（182 項）；3100 正式建置的 `admin-overview`、`admin-bulk-reject`、`admin-demo` 與手機 `admin-overview` 通過，只用展示資料。未以正式帳號登入後台查看這批資料。
+- 正式站唯讀檢查通過：直播列表 1,218 場（既有 429 + 補登 789）、歌曲數不變、最大頁面 1.51 MB。
+
+### 2026-12-12 MEDA 補匯入與本機分析接到新後台（`claude/meda-integration`）
+
+- 從 `dev` 開分支並合併 `claude/infallible-northcutt-ebf5b0`。補抓進度移到直播總覽上方；「採用結束時間」移到每首歌的修正表單，採用後總覽顯示起訖時間；「還沒有歌」不列出尚未公開的補抓直播，從「全部直播」仍可找到。
+- 2026-12-13 站長在 SQL Editor 依序套用 `20261205000000` 與 `20261206000000`。套用前後唯讀檢查一致：直播 429、候選 271、來源 9、演唱 3,235；三個新欄位、兩個函式修改與分析函式都存在，現有直播全部維持公開。套用前的加密備份為 Actions 48987179932 的 artifact。尚未以 `supabase migration repair` 記錄這兩個版本。
+- 舊直播補抓仍須等此版本發布到 `main`。
+- 沒有補抓、執行分析或 submit。
+- `npm run check` 通過（173 項測試），`scripts/analysis` 的 13 項 Python 測試通過；3100 正式建置的 `verify:ui` 桌機與手機各 26/26 通過，已看過新畫面截圖。只用展示資料。Codex 審查因 CLI 模型設定不支援目前帳號而未產生，合併處理尚未經另一個 AI 審查。
+
+### 2026-12-12 dev 作為整合分支
+
+- Netlify 免費額度已到，站長決定先在 `dev` 開發，額度恢復後再合併 `main`。`dev` 加入「批次排除非歌曲片段」並合併 `claude/duration-lookup`；後者的 workflow 移除分支推送觸發，只留手動執行。MEDA 補匯入與早期歌詞草稿未納入。
+- 批次排除由 Codex 撰寫，Claude 審查後未發現需修正的問題，並補上 `admin-exclude-segments` 驗證項目。只在展示後台操作，未用正式資料試過。
+- 合併後 `npm run check` 通過（148 項測試），3100 正式建置的 admin-demo、admin-bulk-reject、admin-exclude-segments、admin-overview 桌機與手機各 4/4 通過。`npm run review:codex` 因 CLI 設定的模型不支援目前的 ChatGPT 帳號而未產生審查，分支規則與合併衝突處理尚未經 Codex 審查。
+
+### 2026-12-12 全站改版與歌回資料庫重做（本機）
+
+- 本機整合到 dev。A 全站改版先保存為 cc9d839，再以 --no-ff 依序合併 C（fbad2c2，Netlify 僅 production context 建置）與 B（3ec6a37，新工作台）。main 保留 d5681a7，未推送、合併 PR 或部署，未納入另外兩個草稿分支。
+- 只有 PRODUCT_SETUP.md 與 experienceCopy.ts 衝突。保留雙方日期紀錄與操作說明，三語文案同時保留雙方刪除，並保留 newSong、performanceHidden、performancePublic。搜尋未發現刪除文案的呼叫，其他模組同名的 stale／quality 資料欄位與自有文案不受影響。feature map 含兩邊所有項目且無重複，baseline 同時保留兩邊移除。recharts 無程式引用、lockfile 紀錄或本機套件，package 與 lockfile 的依賴一致，未重裝依賴。
+- 整合後 npm run check 結束代碼 0，140 項測試全過，lint、TypeScript、正式 build 與 diff 檢查通過。3200 使用主資料夾剛建好的正式版本，scripts/drive.mjs 的全部桌機與 --mobile 各 23/23 PASS，報告與截圖在 artifacts/integration/desktop、mobile，已查看截圖。
+- 另以 Chrome 檢查四個公開分頁與展示工作台，繁中／日／英、1440px／375px 共 30 組，沒有整頁橫向溢出。工作台顯示直播總覽，沒有「最近待審歌曲」，批次發布視窗在動畫完成後完整可讀。首頁動畫結束後另看桌機與手機截圖，歌詞舞台與專注模式已查看 drive 截圖。以上為 AI 與自動檢查，未代表真人或實體手機驗收。
+- 3200 播放〈夢追い人〉後經站內導覽到時間軸，同一 iframe 持續播放，媒體時間由約 6.05 秒前進到 9.10 秒。3000 的歌曲與 /admin/demo 均回應 200 且呈現新版，沒有重啟既有 3000／3100。還原本次 build 產生的 public/sw.js 與 workbox 檔，停止本次 3200 測試程序。
+- A 提交前依規範執行 npm run review:codex，提出恢復場次備援提示一項，因站長明確選擇移除 stale／頻道提示而不採納。另嘗試以唯讀 plan 模式呼叫 Claude Code /code-review 審查合併與 Codex 改動，CLI 回應 Not logged in，未產生審查。Codex 的統計月份捲動、光圈分組、手機提示換行與本次合併仍待 Claude Code /code-review。沒有操作登入後的正式資料庫，儲存／發布／排除／匯入等正式寫入未驗證。
+
+- 演唱統計採 A 的共用刻度月軌、年份／月份選取、各藝人常唱曲與每場平均，另加 C 的三人重疊光圈。原唱歌手依原唱分列，可搜尋、按藝人排序、篩出兩人以上唱過的原唱並展開播放。修正手機英文未收錄提示被固定欄遮住，以及月份範圍改變時捲動位置未重設的問題。光圈分組改為直接追加歌曲，避免反覆複製陣列。
+- Codex 在 3000 用 Chrome 檢查真實資料（694 首，CULUA 3,137 次、NEUN 22 次、MEDA 76 次），兩頁各看 1280px／375px、繁中／日／英、全部／NEUN。固定表頭頂端與頁首底端均為 72px。光圈七區合計 694 首，三人共同曲為〈晩餐歌〉。修正後複查 375px 英文提示及切換年份回全部時間後的最新月份位置。
+- 實測統計與原唱播放鈕，YouTube 回報的起點分別與來源連結的 1395 秒、1310 秒相符。切換年、月及光圈保留同一 iframe。測試時影片未進入播放狀態，另有私人影片，未能驗證持續播放。
+- 修改後 npm run check 通過（131 項測試）。3100 正式建置使用備援資料，npm run verify:ui（scripts/drive.mjs）執行 songs-stats、songs-artists，桌機與 --mobile 各 2/2 通過。已查看前後兩批截圖，並還原建置產生的 public 檔案。
+
+- 公開頁面改用平面黑紫配色與 Archivo 拉丁字型（中日文用系統字型）。歌回資料庫分頁改為歌曲／場次／原唱歌手／統計；後台與歌詞舞台的樣式未改。
+- 歌曲：大搜尋框、依歌名開頭篩選（漢字歌名沒有讀音資料，歸在「漢字」）、三種排序，選歌後列出每次演唱。
+- 場次：時間條每段是從開唱到下一首開唱，不是歌曲長度；可用唱過的歌名搜尋、依月份篩選。只有一首且標題像 MV／短影片的影片預設不列出，可勾選顯示。
+- 依站長要求，場次頁不再對訪客顯示頻道漏收對照、備援資料與排序說明；維護者改用 `node scripts/verify-content.mjs` 查看各頻道的歌回影片。讀取失敗仍會顯示。
+- 動畫為純 CSS：首頁與專注模式燈光、場次時間條與月份長條、播放器／選單／分享視窗進場、手機選歌展開、按鈕回饋；搜尋、清單與分頁切換刻意不動。`prefers-reduced-motion` 時全部停用。
+- `npm run check` 通過（128 項測試）。production build 上 `scripts/drive.mjs` 桌機與 375px 各 20/20 PASS，並看過主要頁面截圖；日文版面未逐頁看過。
+- Codex 審查兩項皆屬實：切換藝人後殘留的月份篩選會讓清單變空（已修並加測試）、建置產物只還原一半（已還原）。
+- 自動檢查使用內建備援資料（到 2026-09-07）；另以正式公開快照（唯讀，694 首、429 部影片，到 2026-12-08）看過歌曲與場次頁。尚未合併或部署。
+
+### 2026-12-12 工作台重新設計（本機）
+
+- 以 B mockup 的直播總覽為主體，四區改為三頁；移除三步驟頁、問題清單、歡迎卡、側欄與後台內重複的語言選單。不改權限、寫入指令或 schema。
+- 加入少量 CSS 動畫（展開、提示、確認視窗、發布後格子變色），減少動態效果時不播放。
+- Codex 審查提出三項：儲存新直播或新歌會清掉另一張表單的草稿（兩項）、未公開演唱被算進「已發布的歌」。均查證成立，已修並加測試；修正後的版本未再送審。
+- `npm run check` 通過（136 項）。production build（3102）上 `drive.mjs admin-overview admin-bulk-reject admin-demo songs-list streams-view` 與前三項的 `--mobile` 通過，看過截圖；另檢查日英介面 375px 與英文 1440px 無水平溢出。
+- 只用展示資料驗證，未以正式資料或登入後的後台操作，尚未合併或部署。
+
+### 2026-12-12 未發布歌曲總覽與批次發布（本機）
+
+- 工作台新增跨直播總覽、勾選與逐首批次發布；資料沿用 `/api/admin/quality` 的完整讀取，不需 migration。
+- `npm run check` 通過。新測試涵蓋：未發布分類、確認前不寫入、每首不同識別碼、選取後變動與 409 略過、逾時停止並以原識別碼重試、重新整理保留草稿、讀取失敗不顯示為零。
+- production build 上 `drive.mjs admin-overview admin-bulk-reject admin-demo` 與 `admin-overview --mobile` 通過，已看過桌機與手機截圖；另在展示頁操作補影片長度與英文介面。
+- Codex 審查提出一項：仍有未公開演唱時標題誤稱全部發布，已修並加測試。
+- 視覺檢查後修正：確認視窗置中並列出每首歌名；匯入逾 48 小時未成功時在總覽上方提醒；工作台的問題清單預設收合；補上展開箭頭、不可選的核取方塊樣式、44px 觸控範圍、對比與手機頁首。`npm run check` 通過（132 項），`drive.mjs admin-overview admin-bulk-reject admin-demo` 與 `admin-overview --mobile` 通過並看過截圖；另以 30 格歌單、80 行以上的確認清單及日英手機版面檢查。此修正與後續重新設計一併送 Codex 審查。
+- 尚未以正式資料操作，尚未合併或部署。
+
+### 2026-12-12 官方 API 補查影片長度
+
+- 已執行 GitHub Actions 48952999614，143 支影片共三次官方 API 請求，124 筆取得長度、19 筆未回傳，沒有遇到限流或自動重試。核對長度均大於已儲存歌單最後時間後，以 Supabase connector 填入 124 筆仍空白且版本相同的紀錄。
+- 寫入識別碼 e8c419e7-bd4a-4d6d-83bc-17296757a973，修改紀錄保留來源、前後資料與版本。資料庫查回 124 筆修改紀錄，無錯誤更新或額外欄位變動，缺長度剩 19 筆；沒有發布歌曲。GitHub deployments 查詢該提交為零。主資料夾仍為 dev 5ab0e0e 且乾淨。
+
+- 新增獨立手動查詢流程 archive-durations.yml，首次推送 claude/duration-lookup 也會執行（併入 dev 時已移除此觸發）。只使用既有 YOUTUBE_API_KEY，沒有資料庫金鑰，不跑每日匯入、不掃留言、不發布歌曲。143 個待查影片 ID 隨查詢分支保存，主資料夾仍在 dev。
+- videos.list 每批最多 50 個 ID，每輪輸入上限 150 個，依序最多三次請求。任何 HTTP／網路錯誤立即停止，沒有自動重試。每批保存報表，無法取得或仍在直播的影片保持空白，金鑰與原始錯誤內容不輸出。報表由 Actions artifact 保存七天。
+- 五項新測試涵蓋分批、403／429 停止與進度、缺少／無效／直播中長度、不合法 ID 與金鑰遮蔽、錯誤影片 ID。npm run check 結束代碼 0，132 項測試全過，lint、TypeScript、build 與 diff 檢查通過，建置產物已還原。無介面變更，未重跑 UI 驗證。
+- Claude Code /code-review 嘗試回應 Not logged in，交叉審查尚未完成。此工作以 origin/main d5681a7 為起點，另帶入 PR 23 同樣的 Netlify production context 限制供查詢分支略過網站建置。
+
+### 2026-12-05 本機影音分析首次實機測試（AI 執行）
+
+- 環境：RTX 3060 12 GB、Ryzen 5800X、16 GB RAM、Python 3.11.5、Node.js 24.12.0、ffmpeg 9.1（winget Gyan.FFmpeg）。依 `scripts/analysis/requirements.txt` 安裝成功：yt-dlp 2026.11.23（含 yt-dlp-ejs 0.8.0）、faster-whisper 1.2.1（ctranslate2 4.9.2）、torch 2.6.0+cu124、panns-inference 0.1.1、rapidocr-onnxruntime 1.4.4、numpy 2.4.6、nvidia-cublas-cu12 12.9.2.10、nvidia-cudnn-cu12 9.29.0.40；`torch.cuda.is_available()` 為 True。
+- yt-dlp 2026.11.23 沒有 JavaScript runtime 會警告並缺少格式；支援 deno／node／bun／quickjs，node 最低 22，因此改用 Node，不裝 Deno。錯誤句子已對照 `yt_dlp/extractor/youtube/_video.py`：會員、年齡、私人、移除為 YouTube 原文經 `ExtractorError(expected=True)` 傳出，地區限制為 `GeoRestrictedError`；另加入 yt-dlp 自己的兩句限流訊息。
+- panns-inference 以外部 `wget` 下載模型與標籤，Windows 沒有；`analyze.py` 改為自行下載到相同路徑。
+- 測試直播 `SNcpoS4cs_g`（CULUA 歌枠接力，29 分 28 秒，6 首已發布）：第二次（模型已快取）總時間 172 秒，下載 10、分段 7、轉錄 112、OCR 33 秒，約每小時直播 5.8 分鐘；第一次含 Whisper 模型下載，轉錄 334 秒。結束後 `work/` 為空，結果檔 16 KB，只含時間與文字。兩次結果相同；未遇到限流。
+- 對照公開歌單：6 段對 6 首，無遺漏與多餘；4/6 開頭差 3 秒內（中位數 1.5 秒，另兩首差 13、20 秒）；曲名命中 0/6。Whisper 在音樂處大量產生「ご視聴ありがとうございました」幻覺，口白中只聽出「ハリバレ」（實為ハレバレ）；360p 畫面 OCR 只讀到殘缺曲名（「少自信、」「F/真夜中」）。結束時間未人工量測。這只是一部直播，不是校準結果；正式門檻仍待校準集與驗證集。
+- 同日改版後重跑同一部（AI 執行）：Whisper 只轉錄歌與歌之間的口白（跳過音樂段），畫面改讀 ≤720p。總時間 117 秒（下載 36、分段 7、轉錄 24、OCR 39 秒），約每小時直播 4 分鐘；轉錄從 112 秒降到 24 秒，口白多為真實對話，幻覺句只剩每段開頭零星幾句。開頭準確度不變（4/6 在 3 秒內、中位數 1.5 秒）。曲名命中 0/6 → 1/6（「Dear. Mr「F」」由 720p OCR 讀對），但多 1 個錯誤：畫面右側的 Set List 會列出已唱過的歌，下一首也被猜成同一曲。口白中「ハリバレ」這次沒被轉錄到。一部直播的對照不算校準；是否保留曲名猜測仍待校準集判定。
+- 長直播實測 `hvlslu2zQVU`（【歌枠】Culua′s PlayList 36，2026-09-03，57 分 40 秒；AI 執行，使用者指定）：總時間 334 秒（下載 30、分段 9、轉錄 171、OCR 108 秒），約每小時直播 5.8 分鐘，口白多的歌枠轉錄仍最耗時。找到 14 段，但其中 0:00–5:18 為開台等待畫面，另有數段 1–2 分鐘的段落落在聊天區間，疑為 BGM 墊底的談話被判為音樂；29:17–35:51 長 6.5 分鐘，可能是兩首相連。畫面文字從 13:50 起每段都讀到同一個「HELLO~ParadiseKiss」，正是「已分給較早段落即略過」規則要處理的情況。此場公開歌單與說明欄時間軸皆為空，無法計算命中率；`work/` 結束後為空。
+- 校準初測（2026-12-05／06，AI 執行，結束時間由使用者對照影片手記，精度約 ±1 秒）：校準集 `GzB_HSosjw8`、`KRpPtq3x1xE`、`uMtuiWZa6rg`（35 首）；驗證集 `xnG6N1vDbqY`（No Talking）、`ySX5QtBIacc`（短歌；歌單只來自本站資料庫、無留言可對照，開頭時間未驗證）、MEDA `B2FSSELP6B8`、`s5csHTGJuiw`（歌單取自 MEDA 說明欄）。原規則（最短 60 秒）校準集多出 23 段、驗證集 14 段；改為「談話不算音樂＋最短 90 秒」後分別為 5 與 9 段，漏抓 2→1 與 8→8，開頭 3 秒內不變（23/35、24/46）；最短 120 秒在短歌直播漏掉 6/13 首，不採用。結束時間（現行規則前）33 首中 23 首差 3 秒內、26 首 10 秒內。曲名錯誤多為前一首（畫面仍顯示或口白提到「…でした」）；畫面延後 25 秒讀取只多對 1 首。逐首表格在 `artifacts/stream-analysis/calibration-check-2026-12-05.md`（不入版控）。尚未設定門檻，校準未通過。
+- MEDA 說明欄（2026-12-06，AI 執行，只讀 metadata）：MEDA 共 594 場直播、491 場標題含「歌枠」；最新 10 場中可讀的 9 場有 8 場說明欄附編號時間軸。讀取全部 491 場在第 2 次請求遇到 YouTube「Sign in to confirm you’re not a bot」即停止（未用 cookies），全數統計尚未完成。以已分析的 `B2FSSELP6B8`（16 首）與 `s5csHTGJuiw`（5 首）對照：說明欄開始時間與機器區段配對 14/16、3/5，配對到的機器開頭都在說明欄時間後 0–4 秒；改以說明欄為來源後，兩場分別有 2、2 首標「找不到區段」、1、0 首標「相差超過 3 秒」。這兩場的說明欄是依已解析歌單重建，並非重新讀取原文。
+- 資料庫、`submit` 與正式環境均未執行。
+
 ### 2026-12-03 批次排除重複候選（本機）
 
 - 起因：正式後台缺漏總覽 450 筆／487 個問題，多數為「演唱順序已被使用」。新增擁有者專用的重複候選預覽與逐筆排除，不需 migration。
@@ -140,9 +338,11 @@ CLI restore 額外需要有效 `SUPABASE_OWNER_ACCESS_TOKEN` 及 publishable key
 ### 2026-12-03 套用 archive_talents migration（owner 操作）
 
 - `supabase migration list --remote` 顯示遠端九筆舊 migration 與本機檔名全部對不上，只有 `20261202000000` 未套用，因此不用 `db push`，改在 SQL Editor 執行以 `begin;`／`commit;` 包住的單一檔案。
-- 前兩次執行都回報 `Talent command anchors missing` 並整筆退回，正式資料未變。原因是貼上的 SQL 帶 CRLF，與遠端函式的 LF 跨行原文對不上；以 PGlite 依 LF 建立舊 migration 後重現（CRLF 版失敗、LF 版成功）。改為比對前去掉 `` 的版本後，在 PGlite 以 LF 與 CRLF 貼上皆套用成功，`talent_activate`、備份 talents 清單與快照 `talents` 均存在。
+- 前兩次執行都回報 `Talent command anchors missing` 並整筆退回，正式資料未變。原因是貼上的 SQL 帶 CRLF，與遠端函式的 LF 跨行原文對不上；以 PGlite 依 LF 建立舊 migration 後重現（CRLF 版失敗、LF 版成功）。改為比對前去掉 `
+` 的版本後，在 PGlite 以 LF 與 CRLF 貼上皆套用成功，`talent_activate`、備份 talents 清單與快照 `talents` 均存在。
 - 第三次在正式專案執行成功（最後一句 `archive_refresh_snapshot()` 有結果）。`supabase migration repair 20261202000000 --status applied --remote` 後，`migration list --remote` 該筆兩欄皆有。owner 尚未回報 `archive_talents` 三列的查詢結果。
-- 本 PR 檔案內的 migration 未改；正式專案實際執行的是內容相同、只多了去 `` 比對的版本。尚未合併、部署或開始收錄 NEUN／MEDA。
+- 本 PR 檔案內的 migration 未改；正式專案實際執行的是內容相同、只多了去 `
+` 比對的版本。尚未合併、部署或開始收錄 NEUN／MEDA。
 
 ### 2026-12-01 NEUN／MEDA 歌單收錄
 
@@ -313,7 +513,7 @@ CLI restore 額外需要有效 `SUPABASE_OWNER_ACCESS_TOKEN` 及 publishable key
 
 ### 繁中實測任務與日英文檢查
 
-你使用本機 `/admin/demo` 的協作者角色，依序：新增直播 → 核對確認卡 → 建立缺歌手／時間的候選 → 從待補資料找到並修正 → 儲存後發布 → 預覽展示歌單。再試切換語言保留草稿、逾時後確認，以及儲存成功但清單讀取失敗。每輪可重設，不寫入正式資料。
+你使用本機 `/admin/demo` 的協作者角色，依序：新增直播 → 核對確認卡 → 建立缺歌手／時間的候選 → 在該場找到並修正 → 儲存後發布 → 預覽展示歌單。再試切換語言保留草稿、逾時後確認，以及儲存成功但清單讀取失敗。每輪可重設，不寫入正式資料。
 
 回報「任務、卡住位置、看到的文字、預期結果、是否需要提示」即可，不需提供帳號個資。目前只收到選單辨識回饋，完整繁中操作實測仍待完成；你不是獨立新手樣本，不外推其他人的上手能力。日英由 AI／自動化檢查流程、長文案、375px、鍵盤、焦點與狀態播報，不稱真人測試。
 - 本次髮型修正後重新執行：87 項測試、lint、TypeScript、build、差異檢查及本機 `verify-site.mjs http://localhost:3007` 通過。
@@ -335,5 +535,5 @@ CLI restore 額外需要有效 `SUPABASE_OWNER_ACCESS_TOKEN` 及 publishable key
 - 依使用者決定加入繁中／日文／英文測試版標示，取代頁首 VIRTUAL CONCERT 小字，不擴大標題區；自動攝影預設關閉。未部署或合併。
 - 發布驗收已確認 Chrome 375px 無水平溢出、普通原片 320×202、劇院備援 202×202、Escape 返回入口焦點及唯一 widget2。匯出檔已實際下載；匯入重開、完整六曲不間斷實播與實體手機驗收尚未完成。使用者選擇桌機優先測試版，不將這些項目記為通過。
 - 已讀取 [RK Music 官方二創規範](https://rkmusic.jp/guideline/)（2026-10-31）：個人非營利創作須遵守規範，避免官方誤認、註冊商標及第三方權利侵害；該規範不代表第三方素材或所有音樂用途均獲授權。保留現有來源及非官方聲明，未代為聯繫或取得個別授權。
-- 發布流程：先使用預覽網址檢查 HTTPS 的播放器、開始播放、下一首、最後停止、JSON 還原與 PWA 更新，再核對 CI／部署連動後合併；保留上一版本可回退。正式上線後執行 verify-site／verify-release，另確認播放器與網站前後台可用；不重跑 migration、worker 或正式資料寫入。
+- 發布流程：日常開發先併入 `dev` 並推送，累積後由站長決定發布時，才開一個 `dev` → `main` 的 PR，以 merge commit 合併，只部署一次，再把 `dev` 快轉到 `main`。只有 `main` 會部署網站，含 `netlify.toml` 的其他分支會略過建置，且 `verify` 通過才能合併。分支不隔離資料庫，從 `dev` 登入正式後台仍會寫入正式資料。先在本機正式 build（`npx next start -p 3100`）檢查播放器、開始播放、下一首、最後停止、JSON 還原與 PWA 更新，再核對 CI／部署連動後合併；保留上一版本可回退。正式上線後執行 verify-site／verify-release，另確認播放器與網站前後台可用；不重跑 migration、worker 或正式資料寫入。
 - 本輪 88 項測試、lint、TypeScript、build、git diff --check 及 `verify-site.mjs http://localhost:3014` 通過；HTTP 讀回確認頁首含「桌機優先測試版」。未將 HTTP 檢查當作手機或完整實播驗收。
