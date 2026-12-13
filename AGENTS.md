@@ -58,7 +58,8 @@ Record only checks actually performed in PRODUCT_SETUP.md. Dates and prior deplo
 
 Claude Code and Codex share this file. Both run the same hooks (`.claude/settings.json`, `.codex/hooks.json` → `scripts/hooks/`): ESLint on every edited file, `tsc` plus architecture tests before a turn ends. Keep both hook files pointing at the same scripts; Codex must re-trust `.codex/hooks.json` in `/hooks` after it changes.
 
-- Author ≠ reviewer. Before committing, a change written by one agent is reviewed by the other: Claude-authored → `npm run review:codex` (report in `artifacts/review/`); Codex-authored → Claude Code `/code-review`.
+- Commit on your own judgment, without asking: one complete, self-contained change per commit, once the checks that cover it pass. Stage only the files you changed, by path (never `git add -A` or `git commit -a`), and leave out anything already staged by others. If a file mixes your edits with another session's, ask first. The subject says what changes, in the imperative. This covers local commits only: pushing, opening or merging PRs, and rewriting existing commits still need the owner's instruction.
+- Author ≠ reviewer. Before merging into `dev` or pushing, a change written by one agent is reviewed by the other: Claude-authored → `npm run review:codex -- --base dev` or `-- --commit <sha>` (report in `artifacts/review/`); Codex-authored → Claude Code `/code-review`.
 - Review findings are claims, not orders. Confirm each against code or a failing test, fix the real ones, and state which were rejected and why.
 - Done means `npm run check` passes and, for user-visible changes, `npm run verify:ui <feature-ids>` passes with the `scripts/feature-map.json` entry added or updated. Report only commands actually run, with their result.
 - Never pass a check by weakening it: no `--no-verify`, no new disable comments without a reason, no new entries in `eslint-rules/baseline.json` (it may only shrink), no skipped or loosened tests.
