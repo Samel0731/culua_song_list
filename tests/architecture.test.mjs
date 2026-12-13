@@ -109,3 +109,8 @@ test('ratchet baseline lists only files that still need an exception', () => {
   }
   assert.deepEqual(stale, [], `Remove these entries from eslint-rules/baseline.json; the exception is no longer used:\n${stale.join('\n')}`);
 });
+
+test('the root layout leaves <head> to Next.js', () => {
+  const layout = fs.readFileSync(path.join(root, 'app/layout.tsx'), 'utf8');
+  assert.doesNotMatch(layout, /<head[\s>]/, 'Netlify adds a line break and a comment to <head>. With a <head> of our own, React compares it, fails (error 418) and renders every page again. Put the element in <body> or use metadata.');
+});
