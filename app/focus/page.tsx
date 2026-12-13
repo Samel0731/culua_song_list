@@ -20,11 +20,13 @@ export default function FocusPage() {
   // 螢幕恆亮 (Screen Wake Lock)
   useEffect(() => {
     let wakeLock: WakeLockSentinel | null = null;
+    let left = false;
     const requestWakeLock = async () => {
       if (document.visibilityState !== 'visible') return;
       try {
         if ('wakeLock' in navigator) {
           wakeLock = await navigator.wakeLock.request('screen');
+          if (left) await wakeLock.release();
         }
       } catch (err) {
         console.log('Wake Lock not supported or rejected', err);
@@ -34,6 +36,7 @@ export default function FocusPage() {
     // Browsers release the lock when the tab is hidden.
     document.addEventListener('visibilitychange', requestWakeLock);
     return () => {
+      left = true;
       document.removeEventListener('visibilitychange', requestWakeLock);
       if (wakeLock) wakeLock.release();
     };
