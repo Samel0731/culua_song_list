@@ -29,7 +29,8 @@ async function read(): Promise<PublicArchive> {
 
 export async function readPublicArchive(): Promise<PublicArchive> {
   try { return await read(); }
-  catch {
+  catch (error) {
+    console.error('Public archive read failed; serving the last saved list:', error);
     const snapshot = await fetchArchiveSnapshot();
     return { streams: streamsFromSongs(snapshot.songs), songs: snapshot.songs, stale: true, checkedAt: null };
   }

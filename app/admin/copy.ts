@@ -2,6 +2,8 @@ import type { Language } from '@/utils/translations';
 
 export const RESTORE_UPLOAD_LIMIT = 4*1024*1024;
 export const RESTORE_UPLOAD_ERROR = '請選擇 4 MB 以下的加密備份。較大的檔案請依 PRODUCT_SETUP.md 的說明，使用命令列還原（scripts/archive-backup.mjs restore）。';
+export const BACKUP_DOWNLOAD_LIMIT = 4.4*1024*1024;
+export const BACKUP_DOWNLOAD_ERROR = '加密備份超過 4.4 MB，無法由網站下載。請依 PRODUCT_SETUP.md 的說明，使用命令列備份（scripts/archive-backup.mjs backup）。';
 
 // Keys are the Traditional Chinese source copy; both translations are required.
 export const adminCopy = {
@@ -281,6 +283,7 @@ export const adminCopy = {
   '無法取得圖片，請改用上傳':['画像を取得できません。ファイルをアップロードしてください','Could not retrieve the image. Upload a file instead'],
   '圖片尚未提供':['画像はまだ追加されていません','The image has not been provided'],
   [RESTORE_UPLOAD_ERROR]:['4 MB 以下の暗号化バックアップを選択してください。大きいファイルは PRODUCT_SETUP.md の手順に従い、コマンドラインで復元してください（scripts/archive-backup.mjs restore）。','Select an encrypted backup up to 4 MB. For larger files, follow PRODUCT_SETUP.md to restore from the command line (scripts/archive-backup.mjs restore).'],
+  [BACKUP_DOWNLOAD_ERROR]:['暗号化バックアップが 4.4 MB を超えたため、サイトからダウンロードできません。PRODUCT_SETUP.md の手順に従い、コマンドラインでバックアップしてください（scripts/archive-backup.mjs backup）。','The encrypted backup is over 4.4 MB and cannot be downloaded from the site. Follow PRODUCT_SETUP.md to back up from the command line (scripts/archive-backup.mjs backup).'],
   '備份檔案變更，請重新預覽':['バックアップが変更されています。再度プレビューしてください','The backup changed. Preview it again'],
   'CSV 超過 8 MB':['CSV が8 MBを超えています','CSV exceeds 8 MB'],
   '需要 CSV':['CSV ファイルを選択してください','Select a CSV file'],

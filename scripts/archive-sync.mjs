@@ -1,13 +1,15 @@
 import { randomUUID } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
 import { reconcileSetlists } from '../utils/archive/ingestion.mjs';
-import { youtubeClient, isoDuration, BudgetExceeded } from '../utils/archive/youtube.mjs';
+import { youtubeClient, isoDuration, BudgetExceeded, YouTubeError } from '../utils/archive/youtube.mjs';
 import { cleanupUploads } from '../utils/archive/storage.mjs';
 import { checkStreamVideo, commentEvidence, isSingingStream, refusesProject, scanFailure, streamDate, freshScanState, pageScanState, failureState } from '../utils/archive/worker.mjs';
 import { talentById } from '../utils/archive/talentRules.mjs';
 
 const env=name=>{const value=process.env[name];if(!value)throw new Error(`Missing ${name}`);return value;};
-const db=createClient(env('NEXT_PUBLIC_SUPABASE_URL'),env('SUPABASE_SERVICE_ROLE_KEY'),{auth:{persistSession:false,autoRefreshToken:false}});
+const db=createClient(env('NEXT_PUBLIC_SUPABASE_URL'),env('SUPABASE_SERVICE_ROLE_KEY'),{auth:{persistSession:false,autoRefreshToken:false},
+  // Supabase retries a read that fails with TimeoutError three more times; AbortError ends it at the first limit.
+  global:{fetch:(url,init)=>fetch(url,{...init,signal:AbortSignal.timeout(30000)}).catch(error=>{throw error.name==='TimeoutError'?new DOMException(error.message,'AbortError'):error;})}});
 const yt=youtubeClient(env('YOUTUBE_API_KEY'),{maxMs:570000});
 const result=async promise=>{const response=await promise;if(response.error)throw new Error(response.error.message);return response.data;};
 // Pages need a stable unique order, or rows can be skipped between them.
@@ -27,7 +29,13 @@ async function discover(talent) {
   if(!uploads)throw new Error(`${talent.name} uploads playlist unavailable`);
   let cursor=talent.discovery_cursor,done=false;
   while(!done) {
-    const page=await yt.get('playlistItems',{part:'contentDetails',playlistId:uploads,maxResults:50,pageToken:cursor});
+    let page;
+    try{page=await yt.get('playlistItems',{part:'contentDetails',playlistId:uploads,maxResults:50,pageToken:cursor});}
+    catch(error){
+      // YouTube would reject the same saved marker every day; without it the next run starts from the top.
+      if(cursor&&error instanceof YouTubeError&&error.status===400)await result(db.from('archive_talents').update({discovery_cursor:null}).eq('id',talent.id));
+      throw error;
+    }
     const recent=page.items.filter(i=>Date.parse(i.contentDetails.videoPublishedAt)>=Date.parse(talent.activation_at));
     if(recent.length) {
       const videos=await yt.get('videos',{part:'snippet,contentDetails,liveStreamingDetails',id:recent.map(i=>i.contentDetails.videoId).join(',')});

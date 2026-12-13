@@ -18,6 +18,6 @@ if(command==='inspect') {
     const owner=createClient(process.env.NEXT_PUBLIC_SUPABASE_URL,process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,{global:{headers:{Authorization:`Bearer ${ownerToken}`}},auth:{persistSession:false}});
     const role=await owner.rpc('archive_role');if(role.data!=='owner')throw new Error('Active owner required');
     const data=decryptBackup(await readFile(path),secret);await restoreAssets(db,data);
-    const restored=await owner.rpc('archive_restore_backup',{backup:data});if(restored.error)throw new Error(restored.error.message);console.log(restored.data);
+    const restored=await owner.rpc('archive_restore_backup',{backup:{...data,assets:undefined}});if(restored.error)throw new Error(restored.error.message);console.log(restored.data);
   }
 }

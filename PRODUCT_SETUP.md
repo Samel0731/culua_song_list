@@ -200,7 +200,7 @@ node --env-file=.env.local scripts/archive-sync.mjs
 
 2026-12-13 以臨時分支在 Actions 唯讀試跑正式資料（49097707899、49098256008）：9 張表與原匯出函式逐筆相同，共 25,550 筆修改歷史、JSON 26 MB；分批約 21–26 秒，原函式約 47 秒。以相近筆數的合成資料在 PGlite 還原約 2 秒；未在正式資料庫還原。2026-12-13 以 `[skip netlify]` 合併到 `main`（PR #26，`eb7a133`）：每日備份與抓取規則從下一次排程起生效，網站仍是 `bccf3ca`，待 Netlify 額度重置後再發布。
 
-本機新版後台還原上傳最多 4 MB。[Netlify 官方文件](https://docs.netlify.com/build/functions/configuration/)列出的緩衝請求上限為 6 MB，二進位檔經 Base64 編碼後可上傳約 4.5 MB。2026-12-13 的備份約 4.2 MB，超過新版後台限制，請用下方 CLI 先 inspect 再還原。收集圖片總量最多 50 MB，超限不得靜默略圖。
+本機新版後台還原上傳最多 4 MB。[Netlify 官方文件](https://docs.netlify.com/build/functions/configuration/)列出的緩衝請求上限為 6 MB，二進位檔經 Base64 編碼後可上傳約 4.5 MB。2026-12-13 的備份約 4.2 MB，超過新版後台限制，請用下方 CLI 先 inspect 再還原。後台下載超過 4.4 MB 時會拒絕並提示改用下方 CLI 備份；每日備份不受影響。收集圖片總量最多 50 MB，超限不得靜默略圖。
 
 ```sh
 node --env-file=.env.local scripts/archive-backup.mjs backup archive-backup.enc

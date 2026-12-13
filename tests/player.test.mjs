@@ -372,6 +372,20 @@ test('iframe stays mounted across rerenders; timestamp changes and repeated requ
   assert.equal(calls.at(-1)[0], 'destroy');
 });
 
+test('reopening the player loads the YouTube script again after it failed', async () => {
+  const statuses = [], scripts = () => [...document.querySelectorAll('script[src="https://www.youtube.com/iframe_api"]')];
+  const props = { url: 'https://youtu.be/Hx1KAdapT1M', startTime: 10, playbackRequest: 1, isPlaying: true, onEnd: () => {}, onPlayingChange: () => {}, onStatus: value => statuses.push(value) };
+  const open = () => act(async () => root.render(React.createElement(YouTubePlayer, props)));
+  await open();
+  const [failed] = scripts();
+  await act(async () => failed.dispatchEvent(new window.Event('error')));
+  assert.deepEqual(statuses, ['error']);
+  await act(async () => root.render(null));
+  await open();
+  assert.equal(scripts().length, 1);
+  assert.notEqual(scripts()[0], failed);
+});
+
 test('video URL formats reject unrelated hosts and support live, shorts, watch and embed', () => {
   assert.equal(videoId('https://youtu.be/Hx1KAdapT1M?t=20'), 'Hx1KAdapT1M');
   for (const url of ['https://www.youtube.com/watch?v=Hx1KAdapT1M', 'https://youtube.com/live/Hx1KAdapT1M', 'https://youtube.com/shorts/Hx1KAdapT1M', 'https://www.youtube-nocookie.com/embed/Hx1KAdapT1M']) assert.equal(videoId(url), 'Hx1KAdapT1M');

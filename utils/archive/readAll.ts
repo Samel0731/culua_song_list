@@ -3,7 +3,7 @@ export async function readAll<T>(page: (start: number, end: number) => PromiseLi
   const rows: T[] = [];
   for (let start = 0; ; start += size) {
     const result = await page(start, start + size - 1);
-    if (result.error || !result.data) throw new Error('Archive read incomplete');
+    if (result.error || !result.data) throw new Error('Archive read incomplete', { cause: result.error });
     rows.push(...result.data);
     if (result.data.length < size) return rows;
   }
