@@ -139,6 +139,23 @@ test('the player, share card and focus page show the selected version artist wit
   assert.deepEqual(labels(), ['Artist A / Artist B', 'Artist A / Artist B · 2026/01/01', 'Artist A / Artist B', 'Artist A / Artist B']);
 });
 
+test('focus mode asks to keep the screen on again when its tab becomes visible, until it is left', async t => {
+  const FocusPage = loadSource('app/focus/page.tsx').default;
+  const released = [];
+  let requests = 0, visibility = 'visible';
+  Object.defineProperty(navigator, 'wakeLock', { configurable: true, value: { request: async () => { const id = ++requests; return { release: async () => released.push(id) }; } } });
+  t.after(() => delete navigator.wakeLock);
+  Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => visibility });
+  const show = async value => { visibility = value; await act(async () => document.dispatchEvent(new window.Event('visibilitychange'))); };
+  await act(async () => root.render(React.createElement(LanguageProvider, null, React.createElement(PlayerProvider, { initialSongs: [] }, React.createElement(FocusPage)))));
+  assert.equal(requests, 1);
+  await show('hidden'); assert.equal(requests, 1);
+  await show('visible'); assert.equal(requests, 2);
+  await act(async () => root.render(null));
+  assert.deepEqual(released, [2]);
+  await show('visible'); assert.equal(requests, 2);
+});
+
 test('refreshing archive data preserves active playback and uses the refreshed queue', async () => {
   const a=track('A',[version(90)]);
   const p=await provider([a]);await p.call('playSong',a);

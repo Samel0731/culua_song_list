@@ -21,6 +21,7 @@ export default function FocusPage() {
   useEffect(() => {
     let wakeLock: WakeLockSentinel | null = null;
     const requestWakeLock = async () => {
+      if (document.visibilityState !== 'visible') return;
       try {
         if ('wakeLock' in navigator) {
           wakeLock = await navigator.wakeLock.request('screen');
@@ -30,7 +31,10 @@ export default function FocusPage() {
       }
     };
     requestWakeLock();
+    // Browsers release the lock when the tab is hidden.
+    document.addEventListener('visibilitychange', requestWakeLock);
     return () => {
+      document.removeEventListener('visibilitychange', requestWakeLock);
       if (wakeLock) wakeLock.release();
     };
   }, []);
