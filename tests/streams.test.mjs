@@ -228,3 +228,14 @@ test('grouping streams into songs keeps artists whose own name contains a separa
   assert.equal(songsFromStreams([stream('1', 'A / B'), stream('2', 'A / B')])[0].artist, 'A / B');
   assert.equal(songsFromStreams([stream('1', 'Z'), stream('2', 'A')])[0].artist, 'A / Z');
 });
+
+test('the stream list and the song list write the same start time', () => {
+  const { packSongs, unpackSongs } = loadSource('utils/archive/packedSongs.ts');
+  const { projectStreams, songsFromStreams } = loadSource('utils/archive/publicStreams.ts');
+  for (const [seconds, text] of [[0, '0:00:00'], [61, '0:01:01'], [7503, '2:05:03']]) {
+    const streams = projectStreams([{ video_id: 'AAAAAAAAAAA', title: '歌枠', stream_date: '2026-01-02' }],
+      [{ id: 'p', video_id: 'AAAAAAAAAAA', position: 1, song_id: 's', timestamp_seconds: seconds, song_link: '', published: true }], [{ id: 's', name: '夢追い人', artist: 'A' }]);
+    const [song] = unpackSongs(packSongs(songsFromStreams(streams), streams));
+    assert.deepEqual([streams[0].songs[0].version.timestamp, song.versions[0].timestamp], [text, text]);
+  }
+});

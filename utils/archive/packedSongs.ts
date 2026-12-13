@@ -10,6 +10,7 @@ export type PackedSongs = { streams: StreamSummary[]; songs: [string, string, Pa
 const watchUrl = (id: string) => `https://www.youtube.com/watch?v=${id}`;
 const usualLink = (id: string, seconds: number) => watchUrl(id) + (seconds ? `&t=${seconds}s` : '');
 const pad = (n: number) => String(n).padStart(2, '0');
+export const timestampText = (seconds: number) => `${Math.floor(seconds / 3600)}:${pad(Math.floor(seconds / 60) % 60)}:${pad(seconds % 60)}`;
 
 /** Each stream's title, date, URL and talent are sent once; performances of a stream missing from the list cannot be sent. */
 export function packSongs(songs: GroupedSong[], streams: StreamSummary[]): PackedSongs {
@@ -31,7 +32,7 @@ export function unpackSongs({ streams, songs }: PackedSongs): GroupedSong[] {
     const { videoId: id, title, date, talent } = streams[index];
     return {
       artist: versionArtist ?? artist, talent, date, streamUrl: watchUrl(id), streamTitle: title,
-      timestamp: `${Math.floor(seconds / 3600)}:${pad(Math.floor(seconds / 60) % 60)}:${pad(seconds % 60)}`, timestampSeconds: seconds,
+      timestamp: timestampText(seconds), timestampSeconds: seconds,
       songLink: link ?? usualLink(id, seconds),
     };
   }) }));

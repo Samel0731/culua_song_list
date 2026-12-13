@@ -1,4 +1,5 @@
 import type { GroupedSong, SongVersion } from '@/utils/dataProcessor';
+import { timestampText } from './packedSongs';
 import { talentById } from './talentRules.mjs';
 import { versionTalent } from '@/utils/talentScope';
 
@@ -19,7 +20,7 @@ export function projectStreams(streams: { video_id: string; title: string; strea
     const published = (byStream.get(s.video_id) || []).sort((a, b) => a.position - b.position || a.id.localeCompare(b.id)).flatMap(p => {
       const song = bySong.get(p.song_id);
       if (!song) return [];
-      return [{ id: p.id, position: p.position, name: song.name, artist: song.artist, version: { artist: song.artist, talent, date: s.stream_date, streamUrl: `https://www.youtube.com/watch?v=${s.video_id}`, streamTitle: s.title, timestamp: `${Math.floor(p.timestamp_seconds / 60)}:${String(p.timestamp_seconds % 60).padStart(2, '0')}`, timestampSeconds: p.timestamp_seconds, songLink: p.song_link } }];
+      return [{ id: p.id, position: p.position, name: song.name, artist: song.artist, version: { artist: song.artist, talent, date: s.stream_date, streamUrl: `https://www.youtube.com/watch?v=${s.video_id}`, streamTitle: s.title, timestamp: timestampText(p.timestamp_seconds), timestampSeconds: p.timestamp_seconds, songLink: p.song_link } }];
     });
     // A backfilled stream appears only once it has a published song.
     if (s.listed === false && !published.length) return [];
