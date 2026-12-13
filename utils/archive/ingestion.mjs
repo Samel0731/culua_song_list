@@ -23,7 +23,9 @@ export function parseTimestamp(value) {
 // with an end time or a karaoke score like "| [84.122]".
 const prefix = /^(?:[\p{Extended_Pictographic}\uFE0F\u200D├└\s]+|\d+曲目\s*:\s*|[~〜-]\s*\d{1,3}:\d{2}(?::\d{2})?(?:-\s*|\s+)|\d{1,3}:\d{2}(?::\d{2}\s+|\s+(?=\d{1,3}\.\s))|\d{1,3}\.\s+|#\d{1,3}\s+|\d{1,3}(?=\p{Extended_Pictographic}))+/u;
 const suffix = /\s*\|?\s*\[\d[\d:.]*(?:\s[^\]]*)?\]\s*$|\s+\d{1,3}:\d{2}(?::\d{2})?$|\s*\(\s*→?\d{1,3}:\d{2}(?::\d{2})?\s*\)$/;
-const plainTitle = name => name.replace(prefix, '') || name;
+// The key or tempo of one performance: (+6), (-3key), (原キー), (BPM175).
+const keyNote = /(?:\s*\(\s*(?:[+\-−]\s*\d{1,2}\s*(?:key|キー)?[!?]*|原キー|BPM\s*\d+)\s*\))+$/i;
+const plainTitle = name => name.replace(prefix, '').replace(keyNote, '') || name;
 
 export function parseSetlist(text) {
   const songs = [];
@@ -40,7 +42,7 @@ export function parseSetlist(text) {
     const pieces = body.split(/\s\/\s/.test(body) ? /\s+\/\s+/ : /\s*\/\s*/);
     const name = pieces.shift()?.trim();
     if (!name) continue;
-    songs.push({ position: songs.length + 1, name: plainTitle(name), artist: pieces.join('/').trim().replace(suffix, ''), timestamp_seconds: timestamp });
+    songs.push({ position: songs.length + 1, name: plainTitle(name), artist: pieces.join('/').trim().replace(suffix, '').replace(keyNote, ''), timestamp_seconds: timestamp });
   }
   return songs;
 }
@@ -60,7 +62,7 @@ export function parseDescriptionSetlist(text) {
     const body = match[3];
     const separator = [...body.matchAll(/\s+[\u0001/]\s+/g)].at(-1) || [...body.matchAll(/\u0001/g)].at(-1) || body.match(/\//);
     const part = text => text.replaceAll('\u0001', '/').trim();
-    const name = part(separator ? body.slice(0, separator.index) : body), artist = separator ? part(body.slice(separator.index + separator[0].length)) : '';
+    const name = part(separator ? body.slice(0, separator.index) : body), artist = separator ? part(body.slice(separator.index + separator[0].length)).replace(keyNote, '') : '';
     if (!name) continue;
     songs.push({ position: songs.length + 1, number: Number(match[2]), name: plainTitle(name), artist, timestamp_seconds: timestamp });
   }
