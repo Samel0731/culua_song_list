@@ -396,6 +396,26 @@ test('editor gets content workflow and export; owner alone gets membership and r
     }finally{await app.close();}
   }
 });
+test('restore accepts 4 MB and clears the preview without uploading larger backups',async()=>{
+  const app=await mount({authenticated:true,allowed:true},'owner');
+  try{
+    await act(async()=>button('設定').click());await act(async()=>setting('匯出與備份').click());
+    const input=document.querySelector('input[accept=".enc"]');
+    const select=async size=>{
+      Object.defineProperty(input,'files',{configurable:true,value:[new window.File([new Uint8Array(size)],'backup.enc')]});
+      await act(async()=>input.dispatchEvent(new window.Event('change',{bubbles:true})));
+    };
+    await select(4*1024*1024);assert.ok(button('確認以此備份還原資料'));
+    await select(4*1024*1024+1);
+    assert.equal(app.calls.filter(call=>call.url==='/api/admin/backup').length,1);
+    assert.ok(!button('確認以此備份還原資料'));
+    for(const [lang,pattern] of [['zh',/命令列/],['ja',/コマンドライン/],['en',/command line/]]){
+      await setLanguage(lang);
+      const error=document.querySelector('.admin-alerts [role=alert]').textContent;
+      assert.match(error,pattern);assert.match(error,/4 MB.*scripts\/archive-backup\.mjs restore/);
+    }
+  }finally{await app.close();}
+});
 test('unsaved candidate changes disable publication; publish submits the saved version',async()=>{
   const app=await mount({authenticated:true,allowed:true});
   try {

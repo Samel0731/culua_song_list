@@ -436,6 +436,7 @@ h1, h2, h3 { text-wrap: balance; }
 .lane-label { padding: 18px 20px; border-left: 8px solid var(--c); }
 .lane-label b { font-size: 30px; font-weight: 900; font-stretch: 125%; letter-spacing: -.03em; line-height: 1.1; }
 .lane-label p { margin-top: 8px; font-size: 14px; color: #d5cae3; }
+.lane-guide { position: absolute; right: 8px; bottom: var(--guide); translate: 0 50%; font-size: 13px; line-height: 1; color: var(--mute); }
 .lane { position: relative; display: flex; align-items: flex-end; height: 172px; }
 .lane::before { content: ''; position: absolute; inset: auto 0 var(--guide); border-top: 1px solid #4d3d69; }
 .lane i { position: relative; flex: 1; margin-inline: 2px; background: var(--c); opacity: .75; }

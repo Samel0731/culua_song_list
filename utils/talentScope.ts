@@ -1,8 +1,8 @@
 import type { GroupedSong, SongVersion } from '@/utils/dataProcessor';
 import { talents } from '@/utils/talents';
 
-/** A collected talent and the first collected date; null when earlier history was imported. */
-export type TalentCoverage = { name: string; since: string | null; earlier?: boolean };
+/** A collected talent; since is the first collected date (null until known), from and until the first and latest published ones. */
+export type TalentCoverage = { name: string; since: string | null; from?: string; until?: string };
 export const versionTalent = (version: SongVersion) => version.talent || 'CULUA';
 export const isTalent = (value: string | null | undefined): value is string => talents.some(t => t.name === value);
 
@@ -21,27 +21,30 @@ export function singersOf(song: GroupedSong): string[] {
   return talents.map(t => t.name).filter(name => sung.has(name));
 }
 
-/** Marks talents with a published version older than their first collected date (some earlier streams were backfilled). */
-export function withEarlier(coverage: TalentCoverage[] | null, songs: GroupedSong[]): TalentCoverage[] | null {
-  return coverage && coverage.map(t => ({ ...t, earlier: !!t.since && songs.some(s => s.versions.some(v => versionTalent(v) === t.name && v.date < t.since!)) }));
+/** Widens each talent to its published performances: backfilled streams are older than the day collection was switched on. */
+export function withRange(coverage: TalentCoverage[] | null, songs: GroupedSong[]): TalentCoverage[] | null {
+  return coverage && coverage.map(t => {
+    const dates = songsBy(songs, t.name).flatMap(s => s.versions.map(v => v.date)).sort();
+    return dates.length ? { ...t, since: t.since && t.since < dates[0] ? t.since : dates[0], from: dates[0], until: dates[dates.length - 1] } : t;
+  });
 }
 
 type Lang = 'zh' | 'ja' | 'en';
-const coverageCopy: Record<Lang, { history: string; since: string; sinceEarlier: string; none: string; unknown: string; stats: string }> = {
-  zh: { history: '{name}：收錄匯入的歷史直播與之後的新直播', since: '{name}：收錄 {date} 起的直播，之前的直播未收錄', sinceEarlier: '{name}：收錄 {date} 起的直播，並補上部分更早的直播', none: '{name}：歌單尚未收錄', unknown: '目前無法確認各藝人的收錄範圍；下方資料可能不是最新。', stats: '統計只計算已收錄的直播。' },
-  ja: { history: '{name}：取り込んだ過去の配信と、その後の新しい配信を収録', since: '{name}：{date} 以降の配信を収録（それ以前は未収録）', sinceEarlier: '{name}：{date} 以降の配信を収録（一部それ以前の配信も追加）', none: '{name}：セトリは未収録', unknown: '各タレントの収録範囲を確認できません。以下のデータは最新でない可能性があります。', stats: '統計は収録済みの配信のみが対象です。' },
-  en: { history: '{name}: imported earlier streams and new streams since', since: '{name}: streams from {date}; earlier streams are not collected', sinceEarlier: '{name}: streams from {date}; some earlier streams added', none: '{name}: setlists not collected yet', unknown: 'The collection scope of each talent could not be confirmed; the data below may be out of date.', stats: 'Statistics count collected streams only.' },
+const coverageCopy: Record<Lang, { range: string; since: string; empty: string; none: string; unknown: string; note: string }> = {
+  zh: { range: '{name}：{date} 至 {until}', since: '{name}：{date} 起，目前沒有已公開的歌單', empty: '{name}：目前沒有已公開的歌單', none: '{name}：歌單尚未收錄', unknown: '目前無法確認各藝人的收錄範圍；下方資料可能不是最新。', note: '日期是站上最早與最新一場有歌單的直播，期間內可能有尚未收錄的場次。' },
+  ja: { range: '{name}：{date} ～ {until}', since: '{name}：{date} から収録、公開済みのセトリはまだありません', empty: '{name}：公開済みのセトリはまだありません', none: '{name}：セトリは未収録', unknown: '各タレントの収録範囲を確認できません。以下のデータは最新でない可能性があります。', note: '日付はセトリがある最初と最新の配信です。期間内にも未収録の配信がある場合があります。' },
+  en: { range: '{name}: {date} to {until}', since: '{name}: collecting from {date}, no published setlists yet', empty: '{name}: no published setlists yet', none: '{name}: setlists not collected yet', unknown: 'The collection scope of each talent could not be confirmed; the data below may be out of date.', note: 'Dates are the earliest and latest streams with a setlist here; some streams in between may not be collected.' },
 };
 
 /** One line per cohort talent saying what the archive covers; null coverage means it is unknown. */
 export function coverageLines(lang: Lang, coverage: TalentCoverage[] | null): { lines: string[]; note: string } {
   const c = coverageCopy[lang];
-  if (!coverage) return { lines: [c.unknown], note: c.stats };
+  if (!coverage) return { lines: [c.unknown], note: c.note };
   return {
     lines: talents.map(({ name }) => {
       const found = coverage.find(t => t.name === name);
-      return (!found ? c.none : found.since ? (found.earlier ? c.sinceEarlier : c.since) : c.history).replace('{name}', name).replace('{date}', found?.since || '');
+      return (!found ? c.none : found.until ? c.range : found.since ? c.since : c.empty).replace('{name}', name).replace('{date}', found?.from || found?.since || '').replace('{until}', found?.until || '');
     }),
-    note: c.stats,
+    note: c.note,
   };
 }

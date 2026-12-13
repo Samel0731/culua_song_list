@@ -31,7 +31,7 @@ git diff --check
 
 若測試子程序遭 `EPERM` 阻擋，使用 `node --test --test-isolation=none tests/*.test.mjs`。正式預覽用 `npm run build` 後接 `npm start`。本機檢查不會部署。
 
-Next.js 16.5.1 App Router、React 19.2.8、TypeScript strict、Tailwind 4、Supabase。開發與 build 使用 Webpack 配合 next-pwa；開發時不產生 PWA service worker。
+Next.js 16.5.1 App Router、React 19.2.8、TypeScript strict、Tailwind 4、Supabase。開發與 build 使用 Webpack。
 
 `ARCHIVE_DATA_SOURCE` 未設定時使用公開 Sheet；Supabase 模式需設定伺服器與公開金鑰。官方消息與策展按需快取 30 分鐘，歌單快取 1 小時（後台寫入與每日工作會立即更新）；每日 YouTube 工作是獨立排程。細節見維護文件。
 

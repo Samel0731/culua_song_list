@@ -55,7 +55,7 @@ async function scan(stream,catalog,aliases,channels) {
     const page=await yt.get('commentThreads',{part:'snippet',videoId:stream.video_id,maxResults:100,textFormat:'plainText',order:'time',pageToken:cursor});
     const evidence=commentEvidence(page.items,stream.video_id,generation,new Date());
     if(evidence.length)await result(db.from('archive_evidence').upsert(evidence,{onConflict:'video_id,comment_id'}));
-    count+=page.items.length;cursor=page.nextPageToken||null;
+    count+=page.items.length;cursor=stream.scan_cursor=page.nextPageToken||null;
     const complete=!cursor;
     await result(db.from('archive_streams').update(pageScanState(cursor,count,clearRetry,new Date())).eq('video_id',stream.video_id));
     clearRetry=false;
@@ -83,25 +83,28 @@ try {
   const streams=await all('archive_streams',q=>q.or(`retry_requested.eq.true,stream_date.gte.${cutoff},scan_cursor.not.is.null`).order('listed',{ascending:false,nullsFirst:true}).order('last_checked_at',{ascending:true,nullsFirst:true}).order('video_id'));
   for(const stream of streams) {
     if(refused){stats.deferred++;break;}
-    // A capped 1,000-comment scan remains review-only; a manual retry starts a fresh scan.
+    // A capped 1,000-comment scan remains review-only until a fresh scan is requested.
     if(stream.scan_count>=1000 && !stream.retry_requested && !stream.scan_complete)continue;
     try{yt.check();await scan(stream,catalog,aliases,channels);}
     catch(error){
       if(error instanceof BudgetExceeded){stats.deferred++;break;}
       if(refusesProject(error)){stats.deferred++;errors.push(`${stream.video_id}: ${error.message}`);break;}
-      const failure=scanFailure(error);
+      const failure=scanFailure(error,stream.scan_cursor);
       await result(db.from('archive_streams').update(failureState(failure,error.message,new Date())).eq('video_id',stream.video_id));
       if(failure.fails)errors.push(`${stream.video_id}: ${error.message}`);
       else if(failure.warn)warnings.push(`${stream.video_id}: ${error.message}`);
     }
   }
   try{await cleanupUploads(db,yt.check);}catch(error){if(error instanceof BudgetExceeded)stats.deferred++;else errors.push(`storage cleanup: ${error.message}`);}
-  await result(db.from('archive_jobs').update({status:errors.length?'error':'success',finished_at:new Date().toISOString(),details:{...stats,discoveredBy,units:yt.units,errors,warnings}}).eq('id',job));
+  // The data is already saved, so a website that does not answer is a warning on the job, not a failed import.
   if(stats.scanned && process.env.ARCHIVE_SITE_URL && process.env.ARCHIVE_REVALIDATE_SECRET) {
-    const url=new URL('/api/archive/revalidate',process.env.ARCHIVE_SITE_URL);
-    const response=await fetch(url,{method:'POST',headers:{Authorization:`Bearer ${process.env.ARCHIVE_REVALIDATE_SECRET}`},signal:AbortSignal.timeout(15000)});
-    if(!response.ok)throw new Error(`Cache refresh failed (${response.status})`);
+    try {
+      const url=new URL('/api/archive/revalidate',process.env.ARCHIVE_SITE_URL);
+      const response=await fetch(url,{method:'POST',headers:{Authorization:`Bearer ${process.env.ARCHIVE_REVALIDATE_SECRET}`},signal:AbortSignal.timeout(15000)});
+      if(!response.ok)throw new Error(`HTTP ${response.status}`);
+    }catch(error){warnings.push(`${error.message}: 資料已儲存，但網站沒有回應更新通知；約 1 小時內會自行更新`);}
   }
+  await result(db.from('archive_jobs').update({status:errors.length?'error':'success',finished_at:new Date().toISOString(),details:{...stats,discoveredBy,units:yt.units,errors,warnings}}).eq('id',job));
   console.log(JSON.stringify({...stats,discoveredBy,units:yt.units,errors,warnings}));
   if(errors.length)process.exitCode=1;
 }catch(error){

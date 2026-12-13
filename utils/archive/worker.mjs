@@ -38,8 +38,9 @@ const permanentReasons = new Set(['commentsDisabled', 'videoNotFound', 'forbidde
  * belongs to one stream stops its retry (a maintainer can request a new one) instead of failing
  * every run and blocking the successful days the auto-publish trial counts.
  */
-export function scanFailure(error) {
+export function scanFailure(error, cursor) {
   if (error instanceof StreamProblem) return { status: 'error', retry: error.retry, fails: false, warn: true };
+  if (cursor && error instanceof YouTubeError && error.status === 400) return { status: 'error', retry: true, fails: false, warn: true };
   if (permanentReasons.has(error?.reason)) {
     const disabled = error.reason === 'commentsDisabled';
     return { status: disabled ? 'comments_disabled' : 'error', retry: false, fails: false, warn: !disabled };
@@ -64,8 +65,8 @@ export function pageScanState(cursor, count, clearRetry, now) {
 
 /** Columns written for a failed scan other than a budget stop. A stopped retry also drops a partial cursor so the stream is not reselected every run. */
 export function failureState(failure, message, now) {
-  const state = { scan_status: failure.status, last_error: message, last_checked_at: now.toISOString(), scan_complete: false, retry_requested: false };
-  return failure.retry === false ? { ...state, scan_cursor: null } : state;
+  const state = { scan_status: failure.status, last_error: message, last_checked_at: now.toISOString(), scan_complete: false, retry_requested: failure.retry === true };
+  return failure.retry === null ? state : { ...state, scan_cursor: null };
 }
 
 /**

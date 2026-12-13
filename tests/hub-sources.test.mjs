@@ -52,6 +52,28 @@ test('an unreadable event article keeps the other news but marks the source as f
   assert.equal(hub.sources.find(s => s.name === 'RK Music · News').status, 'error');
 });
 
+test('a failed YouTube read rejects before the cache can store it', async () => {
+  const original = stubs['next/cache'];
+  const stored = new Map();
+  const videoUrl = 'https://www.youtube.com/feeds/videos.xml?channel_id=UCn1Zf28m6WbhMDjMjdIjOIA';
+  stubs['next/cache'] = { unstable_cache: (fn, [key]) => async () => {
+    if (!stored.has(key)) stored.set(key, await fn());
+    return stored.get(key);
+  } };
+  serve();
+  const fetchPage = global.fetch;
+  let online = false;
+  global.fetch = url => online && String(url) === videoUrl ? Promise.resolve(new Response('<feed><title>CULUA</title></feed>')) : fetchPage(url);
+  try {
+    const { fetchHubContent } = load('utils/fetchHubContent.ts');
+    const source = async () => (await fetchHubContent()).sources.find(s => s.url === videoUrl);
+    assert.equal((await source()).status, 'error');
+    assert.equal([...stored.keys()].some(key => key.startsWith('culua-official-videos-')), false);
+    online = true;
+    assert.equal((await source()).status, 'ready');
+  } finally { stubs['next/cache'] = original; }
+});
+
 test('a published archive over the 2 MB cache limit is stored compressed and read back intact', async () => {
   const songs = Array.from({ length: 20000 }, (_, i) => ({ songName: `夜に駆ける ${i}`, title: '【歌枠】お歌うたう "聴いて"', videoId: `v${(i * 2654435761 % 4294967296).toString(36)}`, timestamp: i * 37 }));
   const original = stubs['next/cache'];

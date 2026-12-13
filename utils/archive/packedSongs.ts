@@ -3,8 +3,8 @@ import { videoId } from '@/utils/featuredWorks';
 import type { PublicStream } from './publicStreams';
 
 export type StreamSummary = Omit<PublicStream, 'songs'>;
-/** Stream index, start in seconds, song link when it is not the usual timestamped one, artist when it differs from the song's. */
-export type PackedVersion = [number, number, (string | null)?, string?];
+/** Stream index, start in seconds, song link when it is not the usual timestamped one, artist when it differs from the song's, position when another song starts at the same second. */
+export type PackedVersion = [number, number, (string | null)?, (string | null)?, number?];
 export type PackedSongs = { streams: StreamSummary[]; songs: [string, string, PackedVersion[]][] };
 
 const watchUrl = (id: string) => `https://www.youtube.com/watch?v=${id}`;
@@ -16,24 +16,26 @@ export const timestampText = (seconds: number) => `${Math.floor(seconds / 3600)}
 export function packSongs(songs: GroupedSong[], streams: StreamSummary[]): PackedSongs {
   const position = new Map(streams.map((s, i) => [s.videoId, i]));
   return {
-    streams: streams.map(({ videoId: id, title, date, talent, count }) => ({ videoId: id, title, date, talent, count })),
+    streams: streams.map(({ videoId: id, title, date, talent, count, duration }) => ({ videoId: id, title, date, talent, count, ...(duration ? { duration } : {}) })),
     songs: songs.map(song => [song.songName, song.artist, song.versions.flatMap((v): PackedVersion[] => {
       const id = videoId(v.streamUrl), stream = position.get(id);
       if (stream === undefined) return [];
       const link = v.songLink === usualLink(id, v.timestampSeconds) ? null : v.songLink;
       const artist = v.artist && v.artist !== song.artist ? v.artist : undefined;
+      if (v.position !== undefined) return [[stream, v.timestampSeconds, link, artist ?? null, v.position]];
       return [artist ? [stream, v.timestampSeconds, link, artist] : link === null ? [stream, v.timestampSeconds] : [stream, v.timestampSeconds, link]];
     })]),
   };
 }
 
 export function unpackSongs({ streams, songs }: PackedSongs): GroupedSong[] {
-  return songs.map(([songName, artist, versions]) => ({ songName, artist, versions: versions.map(([index, seconds, link, versionArtist]): SongVersion => {
+  return songs.map(([songName, artist, versions]) => ({ songName, artist, versions: versions.map(([index, seconds, link, versionArtist, position]): SongVersion => {
     const { videoId: id, title, date, talent } = streams[index];
     return {
       artist: versionArtist ?? artist, talent, date, streamUrl: watchUrl(id), streamTitle: title,
       timestamp: timestampText(seconds), timestampSeconds: seconds,
       songLink: link ?? usualLink(id, seconds),
+      ...(position === undefined ? {} : { position }),
     };
   }) }));
 }

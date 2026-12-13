@@ -106,7 +106,7 @@ export default function ShareModal({ isOpen, onClose, song, version }: ShareModa
                     {song.songName}
                   </h2>
                   <p className="text-sm text-blue-300">
-                    {song.artist}
+                    {version.artist || song.artist}
                   </p>
                 </div>
 
@@ -141,7 +141,7 @@ export default function ShareModal({ isOpen, onClose, song, version }: ShareModa
         </div>
 
         <div className="p-5 flex flex-wrap items-start gap-3">
-          <ShareSiteLink path={songPath(song.songName, version)} title={song.songName}/>
+          <ShareSiteLink path={songPath(song.songName, version, song.artist)} title={song.songName}/>
           <button
             onClick={handleDownload}
             disabled={isGenerating}

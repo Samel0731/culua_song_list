@@ -8,6 +8,8 @@ export interface SongVersion {
   streamTitle: string;
   timestamp: string;
   timestampSeconds: number;
+  /** Place in the setlist, only when another song of the stream has the same start time. */
+  position?: number;
   songLink: string;
 }
 

@@ -4,6 +4,7 @@ import { revalidateTag } from 'next/cache';
 import { AccessError, checkOrigin, requireMember, serviceClient } from '@/utils/archive/supabaseServer';
 import { collectBackup, encryptBackup, decryptBackup, restoreAssets } from '@/utils/archive/backup.mjs';
 import { apiError, rpcError } from '@/utils/archive/api';
+import { RESTORE_UPLOAD_ERROR, RESTORE_UPLOAD_LIMIT } from '@/app/admin/copy';
 export const runtime='nodejs';
 export async function GET() {
   try {
@@ -18,7 +19,7 @@ export async function POST(request: Request) {
     checkOrigin(request);
     const {db}=await requireMember(true,55000);
     const form=await request.formData(),file=form.get('file');
-    if(!(file instanceof File)||file.size>25*1024*1024)throw new AccessError('需要 25 MB 以下的加密備份',400);
+    if(!(file instanceof File)||file.size>RESTORE_UPLOAD_LIMIT)throw new AccessError(RESTORE_UPLOAD_ERROR,400);
     const bytes=Buffer.from(await file.arrayBuffer());
     const data=decryptBackup(bytes,process.env.ARCHIVE_BACKUP_KEY);
     const digest=createHash('sha256').update(bytes).digest('hex');

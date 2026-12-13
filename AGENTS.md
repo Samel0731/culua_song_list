@@ -4,7 +4,7 @@
 
 Unofficial, non-commercial CULUA archive; news and timeline also cover NEUN and MEDA. Preserve official attribution, source links and the fan-site disclaimer. Read `README.md` for local commands and source provenance; read `PRODUCT_SETUP.md` for operating procedures, dated verification and remaining work. Keep only these three repository Markdown documents; update existing sections instead of adding reports.
 
-Next.js 16.5.1 App Router, React/React DOM 19.2.8 with React Compiler, TypeScript 5 strict, Tailwind CSS 4, npm/package-lock. Node.js 22+. Use Webpack for dev/build with next-pwa. Match surrounding formatting; avoid unrelated rewrites. Use `@/*` imports. Preserve unrelated working-tree changes and local configuration.
+Next.js 16.5.1 App Router, React/React DOM 19.2.8 with React Compiler, TypeScript 5 strict, Tailwind CSS 4, npm/package-lock. Node.js 22+. Use Webpack for dev/build. Match surrounding formatting; avoid unrelated rewrites. Use `@/*` imports. Preserve unrelated working-tree changes and local configuration.
 
 ## Code boundaries
 
@@ -38,9 +38,9 @@ Preserve black/purple stage design, readable contrast, responsive navigation, se
 
 Admin counts must label their scope. Whole-archive quality checks cannot use truncated Dashboard arrays; failed reads are not zero issues. Public latest streams mean latest recorded date, not necessarily latest official broadcast; empty/unavailable data must be explicit. Keep player identity while refreshing listings.
 
-Song snapshots revalidate every 3600 seconds, and at once through the song-archive tag on writes and worker runs; retain last successful/bundled data on failure without claiming freshness. Hub/curation sources revalidate every 1800 seconds on demand; independent of the worker. Isolate source failures; never fabricate releases, dates, performances or fan posts. Use actual event dates in Japan time, exclude unconfirmed release dates, preserve exact official MV matching and source URL allowlists.
+Song snapshots revalidate every 3600 seconds, and at once through the song-archive tag on writes and worker runs; the CDN may keep `/api/archive/songs` up to 60 seconds longer; retain last successful/bundled data on failure without claiming freshness. Hub/curation sources revalidate every 1800 seconds on demand; independent of the worker. Isolate source failures; never fabricate releases, dates, performances or fan posts. Use actual event dates in Japan time, exclude unconfirmed release dates, preserve exact official MV matching and source URL allowlists.
 
-Preserve canonical URLs, shared SEO helpers, JSON-LD escaping, sitemap, robots, OG and public/llms.txt. Exclude admin/auth from indexing. PWA content must receive fresh ISR results; admin/auth/Supabase remain network-only. Do not hand-edit generated public/sw.js or workbox files.
+Preserve canonical URLs, shared SEO helpers, JSON-LD escaping, sitemap, robots, OG and public/llms.txt. Exclude admin/auth from indexing. Keep public pages on fresh ISR results.
 
 ## Verification and documentation
 

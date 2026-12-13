@@ -126,18 +126,18 @@ test('talent scope keeps each version with its singer and states coverage per ta
   assert.equal(songsBy(songs, 'nobody'), songs, 'an unknown talent does not hide the archive');
   assert.deepEqual(singersOf(songs[0]), ['CULUA', 'NEUN']);
   assert.deepEqual(coverageLines('zh', [{ name: 'CULUA', since: null }, { name: 'NEUN', since: '2026-12-02' }]).lines,
-    ['CULUA：收錄匯入的歷史直播與之後的新直播', 'NEUN：收錄 2026-12-02 起的直播，之前的直播未收錄', 'MEDA：歌單尚未收錄']);
+    ['CULUA：目前沒有已公開的歌單', 'NEUN：2026-12-02 起，目前沒有已公開的歌單', 'MEDA：歌單尚未收錄']);
   assert.match(coverageLines('en', null).lines[0], /could not be confirmed/);
 });
-test('talent scope says some earlier streams were added only for a talent with an older published version', () => {
-  const { withEarlier, coverageLines } = load('talentScope');
+test('talent scope runs from the earliest to the latest published stream, not from the day collection was switched on', () => {
+  const { withRange, coverageLines } = load('talentScope');
   const v = (talent, date) => ({ date, talent, streamUrl: 'https://www.youtube.com/watch?v=GzB_HSosjw8', streamTitle: 'x', timestamp: '1:00', timestampSeconds: 60, songLink: '' });
-  const songs = [{ songName: 'Lemon', artist: '米津玄師', versions: [v('MEDA', '2025-06-01'), v('NEUN', '2026-12-03')] }];
-  const coverage = withEarlier([{ name: 'CULUA', since: null }, { name: 'NEUN', since: '2026-12-02' }, { name: 'MEDA', since: '2026-12-02' }], songs);
-  assert.deepEqual(coverage.map(t => t.earlier), [false, false, true]);
-  assert.equal(withEarlier(null, songs), null);
-  assert.equal(coverageLines('zh', coverage).lines[2], 'MEDA：收錄 2026-12-02 起的直播，並補上部分更早的直播');
-  assert.equal(coverageLines('ja', coverage).lines[2], 'MEDA：2026-12-02 以降の配信を収録（一部それ以前の配信も追加）');
-  assert.equal(coverageLines('en', coverage).lines[2], 'MEDA: streams from 2026-12-02; some earlier streams added');
-  assert.equal(coverageLines('en', coverage).lines[1], 'NEUN: streams from 2026-12-02; earlier streams are not collected');
+  const songs = [{ songName: 'Lemon', artist: '米津玄師', versions: [v('MEDA', '2026-12-05'), v('MEDA', '2025-06-01'), v('NEUN', '2026-12-03'), v('CULUA', '2024-05-02')] }];
+  const coverage = withRange([{ name: 'CULUA', since: null }, { name: 'NEUN', since: '2026-12-02' }, { name: 'MEDA', since: '2026-12-02' }], songs);
+  assert.deepEqual(coverage.map(t => [t.since, t.until]), [['2024-05-02', '2024-05-02'], ['2026-12-02', '2026-12-03'], ['2025-06-01', '2026-12-05']]);
+  assert.equal(withRange(null, songs), null);
+  assert.equal(coverageLines('zh', coverage).lines[1], 'NEUN：2026-12-03 至 2026-12-03', 'the line names the first stream with a setlist');
+  assert.equal(coverageLines('zh', coverage).lines[2], 'MEDA：2025-06-01 至 2026-12-05');
+  assert.equal(coverageLines('ja', coverage).lines[2], 'MEDA：2025-06-01 ～ 2026-12-05');
+  assert.equal(coverageLines('en', coverage).lines[2], 'MEDA: 2025-06-01 to 2026-12-05');
 });

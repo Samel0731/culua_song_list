@@ -35,8 +35,6 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
-    "public/sw.js",
-    "public/workbox-*.js",
     "artifacts/**",
   ]),
 ]);

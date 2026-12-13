@@ -21,7 +21,9 @@ export function matchesText(query: string, ...fields: (string | undefined)[]): b
   return words.every(word => haystack.includes(word));
 }
 
-type Searchable = { songName: string; artist: string };
+type Searchable = { songName: string; artist: string; versions?: { artist?: string }[] };
+/** The song's artist and every artist credited on its performances. */
+const credits = (song: Searchable) => [...new Set([song.artist, ...(song.versions ?? []).map(v => v.artist || '')])];
 
 export type SongSearch<T> = { items: T[]; approximate: boolean };
 
@@ -46,11 +48,11 @@ export function searchSongs<T extends Searchable>(songs: T[], query: string): So
   };
   const exact = songs
     .map((song, index) => ({ song, index, tier: rank(song) }))
-    .filter(({ song }) => matchesText(query, song.songName, song.artist))
+    .filter(({ song }) => matchesText(query, song.songName, ...credits(song)))
     .sort((a, b) => a.tier - b.tier || a.index - b.index)
     .map(({ song }) => song);
   if (exact.length || !whole) return { items: exact, approximate: false };
-  const folded = songs.map(song => ({ song, name: foldText(song.songName), artist: foldText(song.artist) }));
+  const folded = songs.map(song => ({ song, name: foldText(song.songName), artist: credits(song).map(foldText) }));
   const fuse = new Fuse(folded, { keys: ['name', 'artist'], threshold: 0.3, ignoreLocation: true });
   return { items: fuse.search(whole).map(result => result.item.song), approximate: true };
 }

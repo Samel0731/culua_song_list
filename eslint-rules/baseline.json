@@ -8,7 +8,6 @@
     "app/components/RightPanel.tsx",
     "app/components/ShareModal.tsx",
     "app/components/YouTubePlayer.tsx",
-    "app/components/archive/StreamSetlists.tsx",
     "app/focus/page.tsx",
     "context/LanguageContext.tsx"
   ],
