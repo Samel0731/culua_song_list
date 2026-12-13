@@ -347,6 +347,14 @@ test('a rescan flags a published song only when its name, artist or time differs
   await seen(other);
   await seen(other);
   assert.deepEqual((await conflicts()).filter(c=>c.name===other.name),[other]);
+
+  // Talk between songs carries no artist, as a vote or as the candidate itself.
+  const raised=await conflicts();
+  for(const artist of ['',' ']){
+    await seen({name:'オープニングトーク',artist,timestamp_seconds:200});
+    await scan([{name:'謝罪会見',artist,timestamp_seconds:220}]);
+  }
+  assert.deepEqual(await conflicts(),raised);
 });
 test('description-only candidates of a past stream are stored for review, with auto-publish on',async()=>{
   await db.exec(`reset role;update public.archive_settings set dry_run_started_at=now()-interval '8 days',auto_publish=true;

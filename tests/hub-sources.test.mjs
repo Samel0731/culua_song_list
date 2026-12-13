@@ -90,7 +90,7 @@ test('a published archive over the 2 MB cache limit is stored compressed and rea
 test('the member export is compressed, so an archive of this size fits the 6 MB response limit',async()=>{
   const rows=Array.from({length:14000},(_,i)=>({id:`00000000-0000-4000-8000-${String(i).padStart(12,'0')}`,video_id:'GzB_HSosjw8',name:`夜に駆ける ${i}`,artist:'YOASOBI',reasons:['需要兩位不同作者'],source_key:`youtube:GzB_HSosjw8:${i}`}));
   const db={from:table=>({select:()=>({order:()=>({range:async(start,end)=>({data:['archive_candidates','archive_performances'].includes(table)?rows.slice(start,end+1):[],error:null})})})})};
-  stubs['@/utils/archive/supabaseServer']={requireMember:async()=>({db})};stubs['@/utils/archive/api']={apiError:error=>{throw error;}};
+  stubs['@/utils/archive/supabaseServer']={requireMember:async()=>({db})};stubs['@/utils/archive/api']={apiError:error=>{throw error;}};stubs['@/utils/archive/readAll']=load('utils/archive/readAll.ts');
   const response=await load('app/api/admin/export/route.ts').GET();
   assert.equal(response.headers.get('content-encoding'),'gzip');assert.equal(response.headers.get('cache-control'),'private, no-store');
   const bytes=Buffer.from(await response.arrayBuffer()),text=gunzipSync(bytes).toString('utf8');

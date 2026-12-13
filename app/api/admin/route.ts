@@ -29,21 +29,13 @@ export async function GET(request: Request) {
       if (table === 'evidence' && !vid) query = query.order('created_at',{ascending:false});
       if (table==='streams') query = query.order('stream_date',{ascending:false});
       if (['revisions','jobs'].includes(table)) query = query.order(table==='jobs'?'started_at':'id',{ascending:false});
-      if (table==='songs' || table==='streams' || table==='aliases') {
-        const songs = [];
-        for (let start=0; ;start+=1000) {
-          const page = await db.from(`archive_${table}`).select('*').order(table==='streams'?'stream_date':'name',{ascending:table!=='streams'}).order(table==='streams'?'video_id':'id').range(start,start+999);
-          if (page.error) throw new Error(page.error.message);
-          songs.push(...page.data);
-          if (page.data.length<1000) break;
-        }
-        data[table]=songs; return;
-      }
-      if (table === 'unavailable' || (vid && ['candidates', 'evidence', 'performances'].includes(table))) {
-        data[table] = await readAll((start, end) => query.order('id').range(start, end));
+      if (table==='songs' || table==='aliases') query = query.order('name');
+      if (['streams','songs','aliases','unavailable'].includes(table) || (vid && ['candidates', 'evidence', 'performances'].includes(table))) {
+        const ordered = query.order(table==='streams'?'video_id':'id');
+        data[table] = await readAll((start, end) => ordered.range(start, end));
         return;
       }
-      const { data: rows, error } = await query.limit(vid ? 1000 : table==='streams'?200:100);
+      const { data: rows, error } = await query.limit(vid ? 1000 : 100);
       if (error) throw new Error(error.message);
       data[table] = table==='settings'?rows?.[0]:rows;
     }));
