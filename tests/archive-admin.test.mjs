@@ -7,6 +7,7 @@ import {createRequire} from 'node:module';
 import path from 'node:path';
 import {resolveObjectURL} from 'node:buffer';
 import {createHash,randomBytes} from 'node:crypto';
+import {gunzipSync} from 'node:zlib';
 import {fileURLToPath} from 'node:url';
 import React,{act} from 'react';
 import {createRoot} from 'react-dom/client';
@@ -446,6 +447,37 @@ test('the backup route refuses a download over 4.4 MB and restores rows without 
     stored=image(4.4*1024*1024);
     const refused=await GET();assert.equal(refused.status,413);assert.match((await refused.json()).error,/4\.4 MB.*archive-backup\.mjs backup/);
   }finally{if(previous===undefined)delete process.env.ARCHIVE_BACKUP_KEY;else process.env.ARCHIVE_BACKUP_KEY=previous;}
+});
+test('admin overview and export read every page in a stable order and keep the timeout message',async()=>{
+  const rows=Array.from({length:1002},(_,id)=>({id}));let failure=null,reads=[];
+  const db={from:table=>{
+    const read={table,orders:[],range:null};
+    const query={select:()=>query,limit:()=>query,order:column=>{read.orders.push(column);return query;},range:(a,b)=>{read.range=[a,b];return query;},
+      then:done=>{reads.push({...read});done(read.range?.[0]&&failure?{data:null,error:failure}:{data:read.range?rows.slice(read.range[0],read.range[1]+1):[],error:null});}};
+    return query;
+  }};
+  const server=path.join(repo,'utils/archive/supabaseServer.ts'),previous=modules.get(server);
+  modules.set(server,{exports:{AccessError:class extends Error{},checkOrigin(){},requireMember:async()=>({db,role:'editor'})}});
+  try{
+    const overview=loadModule(path.join(repo,'app/api/admin/route.ts')),backup=loadModule(path.join(repo,'app/api/admin/export/route.ts'));
+    for(const [GET,tables] of [
+      [()=>overview.GET(new Request('http://localhost/api/admin')),{streams:['stream_date','video_id'],songs:['name','id'],aliases:['name','id']}],
+      [()=>backup.GET(),{songs:['id'],aliases:['id'],streams:['video_id'],candidates:['id'],performances:['id'],unavailable:['id']}],
+    ]){
+      failure=null;reads=[];
+      const response=await GET();assert.equal(response.status,200);
+      const bytes=Buffer.from(await response.arrayBuffer());
+      const data=JSON.parse(response.headers.get('content-encoding')==='gzip'?gunzipSync(bytes):bytes);
+      for(const [table,orders] of Object.entries(tables)){
+        assert.deepEqual(data[table],rows,table);
+        const pages=reads.filter(read=>read.table===`archive_${table}`&&read.range);
+        assert.deepEqual(pages.map(read=>read.range),[[0,999],[1000,1999]],table);
+        for(const page of pages)assert.deepEqual(page.orders.slice(-orders.length),orders,table);
+      }
+      failure={message:'canceling statement due to statement timeout'};
+      const failed=await GET();assert.equal(failed.status,500);assert.match((await failed.json()).error,/服務等待逾時/);
+    }
+  }finally{modules.set(server,previous);}
 });
 test('restore accepts 4 MB and clears the preview without uploading larger backups',async()=>{
   const app=await mount({authenticated:true,allowed:true},'owner');
