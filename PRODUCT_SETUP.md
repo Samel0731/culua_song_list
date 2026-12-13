@@ -224,6 +224,10 @@ CLI restore 額外需要有效 `SUPABASE_OWNER_ACCESS_TOKEN` 及 publishable key
 
 ## 驗證與尚待完成
 
+### 2026-12-13 關於本站（本機，未發布）
+
+- 更新繁中、日文、英文的收錄範圍、歌單來源與勘誤方式。`npm run check` 通過（239 項測試）。`npm run verify:ui -- about --base http://localhost:3100` 與加上 `--mobile` 的繁中自動檢查均通過，已檢視兩張截圖。
+
 ### 2026-12-13 共用分頁讀取、專注模式恆亮與移除長度查詢工具（本機，未發布）
 
 - 後台總覽與匯出改用 `readAll` 分頁；讀取失敗仍顯示資料庫原因（例如服務等待逾時）。

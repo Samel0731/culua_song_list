@@ -800,6 +800,15 @@
           "expect": "text=不是官方資料"
         },
         {
+          "expect": "text=三人的收錄期間不同"
+        },
+        {
+          "expect": "section a[href='/songs?view=streams']"
+        },
+        {
+          "expect": "a[href='https://github.com/Samel0731/culua_song_list/issues']"
+        },
+        {
           "screenshot": "about"
         }
       ]
