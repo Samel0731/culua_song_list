@@ -3,14 +3,15 @@ import { createClient } from '@supabase/supabase-js';
 import { reconcileSetlists } from '../utils/archive/ingestion.mjs';
 import { youtubeClient, isoDuration, BudgetExceeded } from '../utils/archive/youtube.mjs';
 import { cleanupUploads } from '../utils/archive/storage.mjs';
-import { checkStreamVideo, commentEvidence, isSingingStream, scanFailure, streamDate, freshScanState, pageScanState, failureState } from '../utils/archive/worker.mjs';
+import { checkStreamVideo, commentEvidence, isSingingStream, refusesProject, scanFailure, streamDate, freshScanState, pageScanState, failureState } from '../utils/archive/worker.mjs';
 import { talentById } from '../utils/archive/talentRules.mjs';
 
 const env=name=>{const value=process.env[name];if(!value)throw new Error(`Missing ${name}`);return value;};
 const db=createClient(env('NEXT_PUBLIC_SUPABASE_URL'),env('SUPABASE_SERVICE_ROLE_KEY'),{auth:{persistSession:false,autoRefreshToken:false}});
 const yt=youtubeClient(env('YOUTUBE_API_KEY'),{maxMs:570000});
 const result=async promise=>{const response=await promise;if(response.error)throw new Error(response.error.message);return response.data;};
-async function all(table,configure=q=>q) {
+// Pages need a stable unique order, or rows can be skipped between them.
+async function all(table,configure=q=>q.order('id')) {
   const rows=[];
   for(let offset=0;;offset+=1000) {const page=await result(configure(db.from(table).select('*')).range(offset,offset+999));rows.push(...page);if(page.length<1000)return rows;}
 }
@@ -59,7 +60,7 @@ async function scan(stream,catalog,aliases,channels) {
     await result(db.from('archive_streams').update(pageScanState(cursor,count,clearRetry,new Date())).eq('video_id',stream.video_id));
     clearRetry=false;
     if(complete||count>=1000) {
-      const stored=await all('archive_evidence',q=>q.eq('video_id',stream.video_id).eq('kind','youtube').eq('scan_generation',generation));
+      const stored=await all('archive_evidence',q=>q.eq('video_id',stream.video_id).eq('kind','youtube').eq('scan_generation',generation).order('id'));
       const candidates=reconcileSetlists(stored.filter(c=>c.raw_text&&c.author_id).map(c=>({id:c.comment_id,author_id:c.author_id,text:c.raw_text})),catalog,aliases,stream.duration,complete);
       stats.published+=await result(db.rpc('archive_apply_scan',{vid:stream.video_id,candidates}));
       await result(db.from('archive_streams').update({scan_status:complete?(candidates.length?'ready':'no_setlist'):'incomplete',retry_requested:false}).eq('video_id',stream.video_id));
@@ -72,19 +73,22 @@ try {
   await result(db.rpc('archive_expire_evidence'));
   const [talents,catalog,aliases]=await Promise.all([all('archive_talents'),all('archive_songs'),all('archive_aliases')]);
   const channels=new Map(talents.map(t=>[t.id,t.channel_id]));
+  let refused=false;
   for(const talent of talents.filter(t=>t.activation_at)) {
     if(!talentById(talent.id)){warnings.push(`${talent.id}: no title rule for this talent`);continue;}
     try{await discover(talent);}
-    catch(error){if(error instanceof BudgetExceeded){stats.deferred++;break;}errors.push(`discovery ${talent.id}: ${error.message}`);}
+    catch(error){if(error instanceof BudgetExceeded){stats.deferred++;break;}errors.push(`discovery ${talent.id}: ${error.message}`);refused=refusesProject(error);if(refused)break;}
   }
   const cutoff=new Date(Date.now()-14*86400000).toISOString().slice(0,10);
   const streams=await all('archive_streams',q=>q.or(`retry_requested.eq.true,stream_date.gte.${cutoff},scan_cursor.not.is.null`).order('listed',{ascending:false,nullsFirst:true}).order('last_checked_at',{ascending:true,nullsFirst:true}).order('video_id'));
   for(const stream of streams) {
+    if(refused){stats.deferred++;break;}
     // A capped 1,000-comment scan remains review-only; a manual retry starts a fresh scan.
     if(stream.scan_count>=1000 && !stream.retry_requested && !stream.scan_complete)continue;
     try{yt.check();await scan(stream,catalog,aliases,channels);}
     catch(error){
       if(error instanceof BudgetExceeded){stats.deferred++;break;}
+      if(refusesProject(error)){stats.deferred++;errors.push(`${stream.video_id}: ${error.message}`);break;}
       const failure=scanFailure(error);
       await result(db.from('archive_streams').update(failureState(failure,error.message,new Date())).eq('video_id',stream.video_id));
       if(failure.fails)errors.push(`${stream.video_id}: ${error.message}`);

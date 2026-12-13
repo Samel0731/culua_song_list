@@ -33,7 +33,7 @@ export function createSongLibrary(songs?: GroupedSong[]) {
     get: () => state,
     getInitial: () => initial,
     load,
-    /** For pages that show the list: subscribing loads it, or refreshes one older than the server's own cache. */
+    /** For pages that show the list: subscribing loads it, or refreshes one older than five minutes. */
     open(listener: () => void) {
       listeners.add(listener);
       if (!state.loaded || Date.now() - loadedAt > freshFor) void load();

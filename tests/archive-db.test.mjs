@@ -395,3 +395,68 @@ test('owner-only receipts stay hidden from non-owners, including restore and tal
   const qual=(await db.query("select qual from pg_policies where tablename='archive_requests' and policyname='own_request_receipts'")).rows[0].qual;
   for(const command of ['member_invite','member_revoke','enable_auto_publish','sheet_import','backup_restore','talent_activate']) assert.match(qual,new RegExp(command));
 });
+test('candidate_publish_batch publishes in one transaction, skips conflicts by row and reuses known songs',async()=>{
+  await db.exec(`reset role;insert into public.archive_streams(video_id,title,stream_date,duration,talent_id) values('BATCH000001','歌枠','2025-04-01',3600,'meda')`);
+  const n=async sql=>(await db.query(sql)).rows[0].n,head=()=>n('select max(id)::integer n from public.archive_snapshots');
+  await login(editor);
+  const song=await command('song_save',{name:'Batch Song',artist:'Artist'});
+  await command('alias_add',{song_id:song.id,name:'バッチの歌',artist:'Artist'});
+  const add=(position,name,artist='Artist')=>command('candidate_save',{video_id:'BATCH000001',position,name,artist,timestamp_seconds:position*100});
+  const rows=[await add(1,'Ｂａｔｃｈ Song'),await add(2,'バッチの歌\u3000'),await add(3,'Brand new'),await add(4,'Brand new'),await add(5,'No artist',''),await add(6,'Edited'),await add(9,'長'.repeat(301)),await add(10,'Rejected')];
+  rows[7]=await command('candidate_reject',{id:rows[7].id,version:rows[7].version});
+  await command('candidate_save',{...rows[5],name:'Edited again'});
+  const songs=await n('select count(*)::integer n from public.archive_songs'),before=await head();
+  const input={request_id:'aaaaaaaa-0000-4000-8000-000000000001',items:rows.map(({id,version})=>({id,version}))};
+  const result=await command('candidate_publish_batch',input);
+  assert.deepEqual(result.published,rows.slice(0,4).map(r=>r.id));
+  assert.deepEqual(result.skipped,[{id:rows[4].id,reason:'Artist and timestamp required'},{id:rows[5].id,reason:'Version conflict'},{id:rows[6].id,reason:result.skipped[2].reason},{id:rows[7].id,reason:'Version conflict'}]);
+  assert.equal(await head(),before+1,'one snapshot for the whole batch');
+  assert.equal(await n('select count(*)::integer n from public.archive_songs'),songs+1,'width variants and aliases reuse the song; a repeated new song is created once');
+  assert.deepEqual((await db.query("select position,song_id from public.archive_performances where video_id='BATCH000001' order by position")).rows.slice(0,2).map(r=>r.song_id),[song.id,song.id]);
+  assert.equal(await n("select count(*)::integer n from public.archive_revisions where action='candidate_publish' and entity='performances' and after_data->>'video_id'='BATCH000001'"),4);
+  const versions=(await db.query('select public.archive_public_snapshot() data')).rows[0].data.songs.find(s=>s.songName==='Brand new').versions;
+  assert.equal(versions.length,2);
+  assert.deepEqual(await command('candidate_publish_batch',input),result,'the same request returns its receipt');
+  assert.equal(await head(),before+1);
+  await assert.rejects(command('candidate_publish_batch',{...input,items:input.items.slice(1)}),/Request identity mismatch/);
+  for(const items of [undefined,[],[input.items[0],input.items[0]],Array.from({length:51},(_,i)=>({id:`bbbbbbbb-0000-4000-8000-${String(i).padStart(12,'0')}`,version:1}))])
+    await assert.rejects(command('candidate_publish_batch',{items}),/Invalid batch/);
+  // A later single write refreshes the snapshot again.
+  const last=await add(7,'Single');await command('candidate_publish',{id:last.id,version:last.version});
+  assert.equal(await head(),before+2);
+  await assert.rejects(db.query("select public.archive_publish_batch('{}')"),/permission denied/);
+  await login(stranger);await assert.rejects(command('candidate_publish_batch',input),/Forbidden/);
+});
+test('publishing creates the song as written when two songs match after normalization',async()=>{
+  await login(editor);
+  for(const name of ['Ａmbiguous','Aｍbiguous'])await command('song_save',{name,artist:'Artist'});
+  const c=await command('candidate_save',{video_id:'BATCH000001',position:8,name:'Ambiguous',artist:'Artist',timestamp_seconds:900});
+  await command('candidate_publish',{id:c.id,version:c.version});
+  assert.equal((await db.query("select s.name from public.archive_performances p join public.archive_songs s on s.id=p.song_id where video_id='BATCH000001' and position=8")).rows[0].name,'Ambiguous');
+});
+test('renaming a song to an existing one merges them only when asked, keeping history and old links',async()=>{
+  await login(editor);
+  const target=await command('song_save',{name:'Merge Me',artist:'Artist'}),source=await command('song_save',{name:'🎶Merge Me',artist:'Artist'});
+  const c=await command('candidate_save',{video_id:'BATCH000001',position:20,name:source.name,artist:source.artist,timestamp_seconds:2000});
+  await command('candidate_publish',{id:c.id,version:c.version});
+  const input={id:source.id,version:source.version,name:'Merge Me',artist:'Artist'};
+  const performance=async()=>(await db.query("select * from public.archive_performances where video_id='BATCH000001' and position=20")).rows[0];
+  const before=await performance();assert.equal(before.song_id,source.id);
+  await assert.rejects(command('song_save',input),/Song already exists/);
+  await assert.rejects(command('song_save',{name:'Merge Me',artist:'Artist',merge:target.id}),/Song already exists/,'a new song never takes over another');
+  await assert.rejects(command('song_save',{...input,version:99,merge:target.id}),/Version conflict/);
+  await assert.rejects(command('song_save',{...input,name:'Free name',merge:target.id}),/Song already exists/,'the confirmed song lost the name');
+  await command('alias_add',{song_id:source.id,name:source.name,artist:source.artist});
+  assert.equal((await performance()).song_id,source.id,'refusals change nothing');
+  assert.equal((await command('song_save',{...input,merge:target.id})).id,target.id);
+  await assert.rejects(command('song_save',{...input,name:'Stale edit'}),/Record missing/,'a stale save does not bring the merged song back');
+  const after=await performance();
+  assert.equal(after.song_id,target.id);assert.equal(after.version,before.version+1);assert.equal(after.timestamp_seconds,2000);
+  assert.equal((await db.query('select count(*)::integer n from public.archive_songs where id=$1',[source.id])).rows[0].n,0);
+  const snapshot=(await db.query('select public.archive_public_snapshot() data')).rows[0].data;
+  assert.equal(snapshot.songs.find(s=>s.songName==='Merge Me').versions.length,1);assert.ok(!snapshot.songs.some(s=>s.songName==='🎶Merge Me'));
+  assert.ok(snapshot.aliases.some(a=>a.from==='🎶Merge Me'&&a.to==='Merge Me'));
+  const history=(await db.query("select before_data,after_data from public.archive_revisions where action='song_merge' and entity_id=$1",[before.id])).rows;
+  assert.deepEqual(history.map(r=>[r.before_data.song_id,r.after_data.song_id]),[[source.id,target.id]]);
+  await assert.rejects(db.query("select public.archive_merge_song(null,'x','y',null)"),/permission denied/);
+});

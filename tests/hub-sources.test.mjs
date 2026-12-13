@@ -2,6 +2,7 @@ import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { gunzipSync } from 'node:zlib';
 import vm from 'node:vm';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
@@ -49,4 +50,28 @@ test('an unreadable event article keeps the other news but marks the source as f
   assert.equal(hub.news.length, 2);
   assert.equal(hub.timeline.filter(t => t.kind === 'event').length, 2);
   assert.equal(hub.sources.find(s => s.name === 'RK Music · News').status, 'error');
+});
+
+test('a published archive over the 2 MB cache limit is stored compressed and read back intact', async () => {
+  const songs = Array.from({ length: 20000 }, (_, i) => ({ songName: `夜に駆ける ${i}`, title: '【歌枠】お歌うたう "聴いて"', videoId: `v${(i * 2654435761 % 4294967296).toString(36)}`, timestamp: i * 37 }));
+  const original = stubs['next/cache'];
+  let stored;
+  stubs['next/cache'] = { unstable_cache: fn => async () => (stored = await fn()) };
+  try {
+    const read = load('utils/archive/compressedCache.ts').compressedCache(async () => ({ songs }), 'key');
+    assert.deepEqual(await read(), { songs });
+  } finally { stubs['next/cache'] = original; }
+  const limit = 2 * 1024 * 1024;
+  assert.ok(JSON.stringify(JSON.stringify({ songs })).length > limit, 'uncompressed, Next.js would refuse it');
+  assert.ok(JSON.stringify(stored).length < limit);
+});
+test('the member export is compressed, so an archive of this size fits the 6 MB response limit',async()=>{
+  const rows=Array.from({length:14000},(_,i)=>({id:`00000000-0000-4000-8000-${String(i).padStart(12,'0')}`,video_id:'GzB_HSosjw8',name:`夜に駆ける ${i}`,artist:'YOASOBI',reasons:['需要兩位不同作者'],source_key:`youtube:GzB_HSosjw8:${i}`}));
+  const db={from:table=>({select:()=>({order:()=>({range:async(start,end)=>({data:['archive_candidates','archive_performances'].includes(table)?rows.slice(start,end+1):[],error:null})})})})};
+  stubs['@/utils/archive/supabaseServer']={requireMember:async()=>({db})};stubs['@/utils/archive/api']={apiError:error=>{throw error;}};
+  const response=await load('app/api/admin/export/route.ts').GET();
+  assert.equal(response.headers.get('content-encoding'),'gzip');assert.equal(response.headers.get('cache-control'),'private, no-store');
+  const bytes=Buffer.from(await response.arrayBuffer()),text=gunzipSync(bytes).toString('utf8');
+  assert.deepEqual(JSON.parse(text).candidates,rows);
+  const limit=6*1024*1024;assert.ok(Buffer.byteLength(text)>limit,'uncompressed it would be refused');assert.ok(bytes.toString('base64').length<limit);
 });

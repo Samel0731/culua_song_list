@@ -21,6 +21,8 @@ import { inspectQuality, publishable, unpackQuality, type DuplicateCandidate, ty
 import './admin.css';
 
 type Failure = Error & { current?: Record<string, unknown>; status?: number; uncertain?: boolean; requestId?: string };
+// The most rows archive_publish_batch accepts.
+const publishSize = 50;
 type Section = 'streams' | 'songs' | 'settings';
 const sections: [Section, CopyKey][] = [['streams', '直播'], ['songs', '歌曲庫'], ['settings', '設定']];
 // Streams saved before talents existed belong to CULUA.
@@ -53,6 +55,7 @@ export default function Admin({ authenticated, allowed, demo = false, configured
   const lastWrite = useRef<Record<string, unknown> | null>(null), pendingWork = useRef<(() => Promise<unknown>) | null>(null), retrying = useRef(false), wrote = useRef(false);
   const versions = useRef(new Map<string, number>());
   const resolvedVersions = useRef(new Map<string, number>());
+  const stoppedNames = useRef(new Map<string, string>());
   const recordKey = (id: string, version: number) => { if (!dirtyIds.has(id) || !versions.current.has(id)) versions.current.set(id, version); return `${id}:${versions.current.get(id)}`; };
   const dirty = useCallback((id: string, value: boolean) => {
     const next = new Set(dirtyRef.current); if (value) next.add(id); else next.delete(id);
@@ -110,6 +113,16 @@ export default function Admin({ authenticated, allowed, demo = false, configured
     catch (e) { const failure = e as Failure; if (!failure.status || failure.status >= 500) { failure.uncertain = true; failure.requestId = request_id; } throw failure; }
   };
   const command: Command = async (name, input) => {
+    if (name === 'song_save' && input.id) {
+      const [title, artist] = [String(input.name).trim(), String(input.artist).trim()];
+      const target = data?.songs.find(song => song.id !== input.id && song.name === title && song.artist === artist);
+      if (target) {
+        const old = data?.songs.find(song => song.id === input.id);
+        const effect = { zh: '已有這首歌。所有演唱、候選與別名會移到既有歌曲，舊網址會導向它。前台會立即更新，且無法一鍵還原。', ja: 'この曲は登録済みです。歌唱記録、候補、別名を既存の曲へ移し、旧 URL も転送します。公開ページはすぐに更新され、一括では元に戻せません。', en: 'This song already exists. Its performances, candidates and aliases move to the existing song, and the old URL redirects there. The public site updates at once, and this cannot be undone in one step.' }[lang];
+        if (!retrying.current && !await confirm('合併到既有歌曲', `${old?.name} / ${old?.artist} → ${title} / ${artist}\n${effect}`)) throw new Error('cancelled');
+        input = { ...input, merge: target.id };
+      }
+    }
     if (!retrying.current && sensitive[name]) {
       const target = data?.candidates.find(v => v.id === input.id)?.name || data?.aliases.find(v => v.id === input.id)?.name || data?.members.find(v => v.id === input.id)?.email || data?.talents?.find(v => v.id === input.id)?.name || String(input.name || input.revision_id || '');
       const effects: Record<string, [string, string, string]> = {
@@ -125,12 +138,18 @@ export default function Admin({ authenticated, allowed, demo = false, configured
     }
     return rawCommand(name, input);
   };
+  const settleBatch = (outcome: BatchOutcome, rows: { id: string; name: string }[], value: unknown): BatchOutcome => {
+    const published = (value as { published?: string[] } | null)?.published || [];
+    const left = outcome.command === 'candidate_publish_batch' ? rows.filter(row => !published.includes(row.id)) : [];
+    return { ...outcome, done: outcome.done + rows.length - left.length, skipped: [...outcome.skipped, ...left.map(row => songName(row.name))] };
+  };
   // Returns the stream to load next. Undefined keeps the open one, whose editors must survive a write made elsewhere.
   const finishWrite = (value: unknown): string | undefined => {
     if (!lastWrite.current) return;
     const name = String(lastWrite.current.command);
     const settled = lastWrite.current.id;
-    setBatch(b => b && b.command === name && b.stopped?.id === settled ? { ...b, done: b.done + 1, stopped: null } : b);
+    if (name === 'candidate_publish_batch') setBatch(b => b?.stopped ? { ...settleBatch(b, (lastWrite.current?.items as { id: string }[] || []).map(item => ({ ...item, name: stoppedNames.current.get(item.id) || '' })), value), stopped: null } : b);
+    else setBatch(b => b && b.command === name && b.stopped?.id === settled ? { ...b, done: b.done + 1, stopped: null } : b);
     const form = writeForm.current;
     if (form) { form.dataset.dirty = 'false'; dirty(form.dataset.record || form.dataset.draftId || '', false); }
     setSaved(n => n + 1);
@@ -150,7 +169,7 @@ export default function Admin({ authenticated, allowed, demo = false, configured
       const table = name === 'stream_save' ? 'streams' : name === 'song_save' ? 'songs' : name === 'performance_save' ? 'performances' : 'candidates';
       const idKey = table === 'streams' ? 'video_id' : 'id';
       const rows = previous[table];
-      return { ...previous, [table]: [...rows.filter(row => String((row as unknown as Record<string, unknown>)[idKey]) !== String(raw[idKey])), raw] };
+      return { ...previous, [table]: [...rows.filter(row => String((row as unknown as Record<string, unknown>)[idKey]) !== String(raw[idKey]) && !(name === 'song_save' && 'id' in row && row.id === settled)), raw] };
     });
     if (name === 'candidate_save' && lastWrite.current.create) setNewEpoch(n => n + 1);
     return show;
@@ -173,26 +192,32 @@ export default function Admin({ authenticated, allowed, demo = false, configured
       return false;
     } finally { submitted.current = null; lock.current = false; setBusy(false); }
   };
-  // One write per row, each with its own request ID. A conflict skips that row; any other failure stops the batch,
-  // and an unconfirmed one leaves only that row to confirm or retry with the same ID.
+  // Publishing sends 50 songs per write and the server skips conflicting rows; other commands send one row per write,
+  // and a conflict skips that row. Each write has its own request ID. Any other failure stops the batch,
+  // and an unconfirmed one leaves only that write to confirm or retry with the same ID.
   // Re-read right before writing, so a row changed since the preview is skipped rather than written.
   const currentReport = async () => {
     return demo ? inspectQuality(sample.current!) : unpackQuality(await readResponse(await boundedFetch('/api/admin/quality', { cache: 'no-store' })));
   };
   const runBatch = async (name: BatchOutcome['command'], items: { id: string; version: number; name: string }[], eligible: (report: WorkspaceReport) => { id: string; version: number }[], purpose?: BatchOutcome['purpose']) => {
     const outcome: BatchOutcome = { command: name, purpose, done: 0, skipped: [], stopped: null };
+    const size = name === 'candidate_publish_batch' ? publishSize : 1;
+    const send = (rows: typeof items) => rawCommand(name, size > 1 ? { items: rows.map(({ id, version }) => ({ id, version })) } : { id: rows[0].id, version: rows[0].version });
+    let stuck: typeof items = [];
     setBatch(null);
     await run(async () => {
       const still = new Map(eligible(await currentReport()).map(row => [row.id, row.version]));
-      for (const item of items) {
-        if (still.get(item.id) !== item.version) { outcome.skipped.push(songName(item.name)); continue; }
-        try { await rawCommand(name, { id: item.id, version: item.version }); outcome.done++; setBatch({ ...outcome }); }
-        catch (e) { if ((e as Failure).status === 409) { outcome.skipped.push(songName(item.name)); continue; } outcome.stopped = item; throw e; }
+      const current = items.filter(item => still.get(item.id) === item.version);
+      outcome.skipped = items.filter(item => still.get(item.id) !== item.version).map(item => songName(item.name));
+      for (let i = 0; i < current.length; i += size) {
+        const rows = current.slice(i, i + size);
+        try { Object.assign(outcome, settleBatch(outcome, rows, await send(rows))); setBatch({ ...outcome }); }
+        catch (e) { if (size === 1 && (e as Failure).status === 409) { outcome.skipped.push(songName(rows[0].name)); continue; } outcome.stopped = rows[0]; stuck = rows; throw e; }
       }
       wrote.current = false;
     });
-    const stuck = outcome.stopped;
-    if (stuck) pendingWork.current = () => rawCommand(name, { id: stuck.id, version: stuck.version });
+    stoppedNames.current = new Map(stuck.map(row => [row.id, row.name]));
+    if (stuck.length) pendingWork.current = () => send(stuck);
     setBatch(outcome);
     if (outcome.done || outcome.skipped.length) setSaved(n => n + 1);
   };
@@ -208,9 +233,11 @@ ${effect}`)) return false;
     if (lock.current || pending || !picked.length) return;
     const o = overviewCopy[lang];
     const groups = [...new Set(picked.map(p => p.stream))].map(s => { const songs = picked.filter(p => p.stream === s); return [`${s.date.slice(0, 10)} ${s.title}: ${o.songs(songs.length)}`, ...songs.map(p => `${p.song.position}. ${songName(p.song.candidate!.name)} — ${p.song.candidate!.artist || '—'}`), ''].join('\n'); });
-    const check = picked.filter(p => p.song.state === 'check').map(p => p.song.candidate!.name);
-    if (!await confirm('批次發布歌曲', [o.confirm(picked.length), '', ...groups, ...(check.length ? [o.confirmCheck(check.length) + check.join('、')] : [])].join('\n').trim(), o.publishCount(picked.length))) return;
-    await runBatch('candidate_publish', picked.map(p => p.song.candidate!), report => report.overview.streams.flatMap(s => s.songs.filter(publishable).map(song => song.candidate!)));
+    const check = picked.filter(p => p.song.state === 'check').map(p => p.song.candidate!.name), fresh = picked.filter(p => p.song.state === 'new').length;
+    if (!await confirm('批次發布歌曲', [o.confirm(picked.length), ...(fresh ? [o.confirmNew(fresh)] : []), '', ...groups, ...(check.length ? [o.confirmCheck(check.length) + check.join('、')] : [])].join('\n').trim(), o.publishCount(picked.length))) return;
+    // A song that needs more care than the confirmation said is skipped.
+    const confirmed = new Map(picked.map(p => [p.song.id, p.song.state]));
+    await runBatch('candidate_publish_batch', picked.map(p => p.song.candidate!), report => report.overview.streams.flatMap(s => s.songs.filter(song => publishable(song) && (song.state === 'ready' || song.state === confirmed.get(song.id))).map(song => song.candidate!)));
   };
   const excludeSegments = async (picked: Publishing[]) => {
     if (lock.current || pending || !picked.length) return;
@@ -259,7 +286,7 @@ ${effect}`)) return false;
       {result && data && <SavedResult record={result} demo={demo} hasPublic={result.command === 'candidate_publish' || data.performances.some(p => p.published && (result.values.video_id ? p.video_id === result.values.video_id : p.song_id === result.values.id))} issues={inspectQuality(data).items.find(i => i.id === String(result.values.id || result.values.video_id))?.codes || []}/>}<button type="button" onClick={clear}>{t('關閉')}</button></>}</div>}
     {!data && <div className="admin-card"><p role="status">{t(error ? '讀取失敗' : '正在載入角色與資料…')}</p></div>}
     {data && <fieldset disabled={busy || !!pending} className="admin-work">
-    {section === 'streams' && <QualityPanel demo={demo ? data : undefined} revision={saved + reloads} drafts={dirtyRef}>{state => <Overview {...state} dirty={dirtyIds} talentName={talentName} demo={demo} outcome={batch?.command === 'candidate_publish' || batch?.purpose === 'non-song' ? batch : null} publish={publishSongs} exclude={excludeSegments}
+    {section === 'streams' && <QualityPanel demo={demo ? data : undefined} revision={saved + reloads} drafts={dirtyRef}>{state => <Overview {...state} dirty={dirtyIds} talentName={talentName} demo={demo} outcome={batch?.command === 'candidate_publish_batch' || batch?.purpose === 'non-song' ? batch : null} publish={publishSongs} exclude={excludeSegments}
       video={video} expanded={expanded} open={openStream} adding={adding} setAdding={next => { if (next || leave()) setAdding(next); }}
       newStream={<StreamForm talents={talents} run={run} command={command}/>}
       notices={<><ImportAlert jobs={data.jobs} open={() => go('settings', 'jobs')}/>{backlog.total > 0 && <p className="admin-backlog admin-muted">{t('補抓直播：{waiting} 部等待留言掃描、{commentsDisabled} 部留言已關閉、{stopped} 部已停止，共 {total} 部').replace(/\{(\w+)\}/g, (_, k: keyof typeof backlog) => String(backlog[k]))}</p>}{data.role === 'owner' && <Duplicates items={!state.loading && !state.failed && state.report?.duplicates || []} reject={rejectDuplicates} outcome={batch?.command === 'candidate_reject' && !batch.purpose ? batch : null} busy={busy || !!pending}/>}</>}

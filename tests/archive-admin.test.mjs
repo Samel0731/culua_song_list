@@ -136,7 +136,7 @@ test('public projection includes newest empty stream but never unpublished rows 
 test('quality does not flag hidden backfilled streams as empty; visible ones still are',()=>{
  const {inspectQuality}=loadModule(path.join(repo,'utils/archive/quality.ts'));
  const stream=(video_id,listed)=>({video_id,title:video_id,stream_date:'2025-01-01',duration:3600,scan_status:'ready',scan_complete:true,last_error:null,version:1,listed});
- const report=inspectQuality({streams:[stream('hidden00001',false),stream('visible0001',true),stream('nulllisted1',null)],candidates:[],performances:[],unavailable:[],songs:[]});
+ const report=inspectQuality({streams:[stream('hidden00001',false),stream('visible0001',true),stream('nulllisted1',null)],candidates:[],performances:[],unavailable:[],songs:[],aliases:[]});
  assert.deepEqual(report.items.filter(i=>i.entity==='stream').map(i=>[i.id,i.codes]).sort(),[['nulllisted1',['empty']],['visible0001',['empty']]]);
 });
 test('an adopted end time and an unidentified machine song are shown in the overview in the chosen language',async()=>{
@@ -627,7 +627,8 @@ function overviewData(){
  data.candidates=[song('公開曲',V1,1),song('ready1',V1,2),song('ready2',V1,3),song('check',V1,4,{reasons:['需要兩位不同作者']}),song('notime',V1,5,{timestamp_seconds:null}),song('twinA',V1,6),song('twinB',V1,6),song('closed',V1,7,{status:'rejected'}),song('nolength',V2,1)];
  return data;
 }
-async function mountOverview(post=body=>new Response(JSON.stringify({id:body.input.id,status:'published'}))){
+const publishedReply=(body,skip=[])=>new Response(JSON.stringify({published:body.input.items.map(i=>i.id).filter(id=>!skip.includes(id)),skipped:skip.map(id=>({id,reason:'Version conflict'}))}));
+async function mountOverview(post=body=>publishedReply(body)){
  const data=overviewData(),bodies=[],state={fail:false};
  const app=await mount({authenticated:true,allowed:true},'editor',data);
  globalThis.fetch=async(url,options)=>{
@@ -697,6 +698,37 @@ test('non-song selection excludes drafts and stale reports and resets when retur
  }finally{await app.close();}
 });
 
+test('a song from the description setlist is ready unless another reason remains',()=>{
+ const {inspectQuality}=loadModule(path.join(repo,'utils/archive/quality.ts'));
+ const D='曲目與開始時間取自影片說明欄，未經確認',U='曲名或歌手尚未核准',C='曲目與開始時間取自一則觀眾留言，未經確認';
+ const data=overviewData(),base=data.candidates.find(c=>c.id==='ready1');
+ data.performances=[];
+ const song=(reasons,extra={})=>{data.candidates=[{...base,reasons,...extra}];return inspectQuality(data).overview.streams.flatMap(s=>s.songs).find(s=>s.id==='ready1');};
+ const state=(...args)=>song(...args).state;
+ assert.equal(state([D]),'ready');assert.equal(state([D,U]),'ready');
+ for(const reasons of [[U],[C],[C,U],['需要兩位不同作者',U]])assert.equal(state(reasons),'new',reasons.join());
+ for(const reasons of [[D,U,'說明欄的編號或時間順序不連續'],[D,'曲目存在衝突'],[C,'曲目存在衝突']])assert.equal(state(reasons),'check',reasons.join());
+ assert.equal(state([D,U],{artist:''}),'blocked');
+ // Known songs: exact, width variant or approved alias. Anything merely similar is never treated as the same song.
+ data.songs=[{id:'s1',name:'Lemon Tree',artist:'米津玄師'}];data.aliases=[{id:'a',song_id:'s1',name:'レモンの木',artist:'米津玄師'}];
+ for(const name of ['Lemon Tree','Ｌｅｍｏｎ Tree ','レモンの木'])assert.equal(state([C,U],{name,artist:'米津玄師'}),'ready',name);
+ for(const [name,artist] of [['lemon tree','米津玄師'],['LemonTree','米津玄師'],['Lemon Tree (feat. X)','米津玄師'],['米津玄師','Lemon Tree']]){const s=song([C,U],{name,artist});assert.deepEqual([s.state,s.codes],['check',['match']],name);}
+ assert.equal(state([C,U],{name:'Lemon Tree',artist:'別人'}),'new');
+ data.songs=[{id:'s1',name:'Ａｂ',artist:'A'},{id:'s2',name:'Aｂ',artist:'A'}];data.aliases=[];
+ assert.equal(state([C,U],{name:'Ab'}),'check','two songs match, so neither is chosen');
+});
+
+test('a start out of order, or under a minute from a neighbour or the end, is left for a person to check',()=>{
+ const {inspectQuality}=loadModule(path.join(repo,'utils/archive/quality.ts'));
+ const C='曲目與開始時間取自一則觀眾留言，未經確認',data=overviewData(),base=data.candidates.find(c=>c.id==='ready1');
+ const states=(times,performances=[])=>{data.performances=performances;data.candidates=times.map((t,i)=>({...base,id:`c${i}`,position:i+2,timestamp_seconds:t,reasons:[C]}));return inspectQuality(data).overview.streams.flatMap(s=>s.songs).filter(s=>s.candidate).map(s=>s.state).join();};
+ assert.equal(states([100,400,700]),'new,new,new');
+ assert.equal(states([100,159,700]),'check,check,new');
+ assert.equal(states([100,700,400]),'new,check,check');
+ assert.equal(states([100,4355]),'new,check','the stream is 4414 seconds long');
+ assert.equal(states([100,400],[{id:'p1',video_id:V1,position:1,song_id:'s1',timestamp_seconds:90,published:true}]),'check,new');
+});
+
 test('the packed quality report keeps every review song and count, and an incomplete one is refused',()=>{
  const {inspectQuality,packQuality,unpackQuality}=loadModule(path.join(repo,'utils/archive/quality.ts'));
  const data=overviewData();data.candidates.push(...Array.from({length:11000},(_,i)=>({id:`00000000-0000-4000-8000-${String(i).padStart(12,'0')}`,video_id:V1,position:100+i,name:`とても長い曲名の歌 ${i}`,artist:'ながいアーティスト名',timestamp_seconds:i,end_seconds:i%2?null:i+9,status:'review',reasons:['只有一位留言者提供','歌名或歌手尚未核准'],version:3})));
@@ -716,10 +748,9 @@ test('overview separates streams with songs left and never offers a song that ca
  assert.deepEqual(streams[0].songs[0].codes,['duration']);
 });
 
-test('overview publishes the selected songs of a stream one by one after one confirmation',async()=>{
+test('overview publishes the selected songs of a stream in one write after one confirmation',async()=>{
  const {app,bodies,data}=await mountOverview((body,n,data)=>{
-  if(n===2)return new Response(JSON.stringify({error:'Version conflict',current:{id:body.input.id,version:9}}),{status:409});
-  data.candidates.find(c=>c.id===body.input.id).status='published';return new Response(JSON.stringify({id:body.input.id,video_id:V1,status:'published'}));});
+  data.candidates.find(c=>c.id==='ready1').status='published';return publishedReply(body,['ready2']);});
  try{
   assert.match(document.querySelector('.admin-overview h2').textContent,/2 場直播，7 首未發布/);
   await act(async()=>button('選取可發布的 2 首').click());
@@ -732,22 +763,51 @@ test('overview publishes the selected songs of a stream one by one after one con
   assert.equal(bodies.length,0,'nothing is written before confirmation');
   data.candidates.find(c=>c.id==='check').version=2;
   await accept();
-  assert.deepEqual(bodies.map(b=>[b.command,b.input.id,b.input.version]),[['candidate_publish','ready1',1],['candidate_publish','ready2',1]],'a song changed after selection is not sent');
-  assert.equal(new Set(bodies.map(b=>b.input.request_id)).size,2);
-  assert.match(document.querySelector('.overview-outcome').textContent,/已發布 1 首[\s\S]*2 首在你選取後已有變動/);
+  assert.deepEqual(bodies.map(b=>[b.command,b.input.items]),[['candidate_publish_batch',[{id:'ready1',version:1},{id:'ready2',version:1}]]],'a song changed after selection is not sent');
+  assert.match(document.querySelector('.overview-outcome').textContent,/已發布 1 首[\s\S]*2 首已有變動或無法發布，已略過：check、ready2/);
   assert.match(document.querySelector('.admin-overview h2').textContent,/6 首未發布/);
  }finally{await app.close();}
 });
 
-test('a timed-out bulk publish stops and retries only that song with its original request ID',async()=>{
- const {app,bodies}=await mountOverview((body,n)=>n===1?new Response(JSON.stringify({error:'upstream request timeout'}),{status:504}):new Response(JSON.stringify({id:body.input.id,video_id:V1,status:'published'})));
+test('bulk publishing sends 50 songs per write, at most 500 a round, and selects each new title once',async()=>{
+ const C='曲目與開始時間取自一則觀眾留言，未經確認',U='曲名或歌手尚未核准';
+ const {app,bodies,data}=await mountOverview((body,n,data)=>{for(const i of body.input.items)data.candidates.find(c=>c.id===i.id).status='published';return publishedReply(body);});
+ try{
+  const base=data.candidates.find(c=>c.id==='ready1');data.performances=[];
+  data.streams=[{...data.streams[0],duration:99999},{...data.streams[0],video_id:V2,duration:99999}];
+  data.candidates=[...Array.from({length:520},(_,i)=>({...base,id:`k${i}`,position:i+1,name:'公開曲',timestamp_seconds:i*100,reasons:[C]})),
+   ...['新曲','新曲','別の曲'].map((name,i)=>({...base,id:`n${i}`,video_id:V2,position:i+1,name,timestamp_seconds:i*100,reasons:[C,U]}))];
+  await act(async()=>button('重新讀取資料').click());
+  assert.match(document.querySelector('.overview-new summary').textContent,/2 種，共 3 首/);
+  await tick('選取所有「新曲」');
+  assert.match(document.querySelector('.overview-bar').textContent,/共 2 首/);
+  await act(async()=>button('檢查並發布').click());
+  assert.match(document.querySelector('dialog').textContent,/其中 2 首不在歌曲庫，發布時會加入/);
+  await accept();
+  assert.deepEqual(bodies.map(b=>b.input.items.map(i=>i.id)),[['n0','n1']]);
+  await act(async()=>button('選取可發布的 500 首').click());
+  assert.match(document.querySelector('.overview-bar').textContent,/共 500 首[\s\S]*每次最多發布 500 首/);
+  // A group cut short by the limit can still be cleared.
+  const group=()=>document.querySelector('input[aria-label="選取「歌枠」可發布的歌曲"]');
+  assert.equal(group().indeterminate,true);await act(async()=>group().click());assert.equal(document.querySelector('.overview-bar'),null);
+  await act(async()=>button('選取可發布的 500 首').click());
+  await act(async()=>button('檢查並發布').click());await accept();
+  assert.deepEqual(bodies.slice(1).map(b=>b.input.items.length),Array(10).fill(50));
+  assert.equal(new Set(bodies.map(b=>b.input.request_id)).size,11);
+  assert.match(document.querySelector('.overview-outcome').textContent,/已發布 500 首/);
+  assert.ok(button('選取可發布的 20 首'),'published songs do not use up the next round');
+ }finally{await app.close();}
+});
+
+test('a timed-out bulk publish stops and retries only that write with its original request ID',async()=>{
+ const {app,bodies}=await mountOverview((body,n)=>n===1?new Response(JSON.stringify({error:'upstream request timeout'}),{status:504}):publishedReply(body,['ready2']));
  try{
   await act(async()=>button('選取可發布的 2 首').click());await act(async()=>button('檢查並發布').click());await accept();
   assert.equal(bodies.length,1);
-  assert.match(document.querySelector('.overview-outcome').textContent,/已發布 0 首[\s\S]*在「ready1」停止/);
+  assert.match(document.querySelector('.overview-outcome').textContent,/已發布 0 首[\s\S]*從「ready1」開始的這一批停止/);
   await act(async()=>button('以同一識別碼重試').click());
   assert.deepEqual(bodies[1],bodies[0]);
-  assert.match(document.querySelector('.overview-outcome').textContent,/已發布 1 首/);assert.doesNotMatch(document.querySelector('.overview-outcome').textContent,/停止/);
+  assert.match(document.querySelector('.overview-outcome').textContent,/已發布 1 首[\s\S]*略過：ready2/);assert.doesNotMatch(document.querySelector('.overview-outcome').textContent,/停止/);
  }finally{await app.close();}
 });
 
@@ -843,5 +903,38 @@ test('saving one form never discards an unsaved draft in another',async()=>{
   assert.equal(draft.isConnected,true);assert.equal(draft.elements.namedItem('artist').value,'Draft');
   assert.equal(row('歌枠').getAttribute('aria-expanded'),'true');assert.ok(document.querySelector('.stream-details'),'the open stream keeps its complete rows');
   assert.match(document.getElementById('saved-result').textContent,/New stream/);
+ }finally{await app.close();}
+});
+
+test('a song whose tier got worse while the confirmation was open is skipped, not published',async()=>{
+ const C='曲目與開始時間取自一則觀眾留言，未經確認';
+ const {app,bodies,data}=await mountOverview();
+ try{
+  data.performances=[];data.aliases=[{id:'a',song_id:'s1',name:'別名',artist:'A'}];
+  data.candidates=['別名','公開曲'].map((name,i)=>({...data.candidates[0],id:`k${i}`,position:i+1,name,timestamp_seconds:(i+1)*100,reasons:[C]}));
+  await act(async()=>button('重新讀取資料').click());
+  await act(async()=>button('選取可發布的 2 首').click());await act(async()=>button('檢查並發布').click());
+  data.aliases=[];
+  await accept();
+  assert.deepEqual(bodies.map(b=>b.input.items.map(i=>i.id)),[['k1']]);
+  assert.match(document.querySelector('.overview-outcome').textContent,/已發布 1 首[\s\S]*略過：別名/);
+ }finally{await app.close();}
+});
+test('renaming a song to an existing one asks before merging and opens the remaining song',async()=>{
+ const data=dashboard('editor');data.songs=[{id:'old',name:'🎶Lemon',artist:'米津玄師',version:2},{id:'kept',name:'Lemon',artist:'米津玄師',version:1}];
+ const app=await mount({authenticated:true,allowed:true},'editor',data);
+ try {
+  await act(async()=>button('歌曲庫').click());
+  await act(async()=>[...document.querySelectorAll('.admin-row-open')].find(b=>b.textContent.startsWith('🎶Lemon')).click());
+  const posts=[];
+  globalThis.fetch=async(url,options)=>{if(options?.method==='POST'){posts.push(JSON.parse(options.body));data.songs=[{...data.songs[1],version:2}];return new Response(JSON.stringify(data.songs[0]));}return reply(url,data);};
+  const submit=async()=>{const form=button('儲存名稱（舊網址會保留導向）').closest('form');form.elements.namedItem('name').value='Lemon';await act(async()=>form.dispatchEvent(new window.Event('submit',{bubbles:true,cancelable:true})));};
+  const dialog=()=>document.querySelector('dialog');
+  await submit();assert.match(dialog().textContent,/合併到既有歌曲.*🎶Lemon \/ 米津玄師 → Lemon/s);
+  await act(async()=>[...dialog().querySelectorAll('button')].find(b=>b.textContent==='取消').click());
+  assert.equal(posts.length,0,'cancelling writes nothing');
+  await submit();await act(async()=>[...dialog().querySelectorAll('button')].find(b=>b.textContent!=='取消').click());
+  assert.deepEqual(posts.map(({command,input})=>[command,input.id,input.version,input.name,input.merge]),[['song_save','old',2,'Lemon','kept']]);
+  assert.equal(document.querySelector('.admin-row-open[aria-expanded="true"]').textContent,'Lemon米津玄師');
  }finally{await app.close();}
 });

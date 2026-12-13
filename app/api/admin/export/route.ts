@@ -1,3 +1,4 @@
+import { gzipSync } from 'node:zlib';
 import { requireMember } from '@/utils/archive/supabaseServer';
 import { apiError } from '@/utils/archive/api';
 export async function GET() {
@@ -12,6 +13,7 @@ export async function GET() {
       }
       data[table]=rows;
     }
-    return new Response(JSON.stringify(data,null,2),{headers:{'Content-Type':'application/json','Content-Disposition':'attachment; filename="culua-export.json"','Cache-Control':'private, no-store'}});
+    // Netlify refuses responses over 6 MB; browsers save the decompressed file.
+    return new Response(new Uint8Array(gzipSync(JSON.stringify(data,null,2))),{headers:{'Content-Type':'application/json','Content-Encoding':'gzip','Content-Disposition':'attachment; filename="culua-export.json"','Cache-Control':'private, no-store'}});
   }catch(error){return apiError(error);}
 }

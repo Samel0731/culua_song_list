@@ -283,6 +283,8 @@ export const adminCopy = {
   '請先修正並重新預覽 CSV':['CSV を修正して再度プレビューしてください','Correct the CSV and preview it again'],
   '無效操作，請更新頁面後重試':['操作を実行できません。ページを再読み込みしてください','Invalid operation. Reload the page and try again'],
   '資料過大':['データが大きすぎます。内容を減らしてください','Data is too large. Reduce its size'],
+  '合併到既有歌曲':['既存の曲に統合','Merge into the existing song'],
+  '已有相同曲名與歌手的歌曲，請重新讀取清單。':['同じ曲名とアーティストの曲があります。一覧を再読み込みしてください。','A song with this title and artist already exists. Reload the list.'],
   '請補上曲名與歌手':['曲名とアーティストを入力してください','Add the song title and artist'],
   '請補上標題與直播日期':['タイトルと配信日を入力してください','Add the title and stream date'],
   '資料不存在，請重新讀取。':['記録がありません。データを再読み込みしてください。','The record is missing. Reload the data.'],
@@ -307,6 +309,7 @@ export function localizeKnown(lang: Language, text: string) {
 const adminErrorAliases: Record<string, CopyKey> = {
   Forbidden:'此帳號沒有操作權限', 'Name and artist required':'請補上曲名與歌手', 'Song name required':'請補上曲名與歌手',
   'Title and date required':'請補上標題與直播日期', 'Performance already exists; edit it explicitly':'這首已發布。請在下方演唱紀錄修改公開內容。',
+  'Song already exists':'已有相同曲名與歌手的歌曲，請重新讀取清單。',
   'Alias missing':'資料不存在，請重新讀取。', 'Candidate missing':'此候選已不存在，舊修改不能重新建立資料。', 'Performance missing':'資料不存在，請重新讀取。', 'Record missing':'資料不存在，請重新讀取。',
   'Revision cannot be restored':'這筆修改無法還原。', 'Historical routes must be preserved':'擁有者與舊網址無法撤銷。', 'Owner is immutable':'擁有者與舊網址無法撤銷。',
   'Invalid song link':'請提供有效的歌曲連結', 'Invalid X post':'請提供有效的 X 貼文網址', 'Invalid email':'請輸入有效的 Google 信箱',

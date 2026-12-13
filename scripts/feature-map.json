@@ -1259,7 +1259,17 @@
           "text": "メルト"
         },
         {
-          "click": ".admin-overview button >> text=選取可發布的 2 首"
+          "click": ".admin-overview button >> text=選取可發布的 3 首"
+        },
+        {
+          "click": ".overview-new > summary"
+        },
+        {
+          "click": "input[aria-label='選取所有「新しい歌」']"
+        },
+        {
+          "expect": ".overview-bar",
+          "text": "共 4 首"
         },
         {
           "screenshot": "admin-overview-selected"
@@ -1275,11 +1285,11 @@
           "screenshot": "admin-overview-confirm"
         },
         {
-          "click": "dialog button >> text=發布 2 首"
+          "click": "dialog button >> text=發布 4 首"
         },
         {
           "expect": ".overview-outcome",
-          "text": "已發布 2 首"
+          "text": "已發布 4 首"
         },
         {
           "screenshot": "admin-overview-published"
@@ -1290,6 +1300,72 @@
         {
           "expect": ".overview-stream",
           "min": 3
+        }
+      ]
+    },
+    {
+      "id": "admin-song-merge",
+      "names": {
+        "zh": "合併重複歌曲",
+        "ja": "重複した曲の統合",
+        "en": "merge duplicate songs"
+      },
+      "steps": [
+        {
+          "goto": "/admin/demo"
+        },
+        {
+          "expect": "h1",
+          "state": "attached"
+        },
+        {
+          "click": "button >> text=歌曲庫"
+        },
+        {
+          "click": "button >> text=新增歌曲"
+        },
+        {
+          "fill": ".admin-row-body input[name=name]",
+          "value": "🎶深海少女"
+        },
+        {
+          "fill": ".admin-row-body input[name=artist]",
+          "value": "ゆうゆ"
+        },
+        {
+          "click": ".admin-row-body button >> text=儲存名稱"
+        },
+        {
+          "expect": ".admin-row-open[aria-expanded=true]",
+          "text": "🎶深海少女"
+        },
+        {
+          "fill": ".admin-row-body input[name=name]",
+          "value": "深海少女"
+        },
+        {
+          "click": ".admin-row-body button >> text=儲存名稱"
+        },
+        {
+          "expect": "dialog",
+          "text": "合併到既有歌曲"
+        },
+        {
+          "screenshot": "admin-song-merge-confirm"
+        },
+        {
+          "click": "dialog button >> text=確認"
+        },
+        {
+          "expect": "#saved-result",
+          "text": "深海少女"
+        },
+        {
+          "expect": ".admin-shell",
+          "text": "1 / 1"
+        },
+        {
+          "screenshot": "admin-song-merge"
         }
       ]
     }

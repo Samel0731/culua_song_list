@@ -6,8 +6,8 @@ import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import { createClient } from '@supabase/supabase-js';
 import { collectSetlist, needsBackfill, readVideos } from '../utils/archive/backfill.mjs';
-import { youtubeClient, isoDuration, BudgetExceeded, YouTubeError } from '../utils/archive/youtube.mjs';
-import { isSingingStream, streamDate, backfillPage } from '../utils/archive/worker.mjs';
+import { youtubeClient, isoDuration, BudgetExceeded } from '../utils/archive/youtube.mjs';
+import { isSingingStream, streamDate, backfillPage, refusesProject } from '../utils/archive/worker.mjs';
 import { talentById, minimumStreamSeconds } from '../utils/archive/talentRules.mjs';
 
 const env=name=>{const value=process.env[name];if(!value){console.error(`Missing ${name}`);process.exit(1);}return value;};
@@ -82,8 +82,7 @@ try {
   // Incomplete lists must not look like a finished run; the same command fills the gap.
   if(problems.length)process.exitCode=1;
 }catch(error){
-  // YouTube refused the whole project, not one video: stop at once instead of asking for the next stream.
-  if(!(error instanceof BudgetExceeded)&&!(error instanceof YouTubeError&&[403,429].includes(error.status)))throw error;
+  if(!(error instanceof BudgetExceeded)&&!refusesProject(error))throw error;
   stopped=error.message;process.exitCode=2;
 }finally{
   summary.units=yt.units;

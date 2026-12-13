@@ -1,12 +1,12 @@
 import 'server-only';
-import { unstable_cache } from 'next/cache';
 import { serviceClient } from './supabaseServer';
+import { compressedCache } from './compressedCache';
 import { readAll } from './readAll';
 import { projectStreams, songsFromStreams, streamsFromSongs, type PublicArchive } from './publicStreams';
 import { fetchArchiveSnapshot } from '@/utils/fetchSongsServer';
 import type { Stream, Performance, Song } from './types';
 
-const readRows = unstable_cache(async () => {
+const readRows = compressedCache(async () => {
   const db = serviceClient();
   const [streams, performances, songs] = await Promise.all([
     readAll<Pick<Stream, 'video_id' | 'title' | 'stream_date' | 'talent_id' | 'listed'>>((a, b) => db.from('archive_streams').select('video_id,title,stream_date,talent_id,listed').order('video_id').range(a, b)),
@@ -14,7 +14,7 @@ const readRows = unstable_cache(async () => {
     readAll<Pick<Song, 'id' | 'name' | 'artist'>>((a, b) => db.from('archive_songs').select('id,name,artist').order('id').range(a, b)),
   ]);
   return { streams, performances, songs, checkedAt: new Date().toISOString() };
-}, ['public-stream-source-rows-v4'], { revalidate: 300, tags: ['song-archive'] });
+}, 'public-stream-source-rows-v5');
 
 async function read(): Promise<PublicArchive> {
   if (process.env.ARCHIVE_DATA_SOURCE !== 'supabase') {

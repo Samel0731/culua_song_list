@@ -1,11 +1,11 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {parseSetlist,parseTimestamp,reconcileSetlists,videoIdFromUrl,validateImageUrl,validateXPost,imageMime,normalizeDate} from '../utils/archive/ingestion.mjs';
+import {parseSetlist,parseDescriptionSetlist,parseTimestamp,reconcileSetlists,videoIdFromUrl,validateImageUrl,validateXPost,imageMime,normalizeDate} from '../utils/archive/ingestion.mjs';
 import {parseSheet,groupSheetRows} from '../utils/archive/sheet.mjs';
 import {encryptBackup,decryptBackup} from '../utils/archive/backup.mjs';
 import {youtubeClient,YouTubeError,BudgetExceeded,isoDuration} from '../utils/archive/youtube.mjs';
-import {checkStreamVideo,isSingingStream,scanFailure,StreamProblem,streamDate,freshScanState,pageScanState,failureState,backfillPage} from '../utils/archive/worker.mjs';
+import {checkStreamVideo,isSingingStream,scanFailure,refusesProject,StreamProblem,streamDate,freshScanState,pageScanState,failureState,backfillPage} from '../utils/archive/worker.mjs';
 const fixtures=JSON.parse(await readFile(new URL('./fixtures/culua-comments.json',import.meta.url)));
 const catalogFor=comments=>parseSetlist(comments[0].text).map((s,i)=>({...s,id:`song-${i}`}));
 
@@ -140,4 +140,20 @@ test('each talent has its own singing-stream title rule; Shorts and premieres ar
   assert.equal(isSingingStream(video(culua,'【歌枠】新曲出ました｜Culua′s PlayList 31【CULUA】'),'culua'),true);
   assert.equal(isSingingStream(video(culua,'[ SINGING ] x'),'culua'),false);
   assert.equal(isSingingStream(video(culua,'【歌枠】'),'unknown'),false);
+});
+test('viewer decorations around a title or artist do not become part of the song',()=>{
+  const rows=text=>parseSetlist(text).map(s=>[s.name,s.artist]);
+  assert.deepEqual(rows('0:00:56 ~ 0:04:34 飛翔 / V.W.P\n01:43 ~ 04:50 いらないもの / なとり\n0:21:46 #03  カタオモイ / Aimer\n0:01:41 ├01🎶  クイーンオブハート / 奏音69\n0:32:17 🎶God knows... / 涼宮ハルヒ(平野綾)'),
+    [['飛翔','V.W.P'],['いらないもの','なとり'],['カタオモイ','Aimer'],['クイーンオブハート','奏音69'],['God knows...','涼宮ハルヒ(平野綾)']]);
+  assert.deepEqual(rows('1:17:46 ダーリンダンス / かいりきベア   ( 1:17:17 )\n0:08:53 ローリンガール / wowaka  ( →09:47 )'),[['ダーリンダンス','かいりきベア'],['ローリンガール','wowaka']]);
+  assert.deepEqual(rows('1:00 -ERROR / niki\n3:00 1/3の純情な感情 / SIAM SHADE\n4:00 #1 / X\n5:00 🎶 / Y'),
+    [['-ERROR','niki'],['1/3の純情な感情','SIAM SHADE'],['#1','X'],['🎶','Y']]);
+  assert.deepEqual(rows('2:00 #03 MC\n3:00 🎤 ED\n4:00 曲 / 歌手'),[['曲','歌手']],'a decorated talk line is still not a song');
+  assert.deepEqual(rows('0:15 4:00 A.M. / 大貫妙子'),[['4:00 A.M.','大貫妙子']]);
+  assert.deepEqual(parseDescriptionSetlist('0:15 01. 4:00 A.M. / 大貫妙子').map(s=>s.name),['4:00 A.M.'],'a title may start with a time');
+  assert.deepEqual(parseDescriptionSetlist('00:32:17 01. 🎶God knows...／涼宮ハルヒ').map(s=>s.name),['God knows...']);
+});
+test('a refused YouTube project stops the run; a refusal tied to one video does not',()=>{
+  for(const [reason,status] of [['quotaExceeded',403],['rateLimitExceeded',403],['rateLimitExceeded',429]])assert.equal(refusesProject(new YouTubeError(reason,reason,status)),true);
+  for(const error of [new YouTubeError('x','commentsDisabled',403),new YouTubeError('x','forbidden',403),new YouTubeError('x','backendError',503),new Error('fetch failed')])assert.equal(refusesProject(error),false);
 });

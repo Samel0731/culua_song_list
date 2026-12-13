@@ -51,6 +51,8 @@ async function runStep(page, step, memory, screenshots) {
     await page.locator(step.click).first().click({ timeout });
   } else if (step.select) {
     await page.locator(step.select).first().selectOption(step.value, { timeout });
+  } else if (step.fill) {
+    await page.locator(step.fill).first().fill(step.value, { timeout });
   } else if (step.setRange) {
     await page.locator(step.setRange).evaluate((element, value) => {
       if (!(element instanceof HTMLInputElement) || element.type !== 'range') throw new Error('setRange requires a range input');

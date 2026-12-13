@@ -19,6 +19,12 @@ export function parseTimestamp(value) {
   return parts.reduce((sum, part) => sum * 60 + part, 0);
 }
 
+// Viewers decorate titles with emoji, "1曲目:", numbers such as 001. #01 or ├01🎶 and an end time ("~ 0:04:34"), and artists
+// with an end time or a karaoke score like "| [84.122]".
+const prefix = /^(?:[\p{Extended_Pictographic}\uFE0F\u200D├└\s]+|\d+曲目\s*:\s*|[~〜-]\s*\d{1,3}:\d{2}(?::\d{2})?(?:-\s*|\s+)|\d{1,3}:\d{2}(?::\d{2}\s+|\s+(?=\d{1,3}\.\s))|\d{1,3}\.\s+|#\d{1,3}\s+|\d{1,3}(?=\p{Extended_Pictographic}))+/u;
+const suffix = /\s*\|?\s*\[\d[\d:.]*(?:\s[^\]]*)?\]\s*$|\s+\d{1,3}:\d{2}(?::\d{2})?$|\s*\(\s*→?\d{1,3}:\d{2}(?::\d{2})?\s*\)$/;
+const plainTitle = name => name.replace(prefix, '') || name;
+
 export function parseSetlist(text) {
   const songs = [];
   for (const raw of text.split(/\r?\n/)) {
@@ -28,13 +34,13 @@ export function parseSetlist(text) {
     const timestamp = parseTimestamp(match[1]);
     if (timestamp === null) continue;
     let body = line.replace(match[0], ' ').replace(/^[\s【】[\]()]+/, '').trim();
-    body = body.replace(/^\d{1,2}(?:\s*[.)、:-]\s*|\s+)/, '').trim();
-    if (/^(?:OP|ED|START|END|配信開始|配信終了|開始|終了|雑談|トーク|MC|待機|お知らせ|告知)(?:$|\s|[:：(（『「【])/i.test(body)) continue;
+    body = body.replace(/^(?!\d{1,3}:\d{2})\d{1,2}(?:\s*[.)、:-]\s*|\s+)/, '').trim();
+    if (/^(?:OP|ED|START|END|配信開始|配信終了|開始|終了|雑談|トーク|MC|待機|お知らせ|告知)(?:$|\s|[:：(（『「【])/i.test(plainTitle(body))) continue;
     // A spaced slash separates the artist, so titles such as 1/3の純情な感情 survive.
     const pieces = body.split(/\s\/\s/.test(body) ? /\s+\/\s+/ : /\s*\/\s*/);
     const name = pieces.shift()?.trim();
     if (!name) continue;
-    songs.push({ position: songs.length + 1, name, artist: pieces.join('/').trim(), timestamp_seconds: timestamp });
+    songs.push({ position: songs.length + 1, name: plainTitle(name), artist: pieces.join('/').trim().replace(suffix, ''), timestamp_seconds: timestamp });
   }
   return songs;
 }
@@ -56,7 +62,7 @@ export function parseDescriptionSetlist(text) {
     const part = text => text.replaceAll('\u0001', '/').trim();
     const name = part(separator ? body.slice(0, separator.index) : body), artist = separator ? part(body.slice(separator.index + separator[0].length)) : '';
     if (!name) continue;
-    songs.push({ position: songs.length + 1, number: Number(match[2]), name, artist, timestamp_seconds: timestamp });
+    songs.push({ position: songs.length + 1, number: Number(match[2]), name: plainTitle(name), artist, timestamp_seconds: timestamp });
   }
   return songs;
 }

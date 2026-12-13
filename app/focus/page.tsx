@@ -36,12 +36,15 @@ export default function FocusPage() {
   }, []);
 
   // 自動隱藏 UI 邏輯
-  const resetInteraction = useCallback(() => {
-    setShowUI(true);
+  const startHideTimer = useCallback(() => {
     if (hideTimerRef.current) clearTimeout(hideTimerRef.current);
     // 3秒無動作自動隱藏
     hideTimerRef.current = setTimeout(() => setShowUI(false), 3000);
   }, []);
+  const resetInteraction = useCallback(() => {
+    setShowUI(true);
+    startHideTimer();
+  }, [startHideTimer]);
 
   useEffect(() => {
     // 監聽滑鼠移動、點擊、觸控
@@ -52,7 +55,7 @@ export default function FocusPage() {
     window.addEventListener('focusin', resetInteraction);
     
     // 初始啟動計時器
-    resetInteraction();
+    startHideTimer();
 
     return () => {
       window.removeEventListener('mousemove', resetInteraction);
@@ -62,14 +65,16 @@ export default function FocusPage() {
       window.removeEventListener('focusin', resetInteraction);
       if (hideTimerRef.current) clearTimeout(hideTimerRef.current);
     };
-  }, [resetInteraction]);
+  }, [resetInteraction, startHideTimer]);
 
 
   // 時間更新 (每秒)
   useEffect(() => {
-    setTime(new Date());
-    const timer = setInterval(() => setTime(new Date()), 1000);
-    return () => clearInterval(timer);
+    let timer = setTimeout(function tick() {
+      setTime(new Date());
+      timer = setTimeout(tick, 1000);
+    });
+    return () => clearTimeout(timer);
   }, []);
 
   const playRandomSong = playRandom;

@@ -22,5 +22,5 @@ for(const path of ['/','/songs','/songs?view=streams','/api/archive/songs']) {
   }catch(error){problems.push(`${path}: ${error.message}`);}
 }
 // The pages read a separate snapshot and can fall back to old data on their own.
-if(distinct.page!==distinct.api)problems.push(`/songs shows ${distinct.page} songs, the API ${distinct.api}; check again in five minutes`);
+if(distinct.page!==distinct.api)problems.push(`/songs shows ${distinct.page} songs, the API ${distinct.api}; check again in an hour`);
 if(problems.length){console.error(problems.join('\n'));process.exitCode=1;}

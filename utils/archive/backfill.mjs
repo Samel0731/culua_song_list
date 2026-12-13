@@ -23,10 +23,6 @@ export async function readVideos(yt, ids) {
   return { videos, missing };
 }
 
-// Viewers decorate rows with emoji, "1曲目:", a second timestamp, numbers such as 001. an end time, and karaoke scores like "| [84.122]".
-const prefix = /^(?:[\p{Extended_Pictographic}\uFE0F\u200D\s]+|\d+曲目\s*:\s*|\d{1,3}:\d{2}(?::\d{2})?\s+|\d{1,3}\.\s+)+/u;
-const suffix = /\s*\|?\s*\[\d[\d:.]*(?:\s[^\]]*)?\]\s*$|\s+\d{1,3}:\d{2}(?::\d{2})?$/;
-
 /**
  * The songs of the fullest single comment. Lists by different viewers are never merged: their rows do not line up.
  * Viewers also time-stamp talk, so in a list that names artists, lines without one are not songs.
@@ -36,7 +32,6 @@ export function bestCommentSetlist(texts) {
     const rows = parseSetlist(text), named = rows.filter(row => row.artist);
     const seen = new Set();
     return (named.length ? named : rows)
-      .map(row => ({ ...row, name: row.name.replace(prefix, '') || row.name, artist: row.artist.replace(suffix, '') }))
       .sort((a, b) => a.timestamp_seconds - b.timestamp_seconds)
       .filter(row => !seen.has(row.timestamp_seconds) && seen.add(row.timestamp_seconds));
   }).filter(list => list.length >= 2);

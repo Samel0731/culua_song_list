@@ -36,7 +36,7 @@ const en: Copy = {
 };
 export const experienceCopy: Record<Language, Copy> = { zh, ja, en };
 export const issueLabels = {
-  zh: { name:'缺少曲名', artist:'缺少歌手', time:'缺少或無效時間', duration:'缺少影片長度', range:'時間超出影片範圍', position:'演唱順序已被使用', review:'等待人工審核', conflict:'審核內容有衝突', scan:'留言掃描需要處理', legacy:'舊資料尚未對應', empty:'尚無公開歌單' },
-  ja: { name:'曲名が未入力', artist:'アーティストが未入力', time:'時間が未入力または無効', duration:'動画の長さが未入力', range:'時間が動画の範囲外', position:'歌唱順が使用済み', review:'人による確認待ち', conflict:'確認内容に矛盾あり', scan:'コメント取得の確認が必要', legacy:'過去のデータが未対応', empty:'公開セットリストなし' },
-  en: { name:'Missing song name', artist:'Missing artist', time:'Missing or invalid time', duration:'Missing video duration', range:'Time outside video', position:'Setlist position already used', review:'Awaiting human review', conflict:'Conflicting review information', scan:'Comment scan needs attention', legacy:'Unresolved legacy data', empty:'No public setlist' },
+  zh: { name:'缺少曲名', artist:'缺少歌手', time:'缺少或無效時間', duration:'缺少影片長度', range:'時間超出影片範圍', position:'演唱順序已被使用', review:'等待人工審核', conflict:'審核內容有衝突', scan:'留言掃描需要處理', legacy:'舊資料尚未對應', empty:'尚無公開歌單', gap:'時間與前後首或片尾太近，或順序不合', match:'歌曲庫有寫法相近的歌' },
+  ja: { name:'曲名が未入力', artist:'アーティストが未入力', time:'時間が未入力または無効', duration:'動画の長さが未入力', range:'時間が動画の範囲外', position:'歌唱順が使用済み', review:'人による確認待ち', conflict:'確認内容に矛盾あり', scan:'コメント取得の確認が必要', legacy:'過去のデータが未対応', empty:'公開セットリストなし', gap:'前後の曲や動画の終わりに近すぎるか、順番が合いません', match:'曲一覧に表記の近い曲があります' },
+  en: { name:'Missing song name', artist:'Missing artist', time:'Missing or invalid time', duration:'Missing video duration', range:'Time outside video', position:'Setlist position already used', review:'Awaiting human review', conflict:'Conflicting review information', scan:'Comment scan needs attention', legacy:'Unresolved legacy data', empty:'No public setlist', gap:'Too close to the next song or the end, or out of order', match:'The catalog has a similarly written song' },
 } as const;

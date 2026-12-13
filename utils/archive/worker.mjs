@@ -1,5 +1,5 @@
 import { talentById, minimumStreamSeconds } from './talentRules.mjs';
-import { isoDuration } from './youtube.mjs';
+import { isoDuration, YouTubeError } from './youtube.mjs';
 import { parseSetlist } from './ingestion.mjs';
 
 /** Evidence rows for the comments on one commentThreads page that carry a setlist. */
@@ -46,6 +46,9 @@ export function scanFailure(error) {
   }
   return { status: 'error', retry: null, fails: true, warn: false };
 }
+
+/** YouTube refused the whole project (quota or rate limit), not one video: every further request would fail the same way. */
+export const refusesProject = error => error instanceof YouTubeError && [403, 429].includes(error.status) && !permanentReasons.has(error.reason);
 
 /** Taiwan-time `YYYY-MM-DD` of an instant; the daily worker and the backfill both date streams by it. */
 export const streamDate = value => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(value));

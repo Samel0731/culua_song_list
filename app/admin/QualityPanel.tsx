@@ -5,7 +5,7 @@ import { experienceCopy } from '@/utils/archive/experienceCopy';
 import { inspectQuality, keepDrafts, unpackQuality, type DuplicateCandidate, type QualityData, type WorkspaceReport } from '@/utils/archive/quality';
 import { boundedFetch } from '@/utils/archive/adminRequest.mjs';
 
-export type BatchOutcome = { command: 'candidate_reject' | 'candidate_publish'; purpose?: 'non-song'; done: number; skipped: string[]; stopped: { id: string; version: number; name: string } | null };
+export type BatchOutcome = { command: 'candidate_reject' | 'candidate_publish_batch'; purpose?: 'non-song'; done: number; skipped: string[]; stopped: { id: string; version: number; name: string } | null };
 export type ReportState = { report: WorkspaceReport | null; loading: boolean; failed: boolean };
 const batchCopy = {
   zh: { title: '重複候選', found: (n: number) => `${n} 筆待審歌曲和已公開的重複，可以一次排除。`, intro: '同一場、同一順序已有同名的公開演唱。排除會保留歷史，前台不變。', none: '重複候選已清完。', preview: '預覽重複候選', hide: '收起預覽', candidate: '待審候選', existing: '已公開演唱', reject: (n: number) => `排除這 ${n} 筆候選`, done: (n: number) => `已排除 ${n} 筆。`, skipped: (n: number) => `${n} 筆在預覽後已有變動，已略過：`, stopped: (name: string) => `在「${name}」停止，之後的候選未送出。請先處理上方的訊息，再重新讀取資料後繼續。` },
