@@ -80,7 +80,9 @@ export function parseRelease(html: string, sourceUrl: string): OfficialWork | nu
   const releaseDate = dateFromText(text.match(/(?:配信開始日|デジタル配信|リリース日)[\s\S]{0,70}/)?.[0] || '');
   const stream = article.find('a').toArray().map(el => safeUrl($(el).attr('href') || '', ['linkco.re'])).find(Boolean);
   const streamingUrl = stream ? `https://linkco.re${new URL(stream).pathname}` : undefined;
-  const videos = article.find('iframe').toArray().flatMap(el => {
+  // One official page wraps its embed in a second, unclosed <iframe>, whose content HTML parsers read as plain text.
+  const frames = article.find('iframe').toArray().flatMap(el => $(el).attr('src') ? [el] : cheerio.load($(el).text())('iframe').toArray());
+  const videos = frames.flatMap(el => {
     const url = safeUrl($(el).attr('src') || '', ['www.youtube.com', 'youtube.com', 'www.youtube-nocookie.com']);
     const id = url && new URL(url).pathname.match(/^\/embed\/([\w-]{11})/)?.[1];
     const frame = clean($(el).attr('title') || '');
