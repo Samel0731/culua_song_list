@@ -1,5 +1,6 @@
 'use client';
 
+import { songKey } from '@/utils/songIdentity';
 import React, { createContext, useContext, useState, useCallback, useRef, useSyncExternalStore } from 'react';
 import { GroupedSong, SongVersion } from '@/utils/dataProcessor';
 import { createSongLibrary, type SongLibrary } from '@/utils/songLibrary';
@@ -123,8 +124,8 @@ export function PlayerProvider({ children, initialSongs, initialOriginals = [] }
     const { songs } = library.get();
     step(songs.length ? songs : initialOriginals);
   }, [originalActive, initialOriginals, currentSong, library]);
-  // Match by name, or by video for an official work: the stage and archive refreshes hand the player new song objects.
-  const isCurrent = useCallback((song: GroupedSong) => currentSong !== null && (song === currentSong || song.songName === currentSong.songName
+  // Match by title and artist, or by video for an official work: the stage and archive refreshes hand the player new song objects.
+  const isCurrent = useCallback((song: GroupedSong) => currentSong !== null && (song === currentSong || songKey(song) === songKey(currentSong)
     || (originalActive && song.versions.some(v => v.streamUrl === currentVersion?.streamUrl))), [currentSong, currentVersion, originalActive]);
   const playRandom = useCallback(() => {
     void withQueue(queue => {

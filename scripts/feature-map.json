@@ -215,6 +215,10 @@
           "min": 3
         },
         {
+          "expect": ".lane-guide",
+          "min": 3
+        },
+        {
           "screenshot": "songs-stats"
         },
         {
@@ -298,6 +302,10 @@
           "expect": "section.stream-setlists .stream-rows > li"
         },
         {
+          "expect": ".stream-marks i",
+          "state": "attached"
+        },
+        {
           "expect": ".stream-strip button",
           "state": "attached"
         },
@@ -320,6 +328,30 @@
         {
           "screenshot": "streams-view"
         }
+      ]
+    },
+    {
+      "id": "song-artists",
+      "names": {
+        "zh": "同名歌曲依原唱分頁",
+        "ja": "同名曲の選択",
+        "en": "Choose an original artist"
+      },
+      "steps": [
+        { "goto": "/songs/限りなく灰色へ" },
+        { "expect": ".song-detail .works-description", "text": "すりぃ" },
+        { "goto": "/songs/月光" },
+        { "expect": ".song-version-grid a[href*='artist=']", "min": 2 },
+        { "screenshot": "song-artists" },
+        { "click": ".song-version-grid a:has-text('鬼束ちひろ')" },
+        { "expect": ".song-detail .works-description", "text": "鬼束ちひろ" },
+        { "expect": ".song-version-grid article button", "min": 1 },
+        { "screenshot": "song-selected" },
+        { "goto": "/songs/月光?artist=corrected-since" },
+        { "expect": ".song-version-grid a[href*='artist=']", "min": 2 },
+        { "goto": "/songs/夢追い人?artist=corrected-since" },
+        { "expect": "main.song-detail h1", "text": "夢追い人" },
+        { "screenshot": "song-corrected-artist" }
       ]
     },
     {

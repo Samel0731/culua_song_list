@@ -71,11 +71,10 @@ const getDistributor = unstable_cache(async () => {
   const works = await mapLimited(list, async w => parseLinkCore(await read(`${w.sourceUrl}?lang=ja`), w));
   return { works, updatedAt: new Date().toISOString() };
 }, ['culua-distributor-v2'], { revalidate: 1800 });
-let lastVideos: ReturnType<typeof parseOfficialVideos> = [];
 const getVideos = unstable_cache(async () => {
-  try {const xml=await read(VIDEOS);lastVideos=parseOfficialVideos(xml);return {videos:lastVideos,updatedAt:new Date().toISOString(),error:null};}
-  catch(error){return {videos:lastVideos,updatedAt:null,error:error instanceof Error?error.message:'fetch failed'};}
-}, ['culua-official-videos-v3'], {revalidate:1800});
+  const videos = parseOfficialVideos(await read(VIDEOS));
+  return { videos, updatedAt: new Date().toISOString() };
+}, ['culua-official-videos-v4'], {revalidate:1800});
 const getCuration = unstable_cache(async (url: string, kind: 'fanart' | 'works') => {
   const allowed = safeUrl(url, ['docs.google.com']);
   if (!allowed || !new URL(allowed).pathname.startsWith('/spreadsheets/d/e/')) throw new Error('Use a published Google Sheets CSV URL');

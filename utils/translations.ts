@@ -7,40 +7,14 @@ export interface Translation {
   no_results: string;
   search_approximate: string;
   nav_home: string;
-  nav_songs: string;
-  nav_recommend: string;
-  nav_stats: string;
-  nav_social: string;
-  on_air: string;
-  new_tag: string;
-  sort_name: string;
-  sort_count: string;
 
   // 首頁區塊 (Home Sections)
-  section_most_performed: string;
-  section_discover: string;
-  section_twitter: string;
   card_versions: string;
   
   // 首頁底部 CTA
-  cta_title: string;
-  cta_desc_prefix: string;
-  cta_desc_suffix: string;
-  cta_btn: string;
 
   // Hero Section (首頁推薦區)
-  hero_welcome_title: string;
-  hero_welcome_desc: string;
-  hero_card_latest_title: string;
-  hero_card_latest_desc: string;
-  hero_card_classic_title: string;
-  hero_card_classic_desc: string;
-  hero_card_gap_title: string;
-  hero_card_gap_desc: string;
   hero_play_now: string;
-  hero_surprise_title: string;
-  hero_surprise_desc: string;
-  hero_surprise_btn: string;
 
   // Right Panel (播放器)
   mode_version_loop: string;
@@ -49,12 +23,9 @@ export interface Translation {
   original_link: string;
   versions: string;
   select_song_prompt: string;
-  tag_latest: string;
-  stream_archive: string;
   
   // 專注模式 (Focus Mode)
   focus_mode_btn: string;
-  focus_mode_desc: string;
   focus_exit: string;
   focus_next: string;
   focus_time_format: string;
@@ -99,44 +70,15 @@ export const translations: Record<Language, Translation> = {
     no_results: "沒有找到相關歌曲",
     search_approximate: "沒有完全符合的歌曲，以下是拼法相近的結果。",
     nav_home: "首頁",
-    nav_songs: "所有歌曲",
-    nav_recommend: "推薦",
-    nav_stats: "數據洞察",
-    nav_social: "社群動態",
-    on_air: "直播中",
-    new_tag: "最新",
-    sort_name: "依歌名",
-    sort_count: "依次數",
-    section_most_performed: "演唱最多",
-    section_discover: "隨機探索",
-    section_twitter: "X 最新動態",
     card_versions: "個版本",
-    cta_title: "想要找特定的歌？",
-    cta_desc_prefix: "搜尋完整的",
-    cta_desc_suffix: "首歌庫。",
-    cta_btn: "瀏覽完整歌單",
-    hero_welcome_title: "歡迎來到 <span class='text-blue-400'>CULUA</span><br/>非官方歌回資料庫",
-    hero_welcome_desc: "這裡整理了 VSinger CULUA 歷年的歌回錄影與翻唱作品。請從左側選單開始探索，或試試下方的推薦歌單。",
-    hero_card_latest_title: "最新原創",
-    hero_card_latest_desc: "收聽 CULUA 最新發布的原創曲目。",
-    hero_card_classic_title: "必聽經典",
-    hero_card_classic_desc: "剛認識 CULUA？先從這首開始。",
-    hero_card_gap_title: "反差風格",
-    hero_card_gap_desc: "感受帥氣與可愛的強烈反差。",
     hero_play_now: "立即播放",
-    hero_surprise_title: "不知道聽什麼？",
-    hero_surprise_desc: "讓系統為你隨機挑選一首好歌。",
-    hero_surprise_btn: "隨機播放",
     mode_version_loop: "換直播",
     mode_shuffle: "隨機",
     mode_list_loop: "換歌",
     original_link: "原片連結",
     versions: "版本紀錄",
     select_song_prompt: "請選擇一首歌開始播放",
-    tag_latest: "最新",
-    stream_archive: "直播存檔",
     focus_mode_btn: "開啟專注模式",
-    focus_mode_desc: "歌回音樂 • 指定演唱時間 • 循環播放",
     focus_exit: "退出專注",
     focus_next: "切歌",
     focus_time_format: "zh-TW",
@@ -170,44 +112,15 @@ export const translations: Record<Language, Translation> = {
     no_results: "該当する曲が見つかりません",
     search_approximate: "完全に一致する曲がないため、表記が近い曲を表示しています。",
     nav_home: "ホーム",
-    nav_songs: "全曲リスト",
-    nav_recommend: "おすすめ",
-    nav_stats: "統計",
-    nav_social: "SNS",
-    on_air: "配信中",
-    new_tag: "最新",
-    sort_name: "曲名順",
-    sort_count: "回数順",
-    section_most_performed: "歌唱回数の多い曲",
-    section_discover: "ディスカバリー",
-    section_twitter: "X 最新ポスト",
     card_versions: "バージョン",
-    cta_title: "特定の曲をお探しですか？",
-    cta_desc_prefix: "全",
-    cta_desc_suffix: "曲のアーカイブから検索。",
-    cta_btn: "全曲リストを見る",
-    hero_welcome_title: "<span class='text-blue-400'>CULUA</span><br/>非公式歌枠データベースへようこそ",
-    hero_welcome_desc: "VSinger CULUAの歴代の歌枠アーカイブとカバー曲をまとめました。左のメニューから探索するか、下のプレイリストをお試しください。",
-    hero_card_latest_title: "最新オリジナル",
-    hero_card_latest_desc: "CULUAの最新オリジナル曲を聴く。",
-    hero_card_classic_title: "定番の名曲",
-    hero_card_classic_desc: "CULUAを知るならまずはこの曲から。",
-    hero_card_gap_title: "ギャップの魅力", 
-    hero_card_gap_desc: "かっこよさと可愛さのギャップを感じる。",
     hero_play_now: "今すぐ再生",
-    hero_surprise_title: "何を聴くか迷っていますか？",
-    hero_surprise_desc: "システムがランダムに1曲選びます。",
-    hero_surprise_btn: "おまかせ再生",
     mode_version_loop: "同じ曲の別配信",
     mode_shuffle: "シャッフル",
     mode_list_loop: "次の曲",
     original_link: "元の動画",
     versions: "バージョン履歴",
     select_song_prompt: "曲を選択して再生を開始",
-    tag_latest: "最新",
-    stream_archive: "配信アーカイブ",
     focus_mode_btn: "作業用BGMモード",
-    focus_mode_desc: "歌枠アーカイブ • 歌唱位置から再生 • ループ",
     focus_exit: "終了",
     focus_next: "次へ",
     focus_time_format: "ja-JP",
@@ -241,44 +154,15 @@ export const translations: Record<Language, Translation> = {
     no_results: "No songs found",
     search_approximate: "No exact match. Showing songs with similar spelling.",
     nav_home: "Home",
-    nav_songs: "All Songs",
-    nav_recommend: "Recommended",
-    nav_stats: "Stats",
-    nav_social: "Social",
-    on_air: "ON AIR",
-    new_tag: "New",
-    sort_name: "By Name",
-    sort_count: "By Count",
-    section_most_performed: "Most Performed",
-    section_discover: "Discover",
-    section_twitter: "Latest X Posts",
     card_versions: "versions",
-    cta_title: "Looking for something specific?",
-    cta_desc_prefix: "Search through the complete archive of",
-    cta_desc_suffix: "songs.",
-    cta_btn: "Browse Full Library",
-    hero_welcome_title: "Welcome to <span class='text-blue-400'>CULUA</span><br/>Unofficial Song Database",
-    hero_welcome_desc: "An archive of VSinger CULUA's karaoke streams and covers. Select a song from the menu or try the recommendations below.",
-    hero_card_latest_title: "Latest Original",
-    hero_card_latest_desc: "Listen to CULUA's latest original song.",
-    hero_card_classic_title: "Classic Hits",
-    hero_card_classic_desc: "New to CULUA? Start with this one.",
-    hero_card_gap_title: "Gap Appeal", 
-    hero_card_gap_desc: "Feel the gap between cool and cute.",
     hero_play_now: "Play Now",
-    hero_surprise_title: "Don't know what to listen to?",
-    hero_surprise_desc: "Let the system pick a random song for you.",
-    hero_surprise_btn: "Surprise Me",
     mode_version_loop: "Next Version",
     mode_shuffle: "Shuffle",
     mode_list_loop: "Next Song",
     original_link: "Original Video",
     versions: "Versions",
     select_song_prompt: "Select a song to start playback",
-    tag_latest: "LATEST",
-    stream_archive: "Stream Archive",
     focus_mode_btn: "Start Focus Mode",
-    focus_mode_desc: "Archived music • Timestamped playback • Loop",
     focus_exit: "Exit Focus",
     focus_next: "Next Song",
     focus_time_format: "en-US",

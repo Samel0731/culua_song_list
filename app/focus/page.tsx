@@ -9,7 +9,7 @@ import Link from 'next/link';
 
 export default function FocusPage() {
   const { t } = useLanguage();
-  const { currentSong, playRandom } = usePlayer();
+  const { currentSong, currentVersion, playRandom } = usePlayer();
   const { songs: allSongs, loaded } = useSongs();
   const [time, setTime] = useState<Date | null>(null);
   
@@ -116,7 +116,7 @@ export default function FocusPage() {
                 {currentSong.songName}
               </h1>
               <p className="text-lg md:text-xl text-blue-300 mt-3">
-                {currentSong.artist}
+                {currentVersion?.artist || currentSong.artist}
               </p>
             </div>
           ) : !loaded ? <SongsStatus/> : (

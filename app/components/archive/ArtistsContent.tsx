@@ -1,4 +1,5 @@
 'use client';
+import { songKey } from '@/utils/songIdentity';
 
 import { useState } from 'react';
 import { useLanguage } from '@/context/LanguageContext';
@@ -49,7 +50,7 @@ export default function ArtistsPage({ talent = 'all' }: { talent?: string }) {
       {!rows.length && <p className="hub-empty">{fill(c.noArtist, { q: query })}</p>}
       <ul>{rows.slice(0, visible).map(row => <li key={row.name}>
         <button className="artist-row" aria-expanded={open === row.name} aria-label={[row.name, ...names.map((name, i) => fill(c.sang, { name, n: row.counts[i] }))].join(' / ')} onClick={() => setOpen(open === row.name ? null : row.name)}><strong lang="ja">{row.name}</strong>{names.map((name, i) => <span key={name} data-talent={name} className={row.counts[i] ? undefined : 'none'}><b>{row.counts[i]}</b>{row.counts[i] > 0 && <i style={{ width: `calc((100% - 40px) * ${row.counts[i] / most})` }}/>}</span>)}</button>
-        {open === row.name && <ul className="artist-songs">{[...row.songs].sort((x, y) => singersOf(y).length - singersOf(x).length || y.versions.length - x.versions.length).map(song => <li key={song.songName}><strong lang="ja">{song.songName}</strong>{names.map(name => { const n = timesSung(song, name); return <div key={name}>{n > 0 && <PlayVersion song={song} talent={name}>{fill(b.times, { n })}<small>{latestBy(song, name).date}</small></PlayVersion>}</div>; })}</li>)}</ul>}
+        {open === row.name && <ul className="artist-songs">{[...row.songs].sort((x, y) => singersOf(y).length - singersOf(x).length || y.versions.length - x.versions.length).map(song => <li key={songKey(song)}><strong lang="ja">{song.songName}</strong>{names.map(name => { const n = timesSung(song, name); return <div key={name}>{n > 0 && <PlayVersion song={song} talent={name}>{fill(b.times, { n })}<small>{latestBy(song, name).date}</small></PlayVersion>}</div>; })}</li>)}</ul>}
       </li>)}</ul>
       {rows.length > visible && <button className="stage-button more-button" onClick={() => setVisible(n => n + pageSize)}>{fill(c.more, { n: Math.min(pageSize, rows.length - visible) })}</button>}
     </div>

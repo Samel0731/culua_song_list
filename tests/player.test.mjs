@@ -22,11 +22,14 @@ function loadSource(relative) {
   cache.set(file, sourceModule);
   const code = ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true } }).outputText;
   const localRequire = name => {
+    if (name === 'next/link') return { __esModule: true, default: ({ href, children, ...props }) => React.createElement('a', { href, ...props }, children) };
     if (name.startsWith('@/')) {
       const base = name.slice(2);
       const ext = fs.existsSync(path.resolve(__dirname, '..', `${base}.tsx`)) ? '.tsx' : '.ts';
       return loadSource(base + ext);
     }
+    const sibling = ['.tsx', '.ts'].map(ext => path.resolve(path.dirname(file), name + ext)).find(fs.existsSync);
+    if (name.startsWith('./') && sibling) return loadSource(path.relative(path.resolve(__dirname, '..'), sibling));
     return nativeRequire(name);
   };
   vm.runInThisContext(`(function(require,module,exports){${code}\n})`, { filename: file })(localRequire, sourceModule, sourceModule.exports);
@@ -121,6 +124,20 @@ async function provider(songs, originals = featuredWorks) {
   await act(async () => root.render(React.createElement(PlayerProvider, { initialSongs: songs, initialOriginals: originals }, React.createElement(Probe))));
   return { get state() { return state; }, async call(name, ...args) { await act(async () => state[name](...args)); } };
 }
+
+test('the player, share card and focus page show the selected version artist with a song fallback', async () => {
+  const [RightPanel, FocusPage] = ['app/components/RightPanel.tsx', 'app/focus/page.tsx'].map(file => loadSource(file).default);
+  const song = { ...track('Shared title', [{ ...version(12), artist: 'Artist B' }, version(30)]), artist: 'Artist A / Artist B' };
+  let player;
+  function Probe() { player = usePlayer(); return null; }
+  await act(async () => root.render(React.createElement(LanguageProvider, null, React.createElement(PlayerProvider, { initialSongs: [] }, React.createElement(Probe), React.createElement(RightPanel), React.createElement(FocusPage)))));
+  await act(async () => player.playSong(song, song.versions[0]));
+  await act(async () => document.querySelector('.player-extra button').click());
+  const labels = () => ['.player-track small', '.player-details-title p', '[role="dialog"] h2 + p', '.hero-beams + div h1 + p'].map(selector => document.querySelector(selector)?.textContent);
+  assert.deepEqual(labels(), ['Artist B', 'Artist B · 2026/01/01', 'Artist B', 'Artist B']);
+  await act(async () => player.playSong(song, song.versions[1]));
+  assert.deepEqual(labels(), ['Artist A / Artist B', 'Artist A / Artist B · 2026/01/01', 'Artist A / Artist B', 'Artist A / Artist B']);
+});
 
 test('refreshing archive data preserves active playback and uses the refreshed queue', async () => {
   const a=track('A',[version(90)]);
@@ -353,6 +370,20 @@ test('iframe stays mounted across rerenders; timestamp changes and repeated requ
   assert.equal(statuses.at(-1), 'error');
   await act(async () => root.unmount());
   assert.equal(calls.at(-1)[0], 'destroy');
+});
+
+test('reopening the player loads the YouTube script again after it failed', async () => {
+  const statuses = [], scripts = () => [...document.querySelectorAll('script[src="https://www.youtube.com/iframe_api"]')];
+  const props = { url: 'https://youtu.be/Hx1KAdapT1M', startTime: 10, playbackRequest: 1, isPlaying: true, onEnd: () => {}, onPlayingChange: () => {}, onStatus: value => statuses.push(value) };
+  const open = () => act(async () => root.render(React.createElement(YouTubePlayer, props)));
+  await open();
+  const [failed] = scripts();
+  await act(async () => failed.dispatchEvent(new window.Event('error')));
+  assert.deepEqual(statuses, ['error']);
+  await act(async () => root.render(null));
+  await open();
+  assert.equal(scripts().length, 1);
+  assert.notEqual(scripts()[0], failed);
 });
 
 test('video URL formats reject unrelated hosts and support live, shorts, watch and embed', () => {

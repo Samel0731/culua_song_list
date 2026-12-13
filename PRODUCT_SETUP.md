@@ -101,7 +101,7 @@
 worker 只掃描 `archive_talents` 中已開始收錄的歌手頻道；CULUA 保留既有的啟用時間與匯入的歷史資料，NEUN、MEDA 預設尚未收錄。歌枠判斷依 `utils/archive/talentRules.mjs`：CULUA、MEDA 標題含「歌枠」，NEUN 標題含 `SINGING`、「歌枠」或 `karaoke`（不分大小寫；涵蓋 2024–2026 年的各種舊標題），且須為已結束直播、片長至少 20 分鐘（排除 Shorts 與首播翻唱）。
 
 1. `20261202000000_archive_talents.sql` 已於 2026-12-03 由 owner 套用到正式專案並記入遠端歷史（見下方同日紀錄）；它必須在部署依賴它的程式之前套用。
-2. 部署包含本變更的版本後（前台已能依藝人顯示），由 owner 在「設定 → 收錄對象」按「從現在開始收錄」。只收這之後的新歌枠，不補收過去直播；前台以收錄開始日說明範圍。目前不能停用，需停用時再新增 migration。
+2. 部署包含本變更的版本後（前台已能依藝人顯示），由 owner 在「設定 → 收錄對象」按「從現在開始收錄」。只收這之後的新歌枠，不補收過去直播；前台以已公開歌單的最早與最新日期說明範圍。目前不能停用，需停用時再新增 migration。
 3. 隔天 `gh run list --workflow archive-sync.yml` 確認成功，工作 details 的 `discoveredBy` 顯示各歌手發現數。候選照常人工審核；MEDA 約每天 1–2 場，審核量會增加。
 
 #### 補抓過去直播（NEUN、MEDA）
@@ -121,7 +121,7 @@ worker 只掃描 `archive_talents` 中已開始收錄的歌手頻道；CULUA 保
 #### 歌單在需要時才載入（2026-12-13 已上線）
 
 - `app/layout.tsx` 不再帶歌單。歌曲、場次、統計、原唱歌手與專注頁，或播放器需要上一首／下一首時，才從 `/api/archive/songs` 載入一次，由 `utils/songLibrary.ts` 保存並共用；超過 300 秒後再進入這些頁面會更新一次，更新失敗保留原清單。第一次載入失敗會顯示三語訊息與重試，播放器保留目前歌曲，重試後完成剛才的切歌。官方 MV 的佇列與單曲版本循環不需要歌單。
-- 每場的標題、日期、影片 ID 與歌手只送一次，歌曲只記場次索引與秒數（`utils/archive/packedSongs.ts`）；自訂連結與不同的原唱歌手另外保留。`/api/archive/streams` 只剩 `?video=` 查單場。發布時仍開著的舊分頁若進入「場次」會看到讀取失敗，重新載入頁面即可，播放不中斷。
+- 每場的標題、日期、影片 ID 與歌手只送一次，歌曲只記場次索引與秒數（`utils/archive/packedSongs.ts`）；自訂連結與不同的原唱歌手另外保留。`/api/archive/streams` 只剩 `?video=` 查單場（下次發布後移除，單場歌單改由同一份資料產生）。發布時仍開著的舊分頁若進入「場次」會看到讀取失敗，重新載入頁面即可，播放不中斷。
 - `/songs` 的伺服器輸出保留歌曲索引、前 20 首與結構化資料。`/songs/[name]` 與 sitemap 不變。
 - `/api/admin/quality` 改用陣列格式（`packQuality`／`unpackQuality`），不含逐筆問題清單；數量、重複候選與所有待審歌曲完整保留，回應不完整時後台顯示讀取失敗，不會顯示為零。
 
@@ -163,7 +163,7 @@ py -3.11 -m venv .venv-analysis
 .venv-analysis\Scripts\python -c "import torch;print(torch.cuda.is_available())"
 ```
 
-`.env.local` 另加 `ARCHIVE_SITE_URL`（正式網址）供校準讀取公開歌單。`requirements.txt` 的版本為 2026-12-05 當日最新版（torch 取 cu124 索引）。yt-dlp 讀取 YouTube 需要 JavaScript runtime；`analyze.py` 使用專案已要求的 Node.js 22+，不需安裝 Deno。ffmpeg 安裝後需開新的終端機才會在 PATH 上。第一次執行會下載 PANNs 模型（約 330 MB，`~/panns_data`）與 Whisper large-v3（約 3 GB，`~/.cache/huggingface`）；Windows 未開開發人員模式時 Hugging Face 會警告無法使用 symlink，不影響執行。
+校準由資料庫讀取已公開的歌單。`requirements.txt` 的版本為 2026-12-05 當日最新版（torch 取 cu124 索引）。yt-dlp 讀取 YouTube 需要 JavaScript runtime；`analyze.py` 使用專案已要求的 Node.js 22+，不需安裝 Deno。ffmpeg 安裝後需開新的終端機才會在 PATH 上。第一次執行會下載 PANNs 模型（約 330 MB，`~/panns_data`）與 Whisper large-v3（約 3 GB，`~/.cache/huggingface`）；Windows 未開開發人員模式時 Hugging Face 會警告無法使用 symlink，不影響執行。
 
 執行順序：
 
@@ -200,7 +200,7 @@ node --env-file=.env.local scripts/archive-sync.mjs
 
 2026-12-13 以臨時分支在 Actions 唯讀試跑正式資料（49097707899、49098256008）：9 張表與原匯出函式逐筆相同，共 25,550 筆修改歷史、JSON 26 MB；分批約 21–26 秒，原函式約 47 秒。以相近筆數的合成資料在 PGlite 還原約 2 秒；未在正式資料庫還原。2026-12-13 以 `[skip netlify]` 合併到 `main`（PR #26，`eb7a133`）：每日備份與抓取規則從下一次排程起生效，網站仍是 `bccf3ca`，待 Netlify 額度重置後再發布。
 
-API 備份上傳最多 25 MB，收集圖片總量最多 50 MB，超限不得靜默略圖。超過主機 HTTP 上限時使用 CLI，先 inspect 再還原：
+本機新版後台還原上傳最多 4 MB。[Netlify 官方文件](https://docs.netlify.com/build/functions/configuration/)列出的緩衝請求上限為 6 MB，二進位檔經 Base64 編碼後可上傳約 4.5 MB。2026-12-13 的備份約 4.2 MB，超過新版後台限制，請用下方 CLI 先 inspect 再還原。後台下載超過 4.4 MB 時會拒絕並提示改用下方 CLI 備份；每日備份不受影響。收集圖片總量最多 50 MB，超限不得靜默略圖。
 
 ```sh
 node --env-file=.env.local scripts/archive-backup.mjs backup archive-backup.enc
@@ -223,6 +223,36 @@ CLI restore 額外需要有效 `SUPABASE_OWNER_ACCESS_TOKEN` 及 publishable key
 上線後檢查正式域名的 robots、sitemap、canonical，再到 [Google Search Console](https://search.google.com/search-console/) 提交 sitemap 與檢查代表歌曲頁。用連續 28 天的曝光／點擊／CTR 比較，未取得數據不得聲稱已提升流量或知道下降原因。`scripts/verify-site.mjs` 歷史 sitemap 預期值為 646，數量不同須先調查合法資料變更。
 
 ## 驗證與尚待完成
+
+### 2026-12-13 統計月份、收錄範圍與場次長條修正（本機，未發布）
+
+- 補登 NEUN、MEDA 過去歌枠後，統計仍以 2026-12-03 開始收錄日判斷，把更早的月份寫成「未收錄」。改為取開始收錄日與最早已公開演唱中較早的一天；收錄範圍改寫成最早與最新日期，並註明期間內可能有未收錄的場次。
+- 場次長條改以各場影片長度為 100%。公開歌單 API 因此多送每場的 `duration`；沒有長度的場次以最後一首開唱後 5 分鐘估算，單場時間軸的結尾時間標示「≈」。
+- Codex 審查 2 項均修正：說明日期改用第一場有歌單的直播、估算的結尾時間標示「≈」。
+- 測試、lint、TypeScript 與 build 通過；3100 正式建置的 `songs-stats`、`streams-view`、`songs-talent` 與前兩項手機版通過，已看截圖。本機沒有伺服器金鑰，場次截圖使用假的影片長度，正式資料庫的長度尚未在畫面驗證。
+
+### 2026-12-13 全專案檢查後的修正（正式資料庫已更新，網站程式未發布）
+
+- 執行前以 [Actions 49098256008 第二次執行](https://github.com/Samel0731/culua_song_list/actions/runs/49098256008/attempts/2) 建立加密備份（artifact 16671408143，保留至 12 月 20 日），解密檢查成功，分頁匯出與原函式的 9 張表逐筆一致。
+- 正式庫已套用 `20261213030000_member_privacy_and_receipts.sql` 並記入 migration 歷史。已確認成員名單與成員修改歷史的讀取政策限擁有者，原有 1 筆還原收據改存 SHA-256 與修訂編號，沒有收據留存完整備份。
+- 解析：`🎵01.歌名` 會去掉編號，`9/29`、`7 / 27`、`2024/12/16` 這類日期不再被當成歌手分隔，`重大告知`、`重大発表`、`のお知らせ` 開頭的行不算歌曲。沒有歌手的公告仍會成為待審候選，需人工排除。
+- 每日工作：YouTube 以 400 拒絕留言續讀標記時，清除標記並在下次從頭掃描，記為警告。
+- 公開網站：只讀得到內附舊歌單時，缺少的歌曲頁回報暫時無法使用而不是 404；播放器、分享卡與專注頁顯示該次演唱的歌手；YouTube 讀取失敗不再存入快取；場次不再逐場呼叫 API；`/api/archive/songs` 由 CDN 保存 60 秒，備援資料不保存。同名歌曲依原唱分頁、分開統計。舊網址帶影片與秒數時開啟對應演唱，只有曲名且有多組原唱時列出選項。新連結用 `artist` 指定原唱。
+- 原唱比對使用 NFKC、忽略大小寫並合併連續空白。「月光」另在 `utils/songIdentity.ts` 對應五種標註，保留每筆原始歌手。其他未對應的原唱別名可能分頁。未變更資料庫。
+- 追加掃描同名歌曲。以 2026-12-13 唯讀公開快照核對 1,830 個曲名，其中 439 個有多組原唱。依 `utils/songCredits.ts` 逐曲比對，387 個完整合併、22 個部分合併。分組 2,551 → 1,891，13,847 筆公開演唱逐筆保留。仍有 43 個曲名待確認（`artifacts/artist-review.csv`），9 個保留不同作品。已合併明細見 `artifacts/artist-merged.csv`。本機 `npm run check` 通過 229 項測試，桌面 4 項與手機 2 項畫面檢查通過，已看截圖。畫面使用較舊快取，以上統計來自最新公開快照，未寫入資料庫或發布。
+- 第 5 項本機驗證通過。`npm run check` 共 228 項測試，正式建置桌面 7 項、手機 4 項畫面檢查通過，已看截圖。以公開資料確認「月光」鬼束ちひろ 53 筆、キタニタツヤ × はるまきごはん 7 筆，新舊網址、canonical 與網站地圖一致。
+- 移除從未啟動的 next-pwa、service worker、未使用的文案與範本圖。正式站唯讀確認沒有已註冊的 service worker。`npm audit --omit=dev` 由 24 項降為 7 項。
+- `artifacts/song-cleanup/fix.sql` 已在正式庫完成一次清理。首次附加驗證因別名衝突回滾，確認原資料未變後修正驗證再執行。修改歷史確認改名 114 筆、取消公開 33 筆公告，同目錄 `list.csv` 中待核對的 5 筆皆保留。歌曲庫 2,734 → 2,635 筆，公開曲名 1,956 → 1,830 個，公開演唱 13,880 → 13,847 筆。全部 13,880 筆演唱的 ID、影片、順序、開始時間與歌手指紋一致。先前 PGlite 演練重跑無變動。
+
+- Codex 撰寫、Claude 審查；Claude 補寫的部分再由 Codex 審查。`npm run check` 通過（226 項）；3100 正式建置 12 項 `verify:ui` 與場次、播放器手機版通過，之後只再改了解析規則、文件與清理 SQL。本機讀到的是備援資料，因此 CDN 標頭與 `verify-release` 尚未對正式資料驗證。
+
+### 2026-12-13 假衝突、歌手更正後的連結與匯入狀態（本機，未發布）
+
+- 每日重新掃描逐一比對觀眾寫的曲名、歌手與開始時間。同場已發布歌曲（含核准別名）中找不到三秒內的相符項目時才建立衝突，同一組值只建立一次。需在正式庫套用 `20261213040000_scan_conflicts.sql`，尚未套用。既有的假衝突不會自動移除，需人工排除一次；近 14 天內已處理過的真衝突可能因識別鍵改變再出現一次。
+- 分享連結先開該影片與秒數的演唱，即使歌手已更正；否則開指定或唯一的原唱，仍無法判斷時列出選項，不再顯示 404。
+- 網站沒有回應更新通知時，匯入仍記為成功，原因列在該次匯入的提醒。
+- 搜尋歌曲時也比對各筆演唱原本標註的歌手。同場同秒開始的歌曲保留資料庫順序。`Track 1 / 19` 這類行尾數字視為歌手，不再當成日期。
+- Claude 撰寫，Codex 審查並提出 5 項，皆確認後修正並加上測試；修正後的內容未再由 Codex 審查。`npm run check` 通過 236 項測試；獨立副本正式建置的 `song-artists`、`song-detail`、`songs-search`、`streams-view` 通過，已看截圖。
 
 ### 2026-12-13 歌單改為需要時才載入（本機，未發布）
 

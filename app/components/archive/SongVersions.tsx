@@ -20,6 +20,6 @@ export default function SongVersions({ song }: { song: GroupedSong }) {
     <p>{fill(c.sung, { artist: song.artist, n: total })}</p>
     <button className="stage-button primary" onClick={() => playSong(song)}><Play size={16} fill="currentColor" aria-hidden="true"/>{c.playLatest}</button>
     <ol>{(all ? song.versions : song.versions.slice(0, firstShown)).map((v, i) => <li key={`${v.streamUrl}-${v.timestampSeconds}-${i}`}><button aria-pressed={v.streamUrl === currentVersion?.streamUrl && v.timestampSeconds === currentVersion.timestampSeconds} onClick={() => playSong(song, v)}><span>{v.date}</span><span lang="ja">{v.streamTitle}</span><span>{v.timestamp || '0:00'}</span></button></li>)}</ol>
-    {!all && total > firstShown && <button className="text-link" onClick={() => setAll(true)}>{fill(c.all, { n: total })}</button>} <Link className="text-link" href={songPath(song.songName)}>{c.page}</Link>
+    {!all && total > firstShown && <button className="text-link" onClick={() => setAll(true)}>{fill(c.all, { n: total })}</button>} <Link className="text-link" href={songPath(song.songName, undefined, song.artist)}>{c.page}</Link>
   </div>;
 }

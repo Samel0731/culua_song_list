@@ -1,3 +1,4 @@
+import { splitArtists } from './songIdentity';
 import { cache } from 'react';
 import type { GroupedSong } from '@/utils/dataProcessor';
 import { parseSheet, groupSheetRows, SHEET_URL } from '@/utils/archive/sheet.mjs';
@@ -35,13 +36,17 @@ async function readSnapshot(): Promise<Snapshot> {
 
 const readCached=compressedCache(readSnapshot,'song-archive-v5');
 /** Decoded once per page render, however many of the helpers below it uses. */
-export const fetchArchiveSnapshot = cache(async (): Promise<Snapshot> => {
+const rawSnapshot = cache(async (): Promise<Snapshot> => {
   try { return await readCached(); } catch(error) {
     console.error('Song archive read failed; retaining successful snapshot:',error instanceof Error?error.message:error);
     if(lastSuccess)return lastSuccess;
     if(bundled.songs.length)return {songs:bundled.songs as GroupedSong[],aliases:bundled.aliases as Snapshot['aliases']};
     throw error;
   }
+});
+export const fetchArchiveSnapshot = cache(async () => {
+  const snapshot = await rawSnapshot();
+  return { ...snapshot, songs: splitArtists(snapshot.songs) };
 });
 export async function fetchSongsServer(): Promise<GroupedSong[]> {return (await fetchArchiveSnapshot()).songs;}
 /** Collected talents, or null when only the bundled fallback could be read. */

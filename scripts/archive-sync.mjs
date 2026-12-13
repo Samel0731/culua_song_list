@@ -1,13 +1,15 @@
 import { randomUUID } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
 import { reconcileSetlists } from '../utils/archive/ingestion.mjs';
-import { youtubeClient, isoDuration, BudgetExceeded } from '../utils/archive/youtube.mjs';
+import { youtubeClient, isoDuration, BudgetExceeded, YouTubeError } from '../utils/archive/youtube.mjs';
 import { cleanupUploads } from '../utils/archive/storage.mjs';
 import { checkStreamVideo, commentEvidence, isSingingStream, refusesProject, scanFailure, streamDate, freshScanState, pageScanState, failureState } from '../utils/archive/worker.mjs';
 import { talentById } from '../utils/archive/talentRules.mjs';
 
 const env=name=>{const value=process.env[name];if(!value)throw new Error(`Missing ${name}`);return value;};
-const db=createClient(env('NEXT_PUBLIC_SUPABASE_URL'),env('SUPABASE_SERVICE_ROLE_KEY'),{auth:{persistSession:false,autoRefreshToken:false}});
+const db=createClient(env('NEXT_PUBLIC_SUPABASE_URL'),env('SUPABASE_SERVICE_ROLE_KEY'),{auth:{persistSession:false,autoRefreshToken:false},
+  // Supabase retries a read that fails with TimeoutError three more times; AbortError ends it at the first limit.
+  global:{fetch:(url,init)=>fetch(url,{...init,signal:AbortSignal.timeout(30000)}).catch(error=>{throw error.name==='TimeoutError'?new DOMException(error.message,'AbortError'):error;})}});
 const yt=youtubeClient(env('YOUTUBE_API_KEY'),{maxMs:570000});
 const result=async promise=>{const response=await promise;if(response.error)throw new Error(response.error.message);return response.data;};
 // Pages need a stable unique order, or rows can be skipped between them.
@@ -27,7 +29,13 @@ async function discover(talent) {
   if(!uploads)throw new Error(`${talent.name} uploads playlist unavailable`);
   let cursor=talent.discovery_cursor,done=false;
   while(!done) {
-    const page=await yt.get('playlistItems',{part:'contentDetails',playlistId:uploads,maxResults:50,pageToken:cursor});
+    let page;
+    try{page=await yt.get('playlistItems',{part:'contentDetails',playlistId:uploads,maxResults:50,pageToken:cursor});}
+    catch(error){
+      // YouTube would reject the same saved marker every day; without it the next run starts from the top.
+      if(cursor&&error instanceof YouTubeError&&error.status===400)await result(db.from('archive_talents').update({discovery_cursor:null}).eq('id',talent.id));
+      throw error;
+    }
     const recent=page.items.filter(i=>Date.parse(i.contentDetails.videoPublishedAt)>=Date.parse(talent.activation_at));
     if(recent.length) {
       const videos=await yt.get('videos',{part:'snippet,contentDetails,liveStreamingDetails',id:recent.map(i=>i.contentDetails.videoId).join(',')});
@@ -55,7 +63,7 @@ async function scan(stream,catalog,aliases,channels) {
     const page=await yt.get('commentThreads',{part:'snippet',videoId:stream.video_id,maxResults:100,textFormat:'plainText',order:'time',pageToken:cursor});
     const evidence=commentEvidence(page.items,stream.video_id,generation,new Date());
     if(evidence.length)await result(db.from('archive_evidence').upsert(evidence,{onConflict:'video_id,comment_id'}));
-    count+=page.items.length;cursor=page.nextPageToken||null;
+    count+=page.items.length;cursor=stream.scan_cursor=page.nextPageToken||null;
     const complete=!cursor;
     await result(db.from('archive_streams').update(pageScanState(cursor,count,clearRetry,new Date())).eq('video_id',stream.video_id));
     clearRetry=false;
@@ -83,25 +91,28 @@ try {
   const streams=await all('archive_streams',q=>q.or(`retry_requested.eq.true,stream_date.gte.${cutoff},scan_cursor.not.is.null`).order('listed',{ascending:false,nullsFirst:true}).order('last_checked_at',{ascending:true,nullsFirst:true}).order('video_id'));
   for(const stream of streams) {
     if(refused){stats.deferred++;break;}
-    // A capped 1,000-comment scan remains review-only; a manual retry starts a fresh scan.
+    // A capped 1,000-comment scan remains review-only until a fresh scan is requested.
     if(stream.scan_count>=1000 && !stream.retry_requested && !stream.scan_complete)continue;
     try{yt.check();await scan(stream,catalog,aliases,channels);}
     catch(error){
       if(error instanceof BudgetExceeded){stats.deferred++;break;}
       if(refusesProject(error)){stats.deferred++;errors.push(`${stream.video_id}: ${error.message}`);break;}
-      const failure=scanFailure(error);
+      const failure=scanFailure(error,stream.scan_cursor);
       await result(db.from('archive_streams').update(failureState(failure,error.message,new Date())).eq('video_id',stream.video_id));
       if(failure.fails)errors.push(`${stream.video_id}: ${error.message}`);
       else if(failure.warn)warnings.push(`${stream.video_id}: ${error.message}`);
     }
   }
   try{await cleanupUploads(db,yt.check);}catch(error){if(error instanceof BudgetExceeded)stats.deferred++;else errors.push(`storage cleanup: ${error.message}`);}
-  await result(db.from('archive_jobs').update({status:errors.length?'error':'success',finished_at:new Date().toISOString(),details:{...stats,discoveredBy,units:yt.units,errors,warnings}}).eq('id',job));
+  // The data is already saved, so a website that does not answer is a warning on the job, not a failed import.
   if(stats.scanned && process.env.ARCHIVE_SITE_URL && process.env.ARCHIVE_REVALIDATE_SECRET) {
-    const url=new URL('/api/archive/revalidate',process.env.ARCHIVE_SITE_URL);
-    const response=await fetch(url,{method:'POST',headers:{Authorization:`Bearer ${process.env.ARCHIVE_REVALIDATE_SECRET}`},signal:AbortSignal.timeout(15000)});
-    if(!response.ok)throw new Error(`Cache refresh failed (${response.status})`);
+    try {
+      const url=new URL('/api/archive/revalidate',process.env.ARCHIVE_SITE_URL);
+      const response=await fetch(url,{method:'POST',headers:{Authorization:`Bearer ${process.env.ARCHIVE_REVALIDATE_SECRET}`},signal:AbortSignal.timeout(15000)});
+      if(!response.ok)throw new Error(`HTTP ${response.status}`);
+    }catch(error){warnings.push(`${error.message}: 資料已儲存，但網站沒有回應更新通知；約 1 小時內會自行更新`);}
   }
+  await result(db.from('archive_jobs').update({status:errors.length?'error':'success',finished_at:new Date().toISOString(),details:{...stats,discoveredBy,units:yt.units,errors,warnings}}).eq('id',job));
   console.log(JSON.stringify({...stats,discoveredBy,units:yt.units,errors,warnings}));
   if(errors.length)process.exitCode=1;
 }catch(error){

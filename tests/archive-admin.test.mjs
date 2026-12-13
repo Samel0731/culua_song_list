@@ -5,6 +5,8 @@ import vm from 'node:vm';
 import ts from 'typescript';
 import {createRequire} from 'node:module';
 import path from 'node:path';
+import {resolveObjectURL} from 'node:buffer';
+import {createHash,randomBytes} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import React,{act} from 'react';
 import {createRoot} from 'react-dom/client';
@@ -21,6 +23,7 @@ function loadModule(filename) {
   const code=ts.transpileModule(fs.readFileSync(filename,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText;
   const resolver=name=>{
     if(name.endsWith('.css'))return {};
+    if(name==='next/cache')return {revalidateTag:()=>{}};
     if(name.includes('adminRequest'))return requests;
     if(name.includes('supabaseBrowser'))return {browserClient:()=>({auth:{signInWithOAuth:async options=>{oauth=options;return {};},signOut:async()=>({})}})};
     if(name.includes('ingestion'))return ingestion;
@@ -121,7 +124,7 @@ test('quality reads every page and rejects incomplete scans instead of showing z
  const report=inspectQuality(data);
  assert.equal(report.records,1003);assert.equal(report.counts.artist,1002);assert.equal(report.counts.position,1);assert.equal(report.counts.legacy,1);
  data.candidates[0].status='rejected';assert.equal(inspectQuality(data).counts.position,0);
- await assert.rejects(readAll(async(a,b)=>({data:a?null:source.slice(a,b+1),error:a?new Error('offline'):null})),/incomplete/);
+ await assert.rejects(readAll(async(a,b)=>({data:a?null:source.slice(a,b+1),error:a?new Error('offline'):null})),error=>/incomplete/.test(error.message)&&error.cause.message==='offline');
 });
 
 test('public projection includes newest empty stream but never unpublished rows or private fields',()=>{
@@ -391,10 +394,78 @@ test('editor gets content workflow and export; owner alone gets membership and r
       assert.equal(!!setting('成員'),role==='owner');
       await act(async()=>setting('匯出與備份').click());
       assert.ok(document.querySelector('a[href="/api/admin/export"]'));
-      assert.equal(!!document.querySelector('a[href="/api/admin/backup"]'),role==='owner');
+      assert.equal(!!button('下載目前資料的加密備份'),role==='owner');
       assert.equal(document.body.textContent.includes('首次匯入 Google Sheet'),role==='owner');
     }finally{await app.close();}
   }
+});
+test('the backup button saves the file, or explains in every language why it is too large',async()=>{
+  const app=await mount({authenticated:true,allowed:true},'owner');
+  try{
+    await act(async()=>button('設定').click());await act(async()=>setting('匯出與備份').click());
+    const saved=[];window.HTMLAnchorElement.prototype.click=function(){saved.push([this.download,this.href]);};
+    const dashboardFetch=globalThis.fetch;let answer=new Response('encrypted');
+    globalThis.fetch=async(url,options)=>url==='/api/admin/backup'?answer:dashboardFetch(url,options);
+    await act(async()=>button('下載目前資料的加密備份').click());
+    assert.equal(saved.length,1);assert.match(saved[0][0],/^culua-\d{4}-\d\d-\d\d\.enc$/);
+    assert.equal(await resolveObjectURL(saved[0][1]).text(),'encrypted');
+    const {BACKUP_DOWNLOAD_ERROR}=loadModule(path.join(repo,'app/admin/copy.ts'));
+    answer=Response.json({error:BACKUP_DOWNLOAD_ERROR},{status:413});
+    await act(async()=>button('下載目前資料的加密備份').click());
+    assert.equal(saved.length,1);
+    for(const [lang,pattern] of [['zh',/命令列/],['ja',/コマンドライン/],['en',/command line/]]){
+      await setLanguage(lang);
+      const error=document.querySelector('.admin-alerts [role=alert]').textContent;
+      assert.match(error,pattern);assert.match(error,/4\.4 MB.*scripts\/archive-backup\.mjs backup/);
+    }
+  }finally{await app.close();}
+});
+test('the backup route refuses a download over 4.4 MB and restores rows without sending images to the database',async()=>{
+  const key='01'.repeat(32),previous=process.env.ARCHIVE_BACKUP_KEY;process.env.ARCHIVE_BACKUP_KEY=key;
+  const storage_path=`${'a'.repeat(36)}/GzB_HSosjw8/${'b'.repeat(36)}.png`;
+  const image=size=>Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),randomBytes(size)]);
+  let stored=image(1000);const uploads=[],restores=[];
+  const evidence=[{id:'e1',kind:'image',storage_path}];
+  const db={
+    from:table=>{let rows=table==='archive_evidence'?evidence:[];const query={select:()=>query,order:()=>query,limit:()=>query,lte:()=>query,gt:()=>{rows=[];return query;},then:done=>done({data:rows,error:null})};return query;},
+    storage:{from:()=>({download:async()=>({data:new Blob([stored],{type:'image/png'}),error:null}),upload:async(name,bytes)=>{uploads.push([name,bytes]);return {error:null};}})},
+    rpc:async(name,input)=>{restores.push([name,JSON.parse(JSON.stringify(input))]);return {data:{songs:0},error:null};},
+  };
+  class AccessError extends Error{constructor(message,status=403){super(message);this.status=status;}}
+  modules.set(path.join(repo,'utils/archive/supabaseServer.ts'),{exports:{AccessError,checkOrigin(){},requireMember:async()=>({db}),serviceClient:()=>db}});
+  try{
+    const {GET,POST}=loadModule(path.join(repo,'app/api/admin/backup/route.ts'));
+    const download=await GET();assert.equal(download.status,200);
+    const bytes=Buffer.from(await download.arrayBuffer());
+    const form=new FormData();
+    for(const [name,value] of Object.entries({file:new File([bytes],'backup.enc'),commit:'true',digest:createHash('sha256').update(bytes).digest('hex'),revision:'0',request_id:'c'.repeat(36)}))form.set(name,value);
+    assert.equal((await POST(new Request('http://localhost/api/admin/backup',{method:'POST',body:form}))).status,200);
+    assert.deepEqual(uploads,[[storage_path,stored]]);
+    assert.equal(restores[0][0],'archive_restore_backup_request');
+    assert.equal(restores[0][1].backup.evidence.length,1);assert.equal('assets' in restores[0][1].backup,false);
+    stored=image(4.4*1024*1024);
+    const refused=await GET();assert.equal(refused.status,413);assert.match((await refused.json()).error,/4\.4 MB.*archive-backup\.mjs backup/);
+  }finally{if(previous===undefined)delete process.env.ARCHIVE_BACKUP_KEY;else process.env.ARCHIVE_BACKUP_KEY=previous;}
+});
+test('restore accepts 4 MB and clears the preview without uploading larger backups',async()=>{
+  const app=await mount({authenticated:true,allowed:true},'owner');
+  try{
+    await act(async()=>button('設定').click());await act(async()=>setting('匯出與備份').click());
+    const input=document.querySelector('input[accept=".enc"]');
+    const select=async size=>{
+      Object.defineProperty(input,'files',{configurable:true,value:[new window.File([new Uint8Array(size)],'backup.enc')]});
+      await act(async()=>input.dispatchEvent(new window.Event('change',{bubbles:true})));
+    };
+    await select(4*1024*1024);assert.ok(button('確認以此備份還原資料'));
+    await select(4*1024*1024+1);
+    assert.equal(app.calls.filter(call=>call.url==='/api/admin/backup').length,1);
+    assert.ok(!button('確認以此備份還原資料'));
+    for(const [lang,pattern] of [['zh',/命令列/],['ja',/コマンドライン/],['en',/command line/]]){
+      await setLanguage(lang);
+      const error=document.querySelector('.admin-alerts [role=alert]').textContent;
+      assert.match(error,pattern);assert.match(error,/4 MB.*scripts\/archive-backup\.mjs restore/);
+    }
+  }finally{await app.close();}
 });
 test('unsaved candidate changes disable publication; publish submits the saved version',async()=>{
   const app=await mount({authenticated:true,allowed:true});

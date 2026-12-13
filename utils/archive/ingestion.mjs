@@ -21,10 +21,13 @@ export function parseTimestamp(value) {
 
 // Viewers decorate titles with emoji, "1曲目:", numbers such as 001. #01 or ├01🎶 and an end time ("~ 0:04:34"), and artists
 // with an end time or a karaoke score like "| [84.122]".
-const prefix = /^(?:[\p{Extended_Pictographic}\uFE0F\u200D├└\s]+|\d+曲目\s*:\s*|[~〜-]\s*\d{1,3}:\d{2}(?::\d{2})?(?:-\s*|\s+)|\d{1,3}:\d{2}(?::\d{2}\s+|\s+(?=\d{1,3}\.\s))|\d{1,3}\.\s+|#\d{1,3}\s+|\d{1,3}(?=\p{Extended_Pictographic}))+/u;
+const prefix = /^(?:[\p{Extended_Pictographic}\uFE0F\u200D├└\s]+|\d+曲目\s*:\s*|[~〜-]\s*\d{1,3}:\d{2}(?::\d{2})?(?:-\s*|\s+)|\d{1,3}:\d{2}(?::\d{2}\s+|\s+(?=\d{1,3}\.\s))|\d{1,3}\.(?!\d)\s*|0\d{1,2}\.|#\d{1,3}\s+|\d{1,3}(?=\p{Extended_Pictographic}))+/u;
 const suffix = /\s*\|?\s*\[\d[\d:.]*(?:\s[^\]]*)?\]\s*$|\s+\d{1,3}:\d{2}(?::\d{2})?$|\s*\(\s*→?\d{1,3}:\d{2}(?::\d{2})?\s*\)$/;
 // The key or tempo of one performance: (+6), (-3key), (原キー), (BPM175).
 const keyNote = /(?:\s*\(\s*(?:[+\-−]\s*\d{1,2}\s*(?:key|キー)?[!?]*|原キー|BPM\s*\d+)\s*\))+$/i;
+// A date such as 9/29, 7 / 27 or 2024/12/16, whose slash separates no artist. Artists such as 3L and 22/7 are not dates,
+// nor is a spaced pair that ends the line (Track 1 / 19).
+const date = /(?<!\d)(?:\d{4}\s*\/\s*)?(?:0?[1-9]|1[0-2])\s*\/\s*(?:0?[1-9]|[12]\d|3[01])(?![\dA-Za-z]|\/\d)/g;
 const plainTitle = name => name.replace(prefix, '').replace(keyNote, '') || name;
 
 export function parseSetlist(text) {
@@ -36,10 +39,11 @@ export function parseSetlist(text) {
     const timestamp = parseTimestamp(match[1]);
     if (timestamp === null) continue;
     let body = line.replace(match[0], ' ').replace(/^[\s【】[\]()]+/, '').trim();
-    body = body.replace(/^(?!\d{1,3}:\d{2})\d{1,2}(?:\s*[.)、:-]\s*|\s+)/, '').trim();
-    if (/^(?:OP|ED|START|END|配信開始|配信終了|開始|終了|雑談|トーク|MC|待機|お知らせ|告知)(?:$|\s|[:：(（『「【])/i.test(plainTitle(body))) continue;
+    body = body.replace(/^(?!\d{1,3}:\d{2})\d{1,2}(?:\s*[.)、:-]\s*|\s+(?![\s/]))/, '').trim();
+    if (/^(?:(?:重大告知|重大発表|のお知らせ)|(?:OP|ED|START|END|配信開始|配信終了|開始|終了|雑談|トーク|MC|待機|お知らせ|告知)(?:$|\s|[:：(（『「【]))/i.test(plainTitle(body))) continue;
     // A spaced slash separates the artist, so titles such as 1/3の純情な感情 survive.
-    const pieces = body.split(/\s\/\s/.test(body) ? /\s+\/\s+/ : /\s*\/\s*/);
+    const text = body.replace(date, (match, at) => /^\d+\s+\/\s+\d+$/.test(match) && at + match.length === body.length ? match : match.replaceAll('/', '\u0001'));
+    const pieces = text.split(/\s\/\s/.test(text) ? /\s+\/\s+/ : /\s*\/\s*/).map(piece => piece.replaceAll('\u0001', '/'));
     const name = pieces.shift()?.trim();
     if (!name) continue;
     songs.push({ position: songs.length + 1, name: plainTitle(name), artist: pieces.join('/').trim().replace(suffix, '').replace(keyNote, ''), timestamp_seconds: timestamp });

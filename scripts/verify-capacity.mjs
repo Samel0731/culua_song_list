@@ -5,9 +5,7 @@ const problems=[],distinct={};
 for(const path of ['/','/songs','/songs?view=streams','/api/archive/songs']) {
   const started=Date.now();
   try {
-    let response=await fetch(base+path,{signal:AbortSignal.timeout(30000)});
-    // A site released before the shared song list serves the same counts from the older route.
-    if(response.status===404&&path==='/api/archive/songs')response=await fetch(`${base}/api/archive/streams`,{signal:AbortSignal.timeout(30000)});
+    const response=await fetch(base+path,{signal:AbortSignal.timeout(30000)});
     const text=await response.text(),bytes=Buffer.byteLength(text);
     const row={path,status:response.status,megabytes:Number((bytes/1048576).toFixed(2)),ms:Date.now()-started};
     if(response.status!==200)problems.push(`${path}: HTTP ${response.status}`);
