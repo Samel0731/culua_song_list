@@ -157,3 +157,11 @@ test('a refused YouTube project stops the run; a refusal tied to one video does 
   for(const [reason,status] of [['quotaExceeded',403],['rateLimitExceeded',403],['rateLimitExceeded',429]])assert.equal(refusesProject(new YouTubeError(reason,reason,status)),true);
   for(const error of [new YouTubeError('x','commentsDisabled',403),new YouTubeError('x','forbidden',403),new YouTubeError('x','backendError',503),new Error('fetch failed')])assert.equal(refusesProject(error),false);
 });
+test('a key or tempo note in brackets is not part of the song; other brackets are',()=>{
+  const rows=text=>parseSetlist(text).map(s=>[s.name,s.artist]);
+  assert.deepEqual(rows('1:00 Engelslied (+6) / NEUN\n2:00 Engelslied (原キー) / NEUN\n3:00 Engelslied (BPM175) / NEUN\n4:00 糸 / 中島みゆき(−2key)\n5:00 天城越え / 石川さゆり(+1キー)'),
+    [['Engelslied','NEUN'],['Engelslied','NEUN'],['Engelslied','NEUN'],['糸','中島みゆき'],['天城越え','石川さゆり']]);
+  assert.deepEqual(rows('1:00 二息歩行(Reloaded) / DECO*27\n2:00 灰色と青( + 菅田将暉) / 米津玄師\n3:00 点描の唄(feat.井上苑子) / Mrs. GREEN APPLE').map(r=>r[0]),['二息歩行(Reloaded)','灰色と青( + 菅田将暉)','点描の唄(feat.井上苑子)']);
+  assert.deepEqual(rows('1:00 Engelslied (+6) (BPM175) / NEUN'),[['Engelslied','NEUN']]);
+  assert.deepEqual(parseDescriptionSetlist('00:01:00 01. Engelslied (-5)／NEUN\n00:02:00 02. 糸／中島みゆき(-3key)').map(s=>[s.name,s.artist]),[['Engelslied','NEUN'],['糸','中島みゆき']]);
+});

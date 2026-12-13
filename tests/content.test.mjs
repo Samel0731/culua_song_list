@@ -67,6 +67,12 @@ test('release parsing retains cohort artists, official MV and streaming source',
   const generic = p.parseRelease(html.replace('title="NEUN MV"', 'title="YouTube video player"'), 'https://rkmusic.jp/release/1/');
   assert.equal(generic.videos[0].title, release.title);
 });
+test('an official MV inside a second, unclosed iframe is still found', () => {
+  const html = '<article class="release_article"><h1>スペクトロライト</h1><p class="artist_name">CULUA</p><iframe title="MV"><br /><iframe src="https://www.youtube.com/embed/AqTecLnlcOA" title="Official Music Video"></iframe></iframe><a href="https://linkco.re/4xSAUU5q">Release</a></article>';
+  const release = p.parseRelease(html, 'https://rkmusic.jp/release/344/');
+  assert.deepEqual(release.videos, [{ title: 'Official Music Video', url: 'https://www.youtube.com/watch?v=AqTecLnlcOA' }]);
+  assert.equal(release.streamingUrl, 'https://linkco.re/4xSAUU5q');
+});
 test('distributor duplicates merge and do not fabricate a release date or MV', () => {
   const works = p.parseTuneCore('<h1>CULUA</h1><main><a href="https://linkco.re/abc?lang=ja">2026-08-31at dawnシングル • 1曲</a><a href="https://linkco.re/abc?lang=ja">at dawn2026年</a><a href="https://linkco.re/def">KALMIA2025年</a></main>');
   assert.equal(works.length, 2); assert.equal(works[0].title, 'at dawn'); assert.equal(works[0].releaseDate, '2026-08-31'); assert.equal(works[1].releaseDate, null);

@@ -4,12 +4,13 @@ import { collectBackup,encryptBackup,decryptBackup,restoreAssets } from '../util
 const [command,path]=process.argv.slice(2);
 if(!['backup','restore','inspect'].includes(command)||!path)throw new Error('Usage: node scripts/archive-backup.mjs backup|restore|inspect FILE');
 const secret=process.env.ARCHIVE_BACKUP_KEY;
+const summary=data=>({created_at:data.created_at,songs:data.songs.length,performances:data.performances.length,candidates:data.candidates.length,revisions:data.revisions.length,assets:data.assets.length});
 if(command==='inspect') {
-  const data=decryptBackup(await readFile(path),secret);console.log({created_at:data.created_at,songs:data.songs.length,performances:data.performances.length,assets:data.assets.length});
+  console.log(summary(decryptBackup(await readFile(path),secret)));
 } else {
   const db=createClient(process.env.NEXT_PUBLIC_SUPABASE_URL,process.env.SUPABASE_SERVICE_ROLE_KEY,{auth:{persistSession:false,autoRefreshToken:false}});
   if(command==='backup') {
-    const data=await collectBackup(db);await writeFile(path,encryptBackup(data,secret));console.log('Encrypted backup saved');
+    const data=await collectBackup(db);await writeFile(path,encryptBackup(data,secret));console.log('Encrypted backup saved',summary(data));
   } else {
     // Service key may upload assets, but cannot invoke restore; an active owner JWT is required.
     const ownerToken=process.env.SUPABASE_OWNER_ACCESS_TOKEN;

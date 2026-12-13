@@ -104,13 +104,11 @@ export default async function RootLayout({
 
   return (
     <html lang="zh-Hant" data-scroll-behavior="smooth" suppressHydrationWarning>
-      <head>
+      <body className={archivo.className}>
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
         />
-      </head>
-      <body className={archivo.className}>
         <LanguageProvider>
           <a href="#main-content" className="skip-link">Skip to content</a>
           <ClientLayout initialOriginals={originals}>

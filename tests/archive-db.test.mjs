@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import { PGlite } from '@electric-sql/pglite';
 import { DESCRIPTION_ONLY_REASON, writtenSetlistCandidates } from '../utils/archive/analysis.mjs';
+import { collectBackup } from '../utils/archive/backup.mjs';
 
 let db;
 const owner='11111111-1111-4111-8111-111111111111',editor='22222222-2222-4222-8222-222222222222',stranger='33333333-3333-4333-8333-333333333333';
@@ -459,4 +460,74 @@ test('renaming a song to an existing one merges them only when asked, keeping hi
   const history=(await db.query("select before_data,after_data from public.archive_revisions where action='song_merge' and entity_id=$1",[before.id])).rows;
   assert.deepEqual(history.map(r=>[r.before_data.song_id,r.after_data.song_id]),[[source.id,target.id]]);
   await assert.rejects(db.query("select public.archive_merge_song(null,'x','y',null)"),/permission denied/);
+});
+// The calls collectBackup makes on the Supabase client, answered by the test database with at most `cap` rows a page.
+function pagedClient(cap,onPage=async()=>{}) {
+  return {from(table){
+    const where=[],values=[];let order='',size=cap;
+    const compare=sign=>(key,value)=>{values.push(value);where.push(`${key}${sign}$${values.length}`);return query;};
+    const read=async()=>{
+      const filter=where.length?`where ${where.join(' and ')}`:'';
+      const data=(await db.query(`select to_jsonb(r) row from (select * from public.${table} ${filter} ${order} limit ${size}) r`,values)).rows.map(r=>r.row);
+      await onPage(table,size);
+      return {data,error:null};
+    };
+    const query={select:()=>query,gt:compare('>'),lte:compare('<='),
+      order:(key,options)=>{order=`order by ${key} ${options?.ascending===false?'desc':'asc'}`;return query;},
+      limit:n=>{size=Math.min(n,cap);return query;},
+      then:(resolve,reject)=>read().then(resolve,reject)};
+    return query;
+  },storage:{from:()=>({download:async()=>({data:new Blob(['image']),error:null})})}};
+}
+test('a backup read in pages equals the single export and can be restored',async()=>{
+  await db.exec('reset role');
+  await db.exec("insert into public.archive_songs(name,artist) select 'Page '||n,'Artist' from generate_series(1,1500) n");
+  const line=row=>JSON.stringify(Object.entries(row).sort(([a],[b])=>a<b?-1:1));
+  const contents=data=>Object.fromEntries(Object.entries(data).filter(([key])=>!['created_at','assets'].includes(key)).map(([key,rows])=>[key,Array.isArray(rows)?rows.map(line).sort():rows]));
+  await login(owner);
+  const whole=(await db.query('select public.archive_export_backup() data')).rows[0].data;
+  await db.exec('reset role');
+  const paged=await collectBackup(pagedClient(1000));
+  assert.deepEqual(contents(paged),contents(whole));
+  assert.deepEqual(contents(await collectBackup(pagedClient(700))),contents(whole));
+  await login(owner);
+  const restored=(await db.query('select public.archive_restore_backup($1::jsonb) data',[JSON.stringify(paged)])).rows[0].data;
+  assert.equal(restored.songs,whole.songs.length);assert.equal(restored.performances,whole.performances.length);
+});
+test('a backup rereads after an edit, ends history where the data ends, and gives up under constant edits',async()=>{
+  await db.exec('reset role');
+  let edits=0;
+  const edit=async()=>{
+    await db.query("insert into public.archive_songs(name,artist) values($1,'Artist')",[`During backup ${++edits}`]);
+    await db.exec("insert into public.archive_revisions(entity,entity_id,action) values('songs','test','song_save')");
+  };
+  const has=(data,n)=>data.songs.some(s=>s.name===`During backup ${n}`);
+  const reread=await collectBackup(pagedClient(1000,async table=>{if(table==='archive_talents'&&edits===0)await edit();}));
+  assert.ok(has(reread,1));
+  const end=reread.revisions.at(-1).id;
+  const later=await collectBackup(pagedClient(1000,async(table,size)=>{if(table==='archive_revisions'&&size>1&&edits===1)await edit();}));
+  assert.equal(edits,2);assert.ok(!has(later,2));assert.equal(later.revisions.at(-1).id,end);
+  await assert.rejects(collectBackup(pagedClient(1000,async table=>{if(table==='archive_talents')await edit();})),/kept changing/);
+});
+test('a backup rereads when writes without a revision leave rows that a restore would reject',async()=>{
+  await db.exec('reset role');
+  const song=(await db.query("insert into public.archive_songs(name,artist) values('Vanishing','Artist') returning id")).rows[0].id;
+  await db.query("insert into public.archive_aliases(song_id,name,artist) values($1,'Vanishing alias','Artist')",[song]);
+  let removed=false;
+  const unreferenced=await collectBackup(pagedClient(1000,async table=>{
+    if(table!=='archive_unavailable'||removed)return;
+    removed=true;
+    await db.query('delete from public.archive_aliases where song_id=$1',[song]);await db.query('delete from public.archive_songs where id=$1',[song]);
+  }));
+  assert.ok(removed&&!unreferenced.aliases.some(a=>a.song_id===song));
+  // An analysis replaces its candidates: same key, new id, possibly on a page not read yet.
+  const candidate=id=>db.query("insert into public.archive_candidates(id,video_id,source_key,position,name,artist) select $1,video_id,'replaced',1,'Name','Artist' from public.archive_streams limit 1",[id]);
+  await candidate('00000000-0000-4000-8000-000000000000');
+  let replaced=false;
+  const single=await collectBackup(pagedClient(1000,async table=>{
+    if(table!=='archive_candidates'||replaced)return;
+    replaced=true;
+    await db.exec("delete from public.archive_candidates where source_key='replaced'");await candidate('ffffffff-ffff-4fff-bfff-ffffffffffff');
+  }));
+  assert.equal(single.candidates.filter(c=>c.source_key==='replaced').length,1);
 });

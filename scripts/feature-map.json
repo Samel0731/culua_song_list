@@ -171,11 +171,11 @@
         },
         {
           "expect": ".archive-scope",
-          "text": "NEUN：歌單尚未收錄"
+          "text": "NEUN："
         },
         {
           "expect": ".song-rows > li",
-          "state": "detached"
+          "min": 1
         },
         {
           "screenshot": "songs-talent"
