@@ -25,6 +25,7 @@ function load(file) {
     if (stubs[name]) return stubs[name];
     if (name.startsWith('@/') || name.startsWith('.')) {
       const base = name.startsWith('@/') ? path.resolve(repo, name.slice(2)) : path.resolve(path.dirname(file), name);
+      if (name.endsWith('.mjs')) return require(base);
       const target = ['.ts', '.tsx'].map(ext => base + ext).find(fs.existsSync);
       if (target) return load(target);
     }

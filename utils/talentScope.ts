@@ -3,7 +3,7 @@ import { talents } from '@/utils/talents';
 
 /** A collected talent; since is the first collected date (null until known), from and until the first and latest published ones. */
 export type TalentCoverage = { name: string; since: string | null; from?: string; until?: string };
-export const versionTalent = (version: SongVersion) => version.talent || 'CULUA';
+export const versionTalent = (version: SongVersion) => version.talent || talents[0].name;
 export const isTalent = (value: string | null | undefined): value is string => talents.some(t => t.name === value);
 
 /** Songs with only the versions the talent sang; songs left without versions are dropped. */

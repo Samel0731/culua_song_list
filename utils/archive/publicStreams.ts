@@ -1,5 +1,6 @@
 import type { GroupedSong, SongVersion } from '@/modules/songs/dataProcessor';
 import { timestampText } from './packedSongs';
+import { primary } from '../../config/site.mjs';
 import { talentById } from './talentRules.mjs';
 import { versionTalent } from '@/utils/talentScope';
 
@@ -16,7 +17,7 @@ export function projectStreams(streams: { video_id: string; title: string; strea
     rows.push(p); byStream.set(p.video_id, rows);
   }
   return streams.flatMap(s => {
-    const talent = talentById(s.talent_id || 'culua')?.name || 'CULUA';
+    const talent = talentById(s.talent_id || primary.id)?.name || primary.name;
     const starts = (byStream.get(s.video_id) || []).map(p => p.timestamp_seconds);
     const tied = (seconds: number) => starts.indexOf(seconds) !== starts.lastIndexOf(seconds);
     const published = (byStream.get(s.video_id) || []).sort((a, b) => a.position - b.position || a.id.localeCompare(b.id)).flatMap(p => {

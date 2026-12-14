@@ -34,7 +34,7 @@ const storageAllowed = new Set(['modules/i18n/LanguageContext.tsx']);
 const serverOnlyModules = /(^|\/)(supabaseServer|publicArchiveServer|fetchHubContent)(\.ts)?$|^server-only$/;
 const playerComponents = new Set(['PlayerProvider', 'YouTubePlayer']);
 
-const changelogComment = /✨|✅|終極防線|^\s*(修改|修正|新增)\s*\d*\s*[:：]|^\s*(修改|修正)重點|^\s*(app|modules|utils|scripts)\/\S+\.(tsx?|mjs)\s*$/;
+const changelogComment = /✨|✅|終極防線|^\s*(修改|修正|新增)\s*\d*\s*[:：]|^\s*(修改|修正)重點|^\s*(app|modules|config|data|utils|scripts)\/\S+\.(tsx?|mjs)\s*$/;
 
 function commentRule(messages, check) {
   return {

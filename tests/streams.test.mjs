@@ -30,6 +30,7 @@ function loadSource(relative) {
     if (name === '@/utils/archive/publicArchiveServer') return publicArchive;
     if (name === '@/app/components/SongDetail') return { default: () => null, __esModule: true };
     if (name === 'next/link') return { __esModule: true, default: ({ href, children, ...props }) => React.createElement('a', { href, ...props }, children) };
+    if (name.endsWith('.mjs') && name.startsWith('.')) return nativeRequire(path.resolve(path.dirname(file), name));
     if (name.startsWith('@/')) {
       const base = name.slice(2);
       const ext = fs.existsSync(path.resolve(__dirname, '..', `${base}.tsx`)) ? '.tsx' : '.ts';
@@ -37,7 +38,6 @@ function loadSource(relative) {
     }
     const sibling = ['.tsx', '.ts'].map(ext => path.resolve(path.dirname(file), name + ext)).find(fs.existsSync);
     if (name.startsWith('./') && sibling) return loadSource(path.relative(path.resolve(__dirname, '..'), sibling));
-    if (name.startsWith('./') && name.endsWith('.mjs')) return loadSource(path.relative(path.resolve(__dirname, '..'), path.resolve(path.dirname(file), name)));
     return nativeRequire(name);
   };
   vm.runInThisContext(`(function(require,module,exports){${code}\n})`, { filename: file })(localRequire, sourceModule, sourceModule.exports);

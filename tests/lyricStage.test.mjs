@@ -22,6 +22,7 @@ function load(file) {
     if (name === 'next/link') return { __esModule: true, default: ({ href, children, ...rest }) => React.createElement('a', { href, ...rest }, children) };
     if (name.startsWith('@/') || name.startsWith('.')) {
       const base = name.startsWith('@/') ? path.resolve(repo, name.slice(2)) : path.resolve(path.dirname(file), name);
+      if (name.endsWith('.mjs')) return require(base);
       const target = ['.ts', '.tsx'].map(ext => base + ext).find(fs.existsSync);
       if (target) return load(target);
     }

@@ -1,6 +1,7 @@
 import Papa from 'papaparse';
 import { parseTimestamp, videoIdFromUrl, normalizeDate } from './ingestion.mjs';
-export const SHEET_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vTQdBtem90otSSCpAHO7Al5fz2F0dx-ReDDpgbEfuioiOlkbT5uyfdWbDqPNZvG6YXI0PSab_ge6nE1/pub?gid=0&single=true&output=csv';
+import { site } from '../../config/site.mjs';
+export const SHEET_URL = site.sheetUrl;
 
 export function parseSheet(csv) {
   const lines = csv.replace(/^\uFEFF/, '').split('\n');

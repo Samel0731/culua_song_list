@@ -6,7 +6,9 @@ import { readAll } from './readAll';
 import { projectStreams, songsFromStreams, streamsFromSongs, type PublicArchive } from './publicStreams';
 import { fetchArchiveSnapshot } from '@/utils/fetchSongsServer';
 import type { Stream, Performance, Song } from './types';
+import { archiveSource } from '../../data/source.mjs';
 
+const source = archiveSource(process.env);
 const readRows = compressedCache(async () => {
   const db = serviceClient();
   const [streams, performances, songs] = await Promise.all([
@@ -15,10 +17,10 @@ const readRows = compressedCache(async () => {
     readAll<Pick<Song, 'id' | 'name' | 'artist'>>((a, b) => db.from('archive_songs').select('id,name,artist').order('id').range(a, b)),
   ]);
   return { streams, performances, songs, checkedAt: new Date().toISOString() };
-}, 'public-stream-source-rows-v6');
+}, 'public-stream-source-rows-v7:'+source.key);
 
 async function read(): Promise<PublicArchive> {
-  if (process.env.ARCHIVE_DATA_SOURCE !== 'supabase') {
+  if (source.kind !== 'supabase') {
     const snapshot = await fetchArchiveSnapshot();
     return { streams: streamsFromSongs(snapshot.songs), songs: snapshot.songs, stale: true, checkedAt: null };
   }
