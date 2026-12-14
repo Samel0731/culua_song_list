@@ -16,7 +16,7 @@ export function random(seed: number) { let s = seed; return () => (s = (s * 1680
 
 const PI = Math.PI;
 // Fan logo supplied by the site owner, cut out of its background; width over height of the PNG (261 × 101).
-export const fanLogo = { src: '/stage/culua-fan-logo.png', aspect: 261 / 101 } as const;
+export const fanLogo = { src: '/stage/culua-logo.png', aspect: 261 / 101 } as const;
 const solid = () => new THREE.MeshBasicMaterial();
 const box = (w: number, h: number, d: number, material: THREE.Material = solid()) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
 const glow = (color: THREE.ColorRepresentation, opacity: number) => new THREE.MeshBasicMaterial({
