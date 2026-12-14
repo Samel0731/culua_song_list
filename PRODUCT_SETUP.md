@@ -224,6 +224,23 @@ CLI restore 額外需要有效 `SUPABASE_OWNER_ACCESS_TOKEN` 及 publishable key
 
 ## 驗證與尚待完成
 
+### 2026-12-14 模組與多站設定（階段 0–4，本機，未發布）
+
+以本機 `dev` 的 `65f7a3e` 為基準，保留比遠端多的一筆 About 修改。單一 Next.js 專案共用 `modules/{songs,player,i18n,analytics,lyric-stage}`。搬移、資料來源、選配頁面分別是 `53f867a`、`bba6c21`、`15768f8`。
+
+- `config/site.mjs` 是網站與 Node 腳本共用的公開設定。設定站名、網站網址、已發布的 Google Sheet CSV、藝人與頻道。第一位藝人代表單人 Sheet，Supabase 的藝人 ID 須與資料表相符。金鑰留在環境變數。
+- `data/source.mjs` 驗證 `ARCHIVE_DATA_SOURCE` 及對應連線設定。省略時讀 Sheet。不同站點、藝人或來源分開快取，原站以外無法使用原站內建快照。初次匯入期間保留 `sheet`，後台沿用 `archiveConfigured()` 及既有成員授權，完成比對後才切到 `supabase`。
+- `site.features.rkMusic` 同時控制消息、作品、時間軸和相關外部抓取。粉絲作品由 `fanart` 控制，歌詞舞台由 `lyricStage` 控制。三者原站預設開啟，其他藝人的首次驗證先全部關閉。修改後重新建置。
+- 搬移前 239 項測試通過。最後 `npm run check` 通過（246 項測試、ESLint、TypeScript、Webpack 建置及差異檢查）。停用功能的自動測試包含首頁連結、路徑判斷與外部請求。原站設定的本機正式模式執行 `npm run verify:ui -- home news timeline discography fanart about lyric-stage --base http://127.0.0.1:3174 --out artifacts/modules-ui`，桌面 7/7 通過，已檢視截圖。缺少服務端管理金鑰時直播明細查詢走公開歌單備援，未驗證完整管理權限的讀取路徑。
+
+#### 下次接續計畫
+
+1. **階段 5，獨立站驗證。** 在隔離環境用另一位藝人、另一份相同欄位的公開 Sheet，移除所有 Supabase 變數，關閉三個選配功能。先在本機建置，再用獨立預覽站驗證。確認首頁、歌單、播放器、搜尋、統計、分享、中日英與手機導覽。逐項檢查翻譯、圖示、分享卡、歌曲署名修正、SEO、靜態檔與 `public/llms.txt`，清除殘留的原站內容。確認關閉的網址回 404、不進 sitemap、不抓外部內容。用錯誤設定、無效 CSV 與斷線冷啟動驗證不顯示原站歌單。另測仍讀 Sheet 時可登入已設定的測試後台。驗收前不宣稱可直接換站。
+2. **階段 6，開源與文件。** 核對程式碼授權人及素材範圍，再加入 MIT 授權與 README 部署步驟。提供不含原站資料的 Sheet 範本，從乾淨 checkout 重做一次，分清軟體授權與主機、API 額度。
+3. **階段 7，多人版初始化。** 用全新測試專案建立通用結構、獨立藝人初始資料及首位擁有者，演練匯入、筆數和時間連結比對、切換及還原。既有站另外核對遠端 migration 紀錄與本機檔名，避免重播歷史 SQL。未操作正式資料庫。
+
+合併前依 `AGENTS.md` 進行跨工具審查，保留目前的本機分支供比對。
+
 ### 2026-12-13 關於本站（本機，未發布）
 
 - 更新繁中、日文、英文的收錄範圍、歌單來源與勘誤方式。`npm run check` 通過（239 項測試）。`npm run verify:ui -- about --base http://localhost:3100` 與加上 `--mobile` 的繁中自動檢查均通過，已檢視兩張截圖。
