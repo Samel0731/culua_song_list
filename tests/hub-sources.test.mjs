@@ -97,3 +97,26 @@ test('the member export is compressed, so an archive of this size fits the 6 MB 
   assert.deepEqual(JSON.parse(text).candidates,rows);
   const limit=6*1024*1024;assert.ok(Buffer.byteLength(text)>limit,'uncompressed it would be refused');assert.ok(bytes.toString('base64').length<limit);
 });
+
+test('disabled hub sources make no network requests, even with curation URLs configured', async t => {
+  const config = await import('../config/site.mjs');
+  const calls = [];
+  global.fetch = async url => { calls.push(url); throw new Error('unexpected request'); };
+  const key = '../config/site.mjs';
+  const urls = ['FANART_SHEET_CSV_URL', 'FEATURED_WORKS_SHEET_CSV_URL'];
+  for (const name of urls) {
+    const original = process.env[name];
+    process.env[name] = 'https://docs.google.com/spreadsheets/d/e/test/pub?output=csv';
+    t.after(() => {
+      if (original === undefined) delete process.env[name];
+      else process.env[name] = original;
+    });
+  }
+  stubs[key] = { ...config, site: { ...config.site, features: { rkMusic: false, fanart: false } } };
+  try {
+    const hub = await load('utils/fetchHubContent.ts').fetchHubContent();
+    assert.deepEqual(calls, []);
+    assert.deepEqual(hub.sources, []);
+    assert.deepEqual(hub.works, []);
+  } finally { delete stubs[key]; }
+});

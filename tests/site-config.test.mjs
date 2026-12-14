@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { site } from '../config/site.mjs';
+import { pageEnabled, site } from '../config/site.mjs';
 import { archiveSource } from '../data/source.mjs';
 import { ESLint } from 'eslint';
 
@@ -43,4 +43,13 @@ test('feature and configuration folders receive all project lint rules', async (
     assert.ok(custom.length >= 7);
     for (const name of custom) assert.equal(rules[name][0], 2);
   }
+});
+
+test('optional pages can be disabled without disabling songs or statistics', () => {
+  const off = { rkMusic: false, fanart: false, lyricStage: false };
+  for (const path of ['/news', '/timeline', '/discography', '/fanart', '/social', '/stage/song']) {
+    assert.equal(pageEnabled(path, off), false);
+  }
+  for (const path of ['/', '/songs', '/stats', '/about']) assert.equal(pageEnabled(path, off), true);
+  assert.equal(pageEnabled('/fanart', { ...off, fanart: true }), true);
 });

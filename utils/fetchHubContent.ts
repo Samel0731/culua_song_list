@@ -1,3 +1,4 @@
+import { site, primary } from '../config/site.mjs';
 import 'server-only';
 import { unstable_cache } from 'next/cache';
 import { cache } from 'react';
@@ -7,7 +8,7 @@ import { parseNewsList, unattributedEvents, eventPerformers, pageLinks, releaseL
 const NEWS = 'https://rkmusic.jp/info/';
 const RELEASES = 'https://rkmusic.jp/release/?release_cat=fused';
 const TUNECORE = 'https://www.tunecore.co.jp/artists/culua';
-const VIDEOS = 'https://www.youtube.com/feeds/videos.xml?channel_id=UCn1Zf28m6WbhMDjMjdIjOIA';
+const VIDEOS = `https://www.youtube.com/feeds/videos.xml?channel_id=${primary.channelId}`;
 async function read(url: string) {
   if (!safeUrl(url, ['rkmusic.jp', 'www.tunecore.co.jp', 'linkco.re', 'docs.google.com', 'www.youtube.com'])) throw new Error('Unsupported content source');
   const response = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(12000) });
@@ -74,7 +75,7 @@ const getDistributor = unstable_cache(async () => {
 const getVideos = unstable_cache(async () => {
   const videos = parseOfficialVideos(await read(VIDEOS));
   return { videos, updatedAt: new Date().toISOString() };
-}, ['culua-official-videos-v4'], {revalidate:1800});
+}, ['culua-official-videos-v4', VIDEOS], {revalidate:1800});
 const getCuration = unstable_cache(async (url: string, kind: 'fanart' | 'works') => {
   const allowed = safeUrl(url, ['docs.google.com']);
   if (!allowed || !new URL(allowed).pathname.startsWith('/spreadsheets/d/e/')) throw new Error('Use a published Google Sheets CSV URL');
@@ -83,9 +84,17 @@ const getCuration = unstable_cache(async (url: string, kind: 'fanart' | 'works')
 }, ['culua-curation-v1'], { revalidate: 1800 });
 
 export const fetchHubContent = cache(async (): Promise<HubContent> => {
-  const fanUrl = process.env.FANART_SHEET_CSV_URL?.trim() || '';
-  const worksUrl = process.env.FEATURED_WORKS_SHEET_CSV_URL?.trim() || '';
-  const results = await Promise.allSettled([getNews(), getReleases(), getDistributor(), fanUrl ? getCuration(fanUrl, 'fanart') : Promise.resolve(null), worksUrl ? getCuration(worksUrl, 'works') : Promise.resolve(null), getVideos()]);
+  const { rkMusic, fanart } = site.features;
+  const fanUrl = fanart ? process.env.FANART_SHEET_CSV_URL?.trim() || '' : '';
+  const worksUrl = rkMusic ? process.env.FEATURED_WORKS_SHEET_CSV_URL?.trim() || '' : '';
+  const results = await Promise.allSettled([
+    rkMusic ? getNews() : null,
+    rkMusic ? getReleases() : null,
+    rkMusic ? getDistributor() : null,
+    fanUrl ? getCuration(fanUrl, 'fanart') : null,
+    worksUrl ? getCuration(worksUrl, 'works') : null,
+    rkMusic ? getVideos() : null,
+  ]);
   const [news, releases, distributor, fans, selections, videos] = results;
   const sources: SourceState[] = results.map((r, i) => {
     const names = ['RK Music · News', 'RK Music · Releases', 'TuneCore · CULUA', 'X · Selection', 'Music · Selection', 'YouTube · CULUA'];
@@ -95,7 +104,8 @@ export const fetchHubContent = cache(async (): Promise<HubContent> => {
     if (r.status === 'rejected') console.warn(`[CULUA content] ${names[i]}`, r.reason instanceof Error ? r.reason.message : 'fetch failed');
     return { name: names[i], url: urls[i], updatedAt, status: !urls[i] ? 'unconfigured' : failed ? 'error' : updatedAt && Date.now() - Date.parse(updatedAt) > 3600000 ? 'stale' : 'ready' };
   });
-  const works = attachOfficialVideos(mergeWorks(releases.status === 'fulfilled' ? releases.value.works : [], distributor.status === 'fulfilled' ? distributor.value.works : []), videos.status === 'fulfilled' ? videos.value.videos : []);
-  const timeline = [...(news.status === 'fulfilled' ? news.value.events : []), ...works.flatMap(w => w.releaseDate ? [{ id: `release:${w.id}`, title: w.title, date: w.releaseDate, kind: 'release' as const, sourceUrl: w.sourceUrl, artists: w.artists }] : [])].sort((a, b) => b.date.localeCompare(a.date));
-  return { news: news.status === 'fulfilled' ? news.value.news : [], works, timeline, fanPosts: fans.status === 'fulfilled' ? fans.value?.fanPosts || [] : [], selections: selections.status === 'fulfilled' ? selections.value?.selections || [] : [], sources };
+  const works = attachOfficialVideos(mergeWorks(releases.status === 'fulfilled' && releases.value ? releases.value.works : [], distributor.status === 'fulfilled' && distributor.value ? distributor.value.works : []), videos.status === 'fulfilled' && videos.value ? videos.value.videos : []);
+  const timeline = [...(news.status === 'fulfilled' && news.value ? news.value.events : []), ...works.flatMap(w => w.releaseDate ? [{ id: `release:${w.id}`, title: w.title, date: w.releaseDate, kind: 'release' as const, sourceUrl: w.sourceUrl, artists: w.artists }] : [])].sort((a, b) => b.date.localeCompare(a.date));
+  const visible = sources.filter((_, index) => index === 3 ? fanart : rkMusic);
+  return { news: news.status === 'fulfilled' && news.value ? news.value.news : [], works, timeline, fanPosts: fans.status === 'fulfilled' ? fans.value?.fanPosts || [] : [], selections: selections.status === 'fulfilled' ? selections.value?.selections || [] : [], sources: visible };
 });

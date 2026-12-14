@@ -1,3 +1,4 @@
+import { site } from '@/config/site.mjs';
 import ArchiveTabs from '@/app/components/archive/ArchiveTabs';
 import Link from 'next/link';
 import { fetchArchiveCoverage, fetchSongsServer } from '@/utils/fetchSongsServer';
@@ -14,7 +15,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
   const structured = {
     '@context': 'https://schema.org',
     '@type': 'ItemList',
-    name: 'CULUA・NEUN・MEDA 歌回演唱歌曲列表',
+    name: `${site.talents.map(t => t.name).join('・')} 歌回演唱歌曲列表`,
     description: '粉絲整理的 YouTube 直播演唱紀錄；各藝人的收錄範圍不同，以頁面上的說明為準。',
     numberOfItems: listed.length,
     itemListElement: listed.slice(0, 100).map((song, index) => ({ '@type': 'ListItem', position: index + 1, item: { '@type': 'MusicRecording', name: song.songName, byArtist: { '@type': 'MusicGroup', name: song.artist } } })),

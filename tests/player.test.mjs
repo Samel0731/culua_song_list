@@ -26,6 +26,7 @@ function loadSource(relative) {
     if (name.endsWith('.mjs') && name.startsWith('.')) return nativeRequire(path.resolve(path.dirname(file), name));
     if (name.startsWith('@/')) {
       const base = name.slice(2);
+      if (base.endsWith('.mjs')) return nativeRequire(path.resolve(__dirname, '..', base));
       const ext = fs.existsSync(path.resolve(__dirname, '..', `${base}.tsx`)) ? '.tsx' : '.ts';
       return loadSource(base + ext);
     }

@@ -42,6 +42,15 @@
           "state": "detached"
         },
         {
+          "expect": ".hub-home a[href='/news']"
+        },
+        {
+          "expect": ".hub-home a[href='/timeline']"
+        },
+        {
+          "expect": ".hub-home a[href='/discography']"
+        },
+        {
           "screenshot": "home"
         }
       ]

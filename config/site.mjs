@@ -13,3 +13,11 @@ export const site = {
 };
 
 export const primary = site.talents[0];
+
+// These three views share one parser and one group of sources.
+export function pageEnabled(path, features = site.features) {
+  if (['/news', '/discography', '/timeline'].includes(path)) return features.rkMusic;
+  if (path === '/fanart' || path === '/social') return features.fanart;
+  if (path === '/stage' || path.startsWith('/stage/')) return features.lyricStage;
+  return true;
+}

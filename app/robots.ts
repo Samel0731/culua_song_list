@@ -1,3 +1,4 @@
+import { SITE_URL } from '@/utils/seo';
 import { MetadataRoute } from 'next';
 
 export default function robots(): MetadataRoute.Robots {
@@ -9,6 +10,6 @@ export default function robots(): MetadataRoute.Robots {
       disallow: ['/api/', '/admin', '/auth/'],
     },
     // 告訴爬蟲您的地圖在哪裡
-    sitemap: 'https://culuasonglist.netlify.app/sitemap.xml',
+    sitemap: SITE_URL + '/sitemap.xml',
   };
 }

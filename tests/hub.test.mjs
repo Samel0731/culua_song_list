@@ -81,3 +81,14 @@ test('unavailability follows the selected talent and timeline type', () => {
   assert.equal(unavailable(sources({ 'RK Music · News': 'error', 'RK Music · Releases': 'error' }), 'timeline', 'MEDA', 'all'), true);
   assert.equal(unavailable(releasesDown, 'timeline', 'NEUN', 'release'), true);
 });
+
+test('the archive-only home still links to songs without linking to disabled pages', () => {
+  const { site } = require('../config/site.mjs');
+  const original = site.features;
+  try {
+    site.features = { rkMusic: false, fanart: false, lyricStage: false };
+    const html = render('home', { ...content({}), sources: [] });
+    assert.match(html, /href="\/songs"/);
+    assert.doesNotMatch(html, /href="\/(news|discography|timeline|fanart)"/);
+  } finally { site.features = original; }
+});
