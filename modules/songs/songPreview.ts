@@ -1,4 +1,4 @@
-import type { GroupedSong } from '@/utils/dataProcessor';
+import type { GroupedSong } from '@/modules/songs/dataProcessor';
 import { streamsFromSongs } from '@/utils/archive/publicStreams';
 import { packSongs, type PackedSongs } from '@/utils/archive/packedSongs';
 import { searchSongs } from '@/utils/searchText';

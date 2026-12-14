@@ -5,7 +5,7 @@ import { hubCopy } from '@/utils/hubCopy';
 import { browseCopy } from '@/utils/archive/browseCopy';
 import { ExternalLink, Github } from 'lucide-react';
 import { stageCopy } from '@/utils/stageCopy';
-import { useLanguage } from '@/context/LanguageContext';
+import { useLanguage } from '@/modules/i18n/LanguageContext';
 import { talents } from '@/utils/talents';
 
 export default function AboutPage() {

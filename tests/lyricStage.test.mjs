@@ -30,8 +30,8 @@ function load(file) {
   vm.runInThisContext(`(function(require,module,exports){${code}\n})`, { filename: file })(resolver, mod, mod.exports);
   return mod.exports;
 }
-const scenes = load('utils/lyricStage/scenes.ts');
-const timeline = load('utils/lyricStage/timeline.ts');
+const scenes = load('modules/lyric-stage/scenes.ts');
+const timeline = load('modules/lyric-stage/timeline.ts');
 
 test('lyric scenes use Japanese lyrics at ordered MV times, link official videos, and have copy in every language', () => {
   const names = scenes.lyricScenes.map(s => s.songName);
@@ -107,7 +107,7 @@ test('all 51 owner-supplied cues select the right lyric before, at and after bou
 // Some Windows GPUs return NaN from GLSL pow() when the base dips a hair below zero, and bloom spreads one NaN pixel into a black frame.
 // This has blacked out the stage twice, so every shader pow() base must be clamped at zero or be a variable assigned from clamp().
 test('stage shaders only raise bases clamped at zero to a power', () => {
-  for (const file of ['utils/lyricStage/wordRain.ts', 'utils/lyricStage/motifs.ts']) {
+  for (const file of ['modules/lyric-stage/wordRain.ts', 'modules/lyric-stage/motifs.ts']) {
     const source = fs.readFileSync(path.join(repo, file), 'utf8');
     const shaders = [...source.matchAll(/`([^`]*)`/g)].map(match => match[1]).filter(code => /gl_FragColor|gl_Position/.test(code));
     for (const shader of shaders) {
@@ -147,7 +147,7 @@ test('chapter times split the song evenly until every part has a rising MV time,
   assert.deepEqual(timeline.beatAt({ bpm: 120, beatOffsetSeconds: 1 }, 3.25), { beat: 4, phase: .5 });
   assert.equal(timeline.beatAt({ bpm: 120, beatOffsetSeconds: 1 }, .5).beat, -1, 'before the first downbeat counts backwards');
 
-  const { fanLogo } = load('utils/lyricStage/motifs.ts'), png = fs.readFileSync(path.join(repo, 'public', fanLogo.src));
+  const { fanLogo } = load('modules/lyric-stage/motifs.ts'), png = fs.readFileSync(path.join(repo, 'public', fanLogo.src));
   assert.equal(png.toString('latin1', 1, 4), 'PNG', 'the fan logo is a PNG in public/');
   assert.equal(png[25], 6, 'the fan logo keeps its transparent background (RGBA)');
   assert.ok(Math.abs(png.readUInt32BE(16) / png.readUInt32BE(20) - fanLogo.aspect) < 1e-9, 'the logo plane keeps the image proportions');
@@ -209,8 +209,8 @@ afterEach(async () => {
 });
 
 test('without WebGL the stage explains the fallback, keeps attribution and still plays the official video', async () => {
-  const { PlayerProvider, usePlayer } = load('context/PlayerContext.tsx');
-  const { LanguageProvider, useLanguage } = load('context/LanguageContext.tsx');
+  const { PlayerProvider, usePlayer } = load('modules/player/PlayerContext.tsx');
+  const { LanguageProvider, useLanguage } = load('modules/i18n/LanguageContext.tsx');
   const LyricWorld = load('app/stage/[name]/LyricWorld.tsx').default;
   const scene = scenes.lyricScenes[0];
   let player, language;
@@ -237,8 +237,8 @@ test('without WebGL the stage explains the fallback, keeps attribution and still
 });
 
 test('the stage plays the MV as its official work, so Next stays among the originals rather than archive covers', async () => {
-  const { PlayerProvider, usePlayer } = load('context/PlayerContext.tsx');
-  const { LanguageProvider } = load('context/LanguageContext.tsx');
+  const { PlayerProvider, usePlayer } = load('modules/player/PlayerContext.tsx');
+  const { LanguageProvider } = load('modules/i18n/LanguageContext.tsx');
   const LyricWorld = load('app/stage/[name]/LyricWorld.tsx').default;
   const scene = scenes.lyricScenes[0];
   const work = { sourceUrl: 'https://rkmusic.jp/release/onaji/', videoUrl: 'https://youtu.be/8nv2z9xC2CM' };
@@ -259,8 +259,8 @@ test('the stage plays the MV as its official work, so Next stays among the origi
 });
 
 test('shuffle from the stage MV does not pick the same MV again, nor a refreshed copy of the current song', async t => {
-  const { PlayerProvider, usePlayer } = load('context/PlayerContext.tsx');
-  const { LanguageProvider } = load('context/LanguageContext.tsx');
+  const { PlayerProvider, usePlayer } = load('modules/player/PlayerContext.tsx');
+  const { LanguageProvider } = load('modules/i18n/LanguageContext.tsx');
   const LyricWorld = load('app/stage/[name]/LyricWorld.tsx').default;
   const scene = scenes.lyricScenes[0];
   const work = { sourceUrl: 'https://rkmusic.jp/release/onaji/', videoUrl: 'https://youtu.be/8nv2z9xC2CM' };
@@ -291,7 +291,7 @@ test('shuffle from the stage MV does not pick the same MV again, nor a refreshed
 });
 
 test('the player clock reads the registered YouTube player and treats a destroyed one as nothing playing', async () => {
-  const { PlayerProvider, usePlayer } = load('context/PlayerContext.tsx');
+  const { PlayerProvider, usePlayer } = load('modules/player/PlayerContext.tsx');
   let player;
   function Probe() { player = usePlayer(); return null; }
   await act(async () => root.render(React.createElement(PlayerProvider, { initialSongs: [] }, React.createElement(Probe))));

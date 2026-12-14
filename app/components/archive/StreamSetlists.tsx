@@ -1,8 +1,8 @@
 'use client';
 import { useMemo, useRef, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { useLanguage } from '@/context/LanguageContext';
-import { usePlayer, useSongs } from '@/context/PlayerContext';
+import { useLanguage } from '@/modules/i18n/LanguageContext';
+import { usePlayer, useSongs } from '@/modules/player/PlayerContext';
 import { experienceCopy } from '@/utils/archive/experienceCopy';
 import type { PublicPerformance } from '@/utils/archive/publicStreams';
 import { matchesText } from '@/utils/searchText';

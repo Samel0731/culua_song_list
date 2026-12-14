@@ -30,11 +30,11 @@ function ratchet(ruleName, names, message) {
   };
 }
 
-const storageAllowed = new Set(['context/LanguageContext.tsx']);
+const storageAllowed = new Set(['modules/i18n/LanguageContext.tsx']);
 const serverOnlyModules = /(^|\/)(supabaseServer|publicArchiveServer|fetchHubContent)(\.ts)?$|^server-only$/;
 const playerComponents = new Set(['PlayerProvider', 'YouTubePlayer']);
 
-const changelogComment = /✨|✅|終極防線|^\s*(修改|修正|新增)\s*\d*\s*[:：]|^\s*(修改|修正)重點|^\s*(app|context|utils|scripts)\/\S+\.(tsx?|mjs)\s*$/;
+const changelogComment = /✨|✅|終極防線|^\s*(修改|修正|新增)\s*\d*\s*[:：]|^\s*(修改|修正)重點|^\s*(app|modules|utils|scripts)\/\S+\.(tsx?|mjs)\s*$/;
 
 function commentRule(messages, check) {
   return {
@@ -98,7 +98,7 @@ const plugin = {
       },
     },
     'no-direct-storage': {
-      meta: { type: 'problem', messages: { storage: '{{name}} can throw when storage is blocked. Keep browser storage access inside context/LanguageContext.tsx (or add a guarded wrapper and list it in eslint-rules/index.mjs).' } },
+      meta: { type: 'problem', messages: { storage: '{{name}} can throw when storage is blocked. Keep browser storage access inside modules/i18n/LanguageContext.tsx (or add a guarded wrapper and list it in eslint-rules/index.mjs).' } },
       create(context) {
         if (storageAllowed.has(relative(context))) return {};
         return {

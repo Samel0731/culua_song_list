@@ -1,6 +1,6 @@
-import { splitArtists } from './songIdentity';
+import { splitArtists } from '@/modules/songs/songIdentity';
 import { cache } from 'react';
-import type { GroupedSong } from '@/utils/dataProcessor';
+import type { GroupedSong } from '@/modules/songs/dataProcessor';
 import { parseSheet, groupSheetRows, SHEET_URL } from '@/utils/archive/sheet.mjs';
 import { compressedCache } from '@/utils/archive/compressedCache';
 import bundled from '@/utils/archive/legacy-snapshot.json';

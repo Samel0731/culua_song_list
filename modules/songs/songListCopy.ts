@@ -1,4 +1,4 @@
-import type { Language } from '@/utils/translations';
+import type { Language } from '@/modules/i18n/translations';
 
 export const songListCopy = {
   zh: { loading: '正在載入歌單…', failed: '歌單載入失敗，請檢查網路後重試。', queueFailed: '歌單載入失敗，無法切換歌曲。', retry: '重試' },

@@ -1,8 +1,8 @@
 'use client';
 
 import { useState, useEffect, useCallback, useRef } from 'react'; 
-import { useLanguage } from '@/context/LanguageContext';
-import { usePlayer, useSongs } from '@/context/PlayerContext';
+import { useLanguage } from '@/modules/i18n/LanguageContext';
+import { usePlayer, useSongs } from '@/modules/player/PlayerContext';
 import SongsStatus from '@/app/components/archive/SongsStatus';
 import { SkipForward, LogOut } from 'lucide-react';
 import Link from 'next/link';

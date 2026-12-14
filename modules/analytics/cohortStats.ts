@@ -1,4 +1,4 @@
-import type { GroupedSong } from '@/utils/dataProcessor';
+import type { GroupedSong } from '@/modules/songs/dataProcessor';
 import { videoId } from '@/utils/featuredWorks';
 import { versionTalent } from '@/utils/talentScope';
 

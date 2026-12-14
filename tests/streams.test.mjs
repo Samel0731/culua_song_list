@@ -44,8 +44,8 @@ function loadSource(relative) {
   return sourceModule.exports;
 }
 const StreamSetlists = loadSource('app/components/archive/StreamSetlists.tsx').default;
-const { PlayerProvider } = loadSource('context/PlayerContext.tsx');
-const { LanguageProvider } = loadSource('context/LanguageContext.tsx');
+const { PlayerProvider } = loadSource('modules/player/PlayerContext.tsx');
+const { LanguageProvider } = loadSource('modules/i18n/LanguageContext.tsx');
 const tree = props => React.createElement(LanguageProvider, null, React.createElement(PlayerProvider, null, React.createElement(StreamSetlists, props)));
 
 const recorded = { videoId: 'GzB_HSosjw8', title: '【歌枠】新曲でました', date: '2026-08-31', talent: 'CULUA', count: 1 };
@@ -281,7 +281,7 @@ test('each light holds the songs of exactly its talents', async () => {
 });
 
 test('songs per stream leaves out MVs and Shorts and keeps talents apart', () => {
-  const { songsPerStream, artistRows } = loadSource('utils/archive/cohortStats.ts');
+  const { songsPerStream, artistRows } = loadSource('modules/analytics/cohortStats.ts');
   const songs = ['a', 'b', 'c', 'd'].map(name => cohortSong(name, name === 'd' ? 'y' : 'x', ['CULUA', '2026-01-01', 'CULUAlive01'], ...(name === 'a' ? [['CULUA', '2026-01-02', 'CULUAshort1'], ['MEDA', '2026-12-05', 'MEDAlive001']] : [])));
   assert.deepEqual(songsPerStream(songs, 'CULUA'), { streams: 1, average: 4 });
   assert.deepEqual(songsPerStream(songs, 'MEDA'), { streams: 0, average: 0 });
@@ -314,7 +314,7 @@ test('statistics, artists and songs say the list is loading, share one request a
 
 test('the server preview shows the first songs and true totals before the list loads, and never answers another search', async () => {
   const SongsContent = loadSource('app/components/archive/SongsContent.tsx').default;
-  const { songPreview } = loadSource('utils/songPreview.ts');
+  const { songPreview } = loadSource('modules/songs/songPreview.ts');
   const songs = Array.from({ length: 30 }, (_, i) => cohortSong(`Song ${String(i).padStart(2, '0')}`, 'x', ...Array.from({ length: 30 - i }, (_, n) => ['CULUA', '2026-01-01', `stream${String(n).padStart(5, '0')}`])));
   const view = React.createElement(LanguageProvider, null, React.createElement(PlayerProvider, null, React.createElement(SongsContent, { preview: songPreview(songs, '', 'all') })));
   const html = renderToString(view);
@@ -329,8 +329,8 @@ test('the server preview shows the first songs and true totals before the list l
 });
 
 test('reviewed credits resolve only within a title and have no conflicting targets', () => {
-  const { songCredits } = loadSource('utils/songCredits.ts');
-  const { originalArtist, splitArtists } = loadSource('utils/songIdentity.ts');
+  const { songCredits } = loadSource('modules/songs/songCredits.ts');
+  const { originalArtist, splitArtists } = loadSource('modules/songs/songIdentity.ts');
   for (const [title, canonical, ...aliases] of songCredits) {
     for (const credit of [canonical, ...aliases]) assert.equal(originalArtist(title, credit), canonical);
   }
@@ -346,7 +346,7 @@ test('reviewed credits resolve only within a title and have no conflicting targe
 });
 
 test('月光 credit aliases retain the source artist without splitting either work', () => {
-  const { splitArtists } = loadSource('utils/songIdentity.ts');
+  const { splitArtists } = loadSource('modules/songs/songIdentity.ts');
   const credits = ['鬼塚ちひろ', '鬼束ちひろ', '鬼束ちひろ(コラボwith過去のMEDA)', 'キタニタツヤ feat.はるまきごはん', 'キタニタツヤ × はるまきごはん'];
   const groups = splitArtists([{ songName: '月光', versions: credits.map(artist => ({ ...version, artist })) }]);
   assert.deepEqual(groups.map(s => s.versions.length).sort(), [2, 3]);
@@ -354,8 +354,8 @@ test('月光 credit aliases retain the source artist without splitting either wo
 });
 
 test('same title gets separate artist counts, links and legacy timestamp selection', async () => {
-  const { splitArtists } = loadSource('utils/songIdentity.ts');
-  const { timesSung } = loadSource('utils/archive/cohortStats.ts');
+  const { splitArtists } = loadSource('modules/songs/songIdentity.ts');
+  const { timesSung } = loadSource('modules/analytics/cohortStats.ts');
   const { default: Page, generateMetadata } = loadSource('app/songs/[name]/page.tsx');
   const songs = splitArtists([{ songName: '月光', artist: 'A / B / Z', versions: [
     { ...version, artist: 'A / B' }, { ...version, artist: 'Ａ / b', timestampSeconds: 90 },

@@ -1,9 +1,9 @@
 'use client';
 
-import { songKey } from '@/utils/songIdentity';
+import { songKey } from '@/modules/songs/songIdentity';
 import React, { createContext, useContext, useState, useCallback, useRef, useSyncExternalStore } from 'react';
-import { GroupedSong, SongVersion } from '@/utils/dataProcessor';
-import { createSongLibrary, type SongLibrary } from '@/utils/songLibrary';
+import { GroupedSong, SongVersion } from '@/modules/songs/dataProcessor';
+import { createSongLibrary, type SongLibrary } from '@/modules/songs/songLibrary';
 
 export type PlayMode = 'list-loop' | 'version-loop' | 'shuffle';
 // What the embedded YouTube player is doing right now, read on demand without re-rendering.

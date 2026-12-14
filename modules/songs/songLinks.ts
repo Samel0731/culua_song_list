@@ -1,5 +1,5 @@
 import type { SongVersion } from './dataProcessor';
-import { videoId } from './featuredWorks';
+import { videoId } from '@/utils/featuredWorks';
 export function songNameFromParam(value: string) {
   try { return decodeURIComponent(value).trim(); } catch { return value.trim(); }
 }

@@ -1,4 +1,4 @@
-import type { Language } from '@/utils/translations';
+import type { Language } from '@/modules/i18n/translations';
 
 const zh = {
   lanes: '每根長條是一個月的演唱次數，各藝人用同一個刻度。選一個月份，看當月唱了什麼。', chart: '每月演唱次數', period: '期間', all: '全部時間', year: '{year} 年', month: '{year} 年 {month} 月',

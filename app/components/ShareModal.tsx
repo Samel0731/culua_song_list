@@ -5,11 +5,11 @@ import React, { useRef, useState, useEffect } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { toPng } from 'html-to-image';
 import { X, Download } from 'lucide-react';
-import { GroupedSong, SongVersion } from '@/utils/dataProcessor';
+import { GroupedSong, SongVersion } from '@/modules/songs/dataProcessor';
 import { stageCopy } from '@/utils/stageCopy';
-import { useLanguage } from '@/context/LanguageContext';
+import { useLanguage } from '@/modules/i18n/LanguageContext';
 import ShareSiteLink from './ShareSiteLink';
-import { songPath } from '@/utils/songLinks';
+import { songPath } from '@/modules/songs/songLinks';
 
 interface ShareModalProps {
   isOpen: boolean;

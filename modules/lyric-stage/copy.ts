@@ -1,4 +1,4 @@
-import type { Language } from '@/utils/translations';
+import type { Language } from '@/modules/i18n/translations';
 
 const zh = {
   eyebrow: '歌詞舞台', back: '回到歌曲頁', archive: '回到歌回資料庫', enter: '進入歌詞舞台',

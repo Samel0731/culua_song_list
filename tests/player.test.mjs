@@ -35,8 +35,8 @@ function loadSource(relative) {
   vm.runInThisContext(`(function(require,module,exports){${code}\n})`, { filename: file })(localRequire, sourceModule, sourceModule.exports);
   return sourceModule.exports;
 }
-const { PlayerProvider, usePlayer } = loadSource('context/PlayerContext.tsx');
-const { LanguageProvider, useLanguage } = loadSource('context/LanguageContext.tsx');
+const { PlayerProvider, usePlayer } = loadSource('modules/player/PlayerContext.tsx');
+const { LanguageProvider, useLanguage } = loadSource('modules/i18n/LanguageContext.tsx');
 const YouTubePlayer = loadSource('app/components/YouTubePlayer.tsx').default;
 const { videoId } = loadSource('utils/featuredWorks.ts');
 let dom, root;

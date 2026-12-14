@@ -1,4 +1,4 @@
-import type { GroupedSong, SongVersion } from '@/utils/dataProcessor';
+import type { GroupedSong, SongVersion } from '@/modules/songs/dataProcessor';
 import { timestampText } from './packedSongs';
 import { talentById } from './talentRules.mjs';
 import { versionTalent } from '@/utils/talentScope';

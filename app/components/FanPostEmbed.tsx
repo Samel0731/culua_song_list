@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Script from 'next/script';
 import type { FanPost } from '@/utils/contentTypes';
-import { useLanguage } from '@/context/LanguageContext';
+import { useLanguage } from '@/modules/i18n/LanguageContext';
 import { hubCopy } from '@/utils/hubCopy';
 
 interface TwitterWidgets { widgets: { createTweet: (id: string, element: HTMLElement, options: { theme: string; dnt: boolean; lang: string }) => Promise<HTMLElement | undefined> } }

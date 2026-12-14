@@ -1,4 +1,4 @@
-import type { Language } from '@/utils/translations';
+import type { Language } from '@/modules/i18n/translations';
 
 const zh = {
 

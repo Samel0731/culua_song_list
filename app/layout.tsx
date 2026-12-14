@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Archivo } from "next/font/google";
 import "./globals.css";
-import { LanguageProvider } from "@/context/LanguageContext";
+import { LanguageProvider } from "@/modules/i18n/LanguageContext";
 import ClientLayout from "@/app/components/ClientLayout";
 import { fetchHubContent } from '@/utils/fetchHubContent';
 

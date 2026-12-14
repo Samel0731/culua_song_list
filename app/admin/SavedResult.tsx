@@ -1,8 +1,8 @@
 'use client';
-import { useLanguage } from '@/context/LanguageContext';
+import { useLanguage } from '@/modules/i18n/LanguageContext';
 import type { IssueCode } from '@/utils/archive/quality';
 import { experienceCopy, issueLabels } from '@/utils/archive/experienceCopy';
-import { songPath } from '@/utils/songLinks';
+import { songPath } from '@/modules/songs/songLinks';
 
 export type SavedRecord = { command: string; values: Record<string, unknown> };
 export default function SavedResult({ record, demo, issues, hasPublic }: { hasPublic: boolean; issues: IssueCode[]; record: SavedRecord; demo: boolean }) {

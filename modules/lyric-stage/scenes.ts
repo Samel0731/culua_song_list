@@ -1,4 +1,4 @@
-import type { Language } from '@/utils/translations';
+import type { Language } from '@/modules/i18n/translations';
 
 export const motifs = ['labels', 'thermometer', 'inverted', 'puzzle', 'unknown', 'dawn-sun'] as const;
 export type Motif = typeof motifs[number];

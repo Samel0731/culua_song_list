@@ -1,4 +1,4 @@
-import type { GroupedSong, SongVersion } from '@/utils/dataProcessor';
+import type { GroupedSong, SongVersion } from '@/modules/songs/dataProcessor';
 import { videoId } from '@/utils/featuredWorks';
 import type { PublicStream } from './publicStreams';
 

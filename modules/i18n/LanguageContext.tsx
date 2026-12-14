@@ -1,7 +1,7 @@
 'use client';
 
 import React, { createContext, useContext, useSyncExternalStore, useEffect } from 'react';
-import { translations, Language } from '@/utils/translations';
+import { translations, Language } from '@/modules/i18n/translations';
 
 interface LanguageContextType {
   lang: Language;

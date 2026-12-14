@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState, type ReactNode, type RefObject } from 'react';
-import { useLanguage } from '@/context/LanguageContext';
+import { useLanguage } from '@/modules/i18n/LanguageContext';
 import { experienceCopy } from '@/utils/archive/experienceCopy';
 import { inspectQuality, keepDrafts, unpackQuality, type DuplicateCandidate, type QualityData, type WorkspaceReport } from '@/utils/archive/quality';
 import { boundedFetch } from '@/utils/archive/adminRequest.mjs';

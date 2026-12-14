@@ -9,7 +9,7 @@
     "app/components/ShareModal.tsx",
     "app/components/YouTubePlayer.tsx",
     "app/focus/page.tsx",
-    "context/LanguageContext.tsx"
+    "modules/i18n/LanguageContext.tsx"
   ],
   "no-new-timers": [
     "app/components/FanPostEmbed.tsx",

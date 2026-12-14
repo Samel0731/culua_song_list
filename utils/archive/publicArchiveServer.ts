@@ -1,4 +1,4 @@
-import { splitArtists } from '@/utils/songIdentity';
+import { splitArtists } from '@/modules/songs/songIdentity';
 import 'server-only';
 import { serviceClient } from './supabaseServer';
 import { compressedCache } from './compressedCache';

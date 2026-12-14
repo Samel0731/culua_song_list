@@ -4,8 +4,8 @@ import { videoId } from '@/utils/featuredWorks';
 import { fetchHubContent } from '@/utils/fetchHubContent';
 import { fetchSongsServer } from '@/utils/fetchSongsServer';
 import { pageMetadata } from '@/utils/seo';
-import { songNameFromParam } from '@/utils/songLinks';
-import { lyricSceneFor, stagePath } from '@/utils/lyricStage/scenes';
+import { songNameFromParam } from '@/modules/songs/songLinks';
+import { lyricSceneFor, stagePath } from '@/modules/lyric-stage/scenes';
 import LyricWorld from './LyricWorld';
 import '../lyric-stage.css';
 

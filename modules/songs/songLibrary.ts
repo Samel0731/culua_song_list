@@ -1,4 +1,4 @@
-import type { GroupedSong } from '@/utils/dataProcessor';
+import type { GroupedSong } from '@/modules/songs/dataProcessor';
 import { unpackSongs, type PackedSongs, type StreamSummary } from '@/utils/archive/packedSongs';
 
 /** loaded stays true after the first success: a failed refresh keeps the last list and sets failed. */

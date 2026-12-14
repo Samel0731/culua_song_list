@@ -43,7 +43,7 @@ const Admin=loadModule(path.join(repo,'app/admin/Admin.tsx')).default;
 const {inspectQuality:report,packQuality}=loadModule(path.join(repo,'utils/archive/quality.ts'));
 // What /api/admin/quality sends.
 const inspect=data=>packQuality(report(data));
-const {LanguageProvider}=loadModule(path.join(repo,'context/LanguageContext.tsx'));
+const {LanguageProvider}=loadModule(path.join(repo,'modules/i18n/LanguageContext.tsx'));
 const dashboard=role=>({role,streams:[{video_id:'GzB_HSosjw8',title:'歌枠',stream_date:'2026-09-08',duration:4414,version:1,scan_status:'ready',scan_complete:true}],songs:[],aliases:[],unavailable:[],performances:[],evidence:[],candidates:[{id:'candidate',video_id:'GzB_HSosjw8',position:1,name:'深海少女',artist:'ゆうゆ',timestamp_seconds:753,status:'review',reasons:[],version:2}],members:[{id:'owner',email:'owner@example.com',role:'owner',active:true}],revisions:[],jobs:[],settings:{auto_publish:false,dry_run_started_at:'2026-10-10'}});
 async function mount(props,role='editor',data=dashboard(role)) {
   const dom=new JSDOM('<div id="root"></div>',{url:'http://localhost:3000'});

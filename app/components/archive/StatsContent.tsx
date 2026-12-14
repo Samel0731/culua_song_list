@@ -1,12 +1,12 @@
 'use client';
-import { songKey } from '@/utils/songIdentity';
+import { songKey } from '@/modules/songs/songIdentity';
 
 import { useState } from 'react';
-import { useLanguage } from '@/context/LanguageContext';
-import { useSongs } from '@/context/PlayerContext';
+import { useLanguage } from '@/modules/i18n/LanguageContext';
+import { useSongs } from '@/modules/player/PlayerContext';
 import { browseCopy, fill } from '@/utils/archive/browseCopy';
-import { cohortCopy } from '@/utils/archive/cohortCopy';
-import { latestBy, monthsOf, songsDuring, songsPerStream } from '@/utils/archive/cohortStats';
+import { cohortCopy } from '@/modules/analytics/cohortCopy';
+import { latestBy, monthsOf, songsDuring, songsPerStream } from '@/modules/analytics/cohortStats';
 import { hubCopy } from '@/utils/hubCopy';
 import { stageCopy } from '@/utils/stageCopy';
 import { isTalent, singersOf, songsBy, withRange, type TalentCoverage } from '@/utils/talentScope';

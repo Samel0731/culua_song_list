@@ -10,8 +10,9 @@ Next.js 16.5.1 App Router, React/React DOM 19.2.8 with React Compiler, TypeScrip
 
 - `app/`: App Router pages, route handlers and UI. Server utilities load private data; interactive components use `'use client'`.
 - `app/components/archive/`: public archive; `app/admin/`: invited-member administration and isolated demo.
-- `context/PlayerContext.tsx`: shared playback. Never key/remount the player to refresh data; preserve timestamp seeking, repeat/shuffle, original-video and next actions after embed errors.
-- `context/LanguageContext.tsx`: zh/ja/en preference via useSyncExternalStore. Hydrate in Traditional Chinese; language changes must work with blocked storage and retain drafts. Public/admin copy must cover all three languages; source titles and song/artist names remain original.
+- `modules/player/PlayerContext.tsx`: shared playback. Never key/remount the player to refresh data; preserve timestamp seeking, repeat/shuffle, original-video and next actions after embed errors.
+- `modules/i18n/LanguageContext.tsx`: zh/ja/en preference via useSyncExternalStore. Hydrate in Traditional Chinese; language changes must work with blocked storage and retain drafts. Public/admin copy must cover all three languages; source titles and song/artist names remain original.
+- `modules/`: player, i18n, songs, analytics and lyric-stage.
 - `utils/`: shared models, parsing, selectors, copy, SEO and server data. Keep GroupedSong/SongVersion read compatibility, Japanese/Unicode URLs and `songLinks.ts` resolution rules.
 - `utils/archive/`: database clients, typed projections, ingestion, backup, request deadlines, legacy fallback. Use minimal explicit public DTOs; never serialize Dashboard to public clients.
 - `supabase/migrations/`: ordered SQL, RLS, RPC auth, audit history and optimistic version checks. Never replay current remote migrations blindly; new schema changes require a new migration.

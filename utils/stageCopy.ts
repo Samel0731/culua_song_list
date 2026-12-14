@@ -1,4 +1,4 @@
-import { Language } from './translations';
+import { Language } from '@/modules/i18n/translations';
 
 export const stageCopy = {
   zh: {

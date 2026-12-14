@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { useLanguage } from '@/context/LanguageContext';
+import { useLanguage } from '@/modules/i18n/LanguageContext';
 import { normalizeName } from '@/utils/archive/ingestion.mjs';
 import type { Publishing } from './Overview';
 import { timestamp } from './ui';

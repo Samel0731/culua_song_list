@@ -1,5 +1,5 @@
 'use client';
-import { useLanguage } from '@/context/LanguageContext';
+import { useLanguage } from '@/modules/i18n/LanguageContext';
 import { hubCopy } from '@/utils/hubCopy';
 import { talents } from '@/utils/talents';
 

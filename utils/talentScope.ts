@@ -1,4 +1,4 @@
-import type { GroupedSong, SongVersion } from '@/utils/dataProcessor';
+import type { GroupedSong, SongVersion } from '@/modules/songs/dataProcessor';
 import { talents } from '@/utils/talents';
 
 /** A collected talent; since is the first collected date (null until known), from and until the first and latest published ones. */

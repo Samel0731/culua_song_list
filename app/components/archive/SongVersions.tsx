@@ -2,11 +2,11 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { Play } from 'lucide-react';
-import { useLanguage } from '@/context/LanguageContext';
-import { usePlayer } from '@/context/PlayerContext';
+import { useLanguage } from '@/modules/i18n/LanguageContext';
+import { usePlayer } from '@/modules/player/PlayerContext';
 import { browseCopy, fill } from '@/utils/archive/browseCopy';
-import { songPath } from '@/utils/songLinks';
-import type { GroupedSong } from '@/utils/dataProcessor';
+import { songPath } from '@/modules/songs/songLinks';
+import type { GroupedSong } from '@/modules/songs/dataProcessor';
 
 const firstShown = 6;
 

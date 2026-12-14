@@ -2,8 +2,8 @@ import ArchiveTabs from '@/app/components/archive/ArchiveTabs';
 import Link from 'next/link';
 import { fetchArchiveCoverage, fetchSongsServer } from '@/utils/fetchSongsServer';
 import { jsonLd } from '@/utils/seo';
-import { songPath } from '@/utils/songLinks';
-import { songPreview } from '@/utils/songPreview';
+import { songPath } from '@/modules/songs/songLinks';
+import { songPreview } from '@/modules/songs/songPreview';
 import { isTalent, songsBy, withRange } from '@/utils/talentScope';
 export default async function Page({ searchParams }: { searchParams: Promise<{ tab?: string; view?: string; q?: string; talent?: string }> }) {
   const { tab, view, q, talent } = await searchParams;

@@ -1,12 +1,12 @@
 'use client';
 import Link from 'next/link';
-import type { GroupedSong } from '@/utils/dataProcessor';
-import { useLanguage } from '@/context/LanguageContext';
-import { usePlayer } from '@/context/PlayerContext';
+import type { GroupedSong } from '@/modules/songs/dataProcessor';
+import { useLanguage } from '@/modules/i18n/LanguageContext';
+import { usePlayer } from '@/modules/player/PlayerContext';
 import { hubCopy } from '@/utils/hubCopy';
-import { songPath } from '@/utils/songLinks';
-import { lyricStageCopy } from '@/utils/lyricStage/copy';
-import { lyricSceneFor, stagePath } from '@/utils/lyricStage/scenes';
+import { songPath } from '@/modules/songs/songLinks';
+import { lyricStageCopy } from '@/modules/lyric-stage/copy';
+import { lyricSceneFor, stagePath } from '@/modules/lyric-stage/scenes';
 import ShareSiteLink from './ShareSiteLink';
 import { singersOf, versionTalent } from '@/utils/talentScope';
 export default function SongDetail({ song, selected }: { song: GroupedSong; selected: number }) {

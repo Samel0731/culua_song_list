@@ -1,5 +1,5 @@
 'use client';
-import { useLanguage } from '@/context/LanguageContext';
+import { useLanguage } from '@/modules/i18n/LanguageContext';
 import { importHealth } from '@/utils/archive/importHealth';
 import type { Dashboard } from '@/utils/archive/types';
 import ImportStatus from './ImportStatus';

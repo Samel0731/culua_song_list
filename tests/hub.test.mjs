@@ -33,8 +33,8 @@ function load(file) {
   vm.runInThisContext(`(function(require,module,exports){${code}\n})`, { filename: file })(resolver, mod, mod.exports);
   return mod.exports;
 }
-const { LanguageProvider } = load('context/LanguageContext.tsx');
-const { PlayerProvider } = load('context/PlayerContext.tsx');
+const { LanguageProvider } = load('modules/i18n/LanguageContext.tsx');
+const { PlayerProvider } = load('modules/player/PlayerContext.tsx');
 const HubContent = load('app/components/HubContent.tsx').default;
 const { hubCopy } = load('utils/hubCopy.ts');
 const { talents } = load('utils/talents.ts');
