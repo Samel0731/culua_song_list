@@ -224,6 +224,12 @@ CLI restore 額外需要有效 `SUPABASE_OWNER_ACCESS_TOKEN` 及 publishable key
 
 ## 驗證與尚待完成
 
+### 2026-12-15 待查｜正式站歌回資料庫載入時感覺卡住
+
+使用者回報，打開正式站的[歌回資料庫](https://culuasonglist.netlify.app/songs)時，載入過程讓人感覺頁面卡住。目前尚未重現，等待時間與原因待確認。
+
+下次檢查時，分別從首頁點入和直接開啟網址，記錄多久出現載入提示、歌單何時顯示、搜尋何時可操作，並確認等待期間頁面能否回應點擊。
+
 ### 2026-12-14 模組與多站設定（階段 0–4，本機，未發布）
 
 以本機 `dev` 的 `65f7a3e` 為基準，保留比遠端多的一筆 About 修改。單一 Next.js 專案共用 `modules/{songs,player,i18n,analytics,lyric-stage}`。搬移、資料來源、選配頁面分別是 `53f867a`、`bba6c21`、`15768f8`。
