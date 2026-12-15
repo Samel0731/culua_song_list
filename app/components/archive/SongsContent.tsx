@@ -5,13 +5,13 @@ import { useMemo, useState } from 'react';
 import { Play } from 'lucide-react';
 import { useLanguage } from '@/modules/i18n/LanguageContext';
 import { usePlayer, useSongs } from '@/modules/player/PlayerContext';
-import { browseCopy, fill } from '@/utils/archive/browseCopy';
-import { searchSongs } from '@/utils/searchText';
+import { browseCopy, fill } from '@/modules/i18n/browseCopy';
+import { searchSongs } from '@/shared/searchText';
 import { songIndexKey, songIndexKeys } from '@/modules/songs/songIndex';
 import { songsBy } from '@/modules/talents/talentScope';
 import { firstPage as pageSize, singersText, songSorts as sorts, type SongPreview } from '@/modules/songs/songPreview';
 import { unpackSongs } from '@/data/songs/packedSongs';
-import { stageCopy } from '@/utils/stageCopy';
+import { stageCopy } from '@/modules/i18n/stageCopy';
 import SongsStatus from './SongsStatus';
 import SongVersions from './SongVersions';
 

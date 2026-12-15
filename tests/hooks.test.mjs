@@ -20,15 +20,15 @@ test('edited paths come from Codex apply_patch payloads', () => {
     '@@',
     '-a',
     '+b',
-    '*** Add File: utils/new.ts',
+    '*** Add File: shared/new.ts',
     '+export const x = 1;',
-    '*** Update File: utils/old.ts',
-    '*** Move to: utils/renamed.ts',
-    '*** Delete File: utils/gone.ts',
+    '*** Update File: shared/old.ts',
+    '*** Move to: shared/renamed.ts',
+    '*** Delete File: shared/gone.ts',
     '*** Update File: app/page.tsx',
     '*** End Patch',
   ].join('\n');
-  assert.deepEqual(editedPaths({ tool_name: 'apply_patch', tool_input: { command } }), ['app/page.tsx', 'utils/new.ts', 'utils/old.ts', 'utils/renamed.ts']);
+  assert.deepEqual(editedPaths({ tool_name: 'apply_patch', tool_input: { command } }), ['app/page.tsx', 'shared/new.ts', 'shared/old.ts', 'shared/renamed.ts']);
 });
 
 test('payloads without edits yield no paths', () => {
@@ -61,7 +61,7 @@ test('each lint hook matcher covers its agent\'s file-edit tools', () => {
 });
 
 test('lint hook blocks a rule violation from a Codex patch and passes clean files', () => {
-  const scratch = path.join(root, 'utils', `__hook-probe-${process.pid}.ts`);
+  const scratch = path.join(root, 'shared', `__hook-probe-${process.pid}.ts`);
   const run = file => spawnSync(process.execPath, [path.join(root, 'scripts/hooks/lint-edited.mjs')], {
     cwd: root,
     encoding: 'utf8',

@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import Script from 'next/script';
 import type { FanPost } from '@/modules/content/contentTypes';
 import { useLanguage } from '@/modules/i18n/LanguageContext';
-import { hubCopy } from '@/utils/hubCopy';
+import { hubCopy } from '@/modules/i18n/hubCopy';
 
 interface TwitterWidgets { widgets: { createTweet: (id: string, element: HTMLElement, options: { theme: string; dnt: boolean; lang: string }) => Promise<HTMLElement | undefined> } }
 export default function FanPostEmbed({ post }: { post: FanPost }) {

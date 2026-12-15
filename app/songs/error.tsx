@@ -1,7 +1,7 @@
 'use client';
 import { songListCopy } from '@/modules/songs/songListCopy';
 import { useLanguage } from '@/modules/i18n/LanguageContext';
-import { hubCopy } from '@/utils/hubCopy';
+import { hubCopy } from '@/modules/i18n/hubCopy';
 export default function ErrorPage({ reset }: { reset: () => void }) {
   const { lang } = useLanguage();
   const copy = songListCopy[lang];

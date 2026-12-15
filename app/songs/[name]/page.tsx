@@ -1,6 +1,6 @@
 import { notFound, redirect } from 'next/navigation';
 import { fetchArchiveCoverage, fetchSongsServer, resolveSongName } from '@/data/songs/fetchSongsServer';
-import { pageMetadata, SITE_URL, jsonLd } from '@/utils/seo';
+import { pageMetadata, SITE_URL, jsonLd } from '@/shared/seo';
 import { songPath, songNameFromParam } from '@/modules/songs/songLinks';
 import { videoId } from '@/modules/content/featuredWorks';
 import SongDetail from '@/app/components/SongDetail';

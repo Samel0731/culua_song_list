@@ -2,7 +2,7 @@ import { site } from '@/config/site.mjs';
 import ArchiveTabs from '@/app/components/archive/ArchiveTabs';
 import SongDirectory from '@/app/components/archive/SongDirectory';
 import { fetchArchiveCoverage, fetchSongsServer } from '@/data/songs/fetchSongsServer';
-import { jsonLd } from '@/utils/seo';
+import { jsonLd } from '@/shared/seo';
 import { songPreview } from '@/modules/songs/songPreview';
 import { isTalent, songsBy, withRange } from '@/modules/talents/talentScope';
 export default async function Page({ searchParams }: { searchParams: Promise<{ tab?: string; view?: string; q?: string; talent?: string }> }) {

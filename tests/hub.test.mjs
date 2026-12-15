@@ -37,7 +37,7 @@ function load(file) {
 const { LanguageProvider } = load('modules/i18n/LanguageContext.tsx');
 const { PlayerProvider } = load('modules/player/PlayerContext.tsx');
 const HubContent = load('app/components/HubContent.tsx').default;
-const { hubCopy } = load('utils/hubCopy.ts');
+const { hubCopy } = load('modules/i18n/hubCopy.ts');
 const { talents } = load('modules/talents/talents.ts');
 const { unavailable } = load('modules/content/contentSelectors.ts');
 

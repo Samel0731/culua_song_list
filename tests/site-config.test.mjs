@@ -37,7 +37,7 @@ test('other sites, artists and Sheets cannot inherit the original cache or backu
 
 test('feature and configuration folders receive all project lint rules', async () => {
   const eslint = new ESLint();
-  for (const file of ['modules/player/PlayerContext.tsx', 'config/site.mjs', 'data/source.mjs']) {
+  for (const file of ['modules/player/PlayerContext.tsx', 'config/site.mjs', 'data/source.mjs', 'integrations/youtube/youtube.mjs', 'shared/seo.ts']) {
     const { rules } = await eslint.calculateConfigForFile(file);
     const custom = Object.keys(rules).filter(name => name.startsWith('culua/'));
     assert.ok(custom.length >= 7);

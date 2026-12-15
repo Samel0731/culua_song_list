@@ -4,7 +4,7 @@ import Link from 'next/link';
 import type { GroupedSong } from '@/modules/songs/dataProcessor';
 import { useLanguage } from '@/modules/i18n/LanguageContext';
 import { usePlayer } from '@/modules/player/PlayerContext';
-import { hubCopy } from '@/utils/hubCopy';
+import { hubCopy } from '@/modules/i18n/hubCopy';
 import { songPath } from '@/modules/songs/songLinks';
 import { lyricStageCopy } from '@/modules/lyric-stage/copy';
 import { lyricSceneFor, stagePath } from '@/modules/lyric-stage/scenes';

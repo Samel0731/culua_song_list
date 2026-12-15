@@ -1,6 +1,6 @@
 import { pageEnabled } from '@/config/site.mjs';
 import type { MetadataRoute } from 'next';
-import { SITE_URL } from '@/utils/seo';
+import { SITE_URL } from '@/shared/seo';
 import { fetchSongsServer } from '@/data/songs/fetchSongsServer';
 import { songPath } from '@/modules/songs/songLinks';
 export const revalidate = 1800;

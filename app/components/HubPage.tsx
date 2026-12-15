@@ -2,7 +2,7 @@ import { pageEnabled, site } from '@/config/site.mjs';
 import { notFound } from 'next/navigation';
 import HubContent from './HubContent';
 import { fetchHubContent } from '@/modules/content/fetchHubContent';
-import { SITE_URL, jsonLd } from '@/utils/seo';
+import { SITE_URL, jsonLd } from '@/shared/seo';
 
 export default async function HubPage({ view }: { view: 'home' | 'news' | 'works' | 'timeline' | 'fanart' }) {
   const path = { home: '/', news: '/news', works: '/discography', timeline: '/timeline', fanart: '/fanart' }[view];

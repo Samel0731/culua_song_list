@@ -2,7 +2,7 @@
 import { Play } from 'lucide-react';
 import { useLanguage } from '@/modules/i18n/LanguageContext';
 import { usePlayer } from '@/modules/player/PlayerContext';
-import { fill } from '@/utils/archive/browseCopy';
+import { fill } from '@/modules/i18n/browseCopy';
 import { cohortCopy } from '@/modules/analytics/cohortCopy';
 import { latestBy } from '@/modules/analytics/cohortStats';
 import type { GroupedSong } from '@/modules/songs/dataProcessor';

@@ -1,7 +1,7 @@
 'use client';
 import { useState, type ReactNode } from 'react';
 import { useLanguage } from '@/modules/i18n/LanguageContext';
-import { experienceCopy } from '@/utils/archive/experienceCopy';
+import { experienceCopy } from '@/modules/i18n/experienceCopy';
 import type { OverviewStream } from '@/modules/archive/quality';
 import type { Dashboard } from '@/modules/archive/types';
 import { CandidateForm, PerformanceForm } from './forms';

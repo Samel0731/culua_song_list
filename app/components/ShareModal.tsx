@@ -6,7 +6,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import { toPng } from 'html-to-image';
 import { X, Download } from 'lucide-react';
 import { GroupedSong, SongVersion } from '@/modules/songs/dataProcessor';
-import { stageCopy } from '@/utils/stageCopy';
+import { stageCopy } from '@/modules/i18n/stageCopy';
 import { useLanguage } from '@/modules/i18n/LanguageContext';
 import ShareSiteLink from './ShareSiteLink';
 import { songPath } from '@/modules/songs/songLinks';

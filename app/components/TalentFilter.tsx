@@ -1,6 +1,6 @@
 'use client';
 import { useLanguage } from '@/modules/i18n/LanguageContext';
-import { hubCopy } from '@/utils/hubCopy';
+import { hubCopy } from '@/modules/i18n/hubCopy';
 import { talents } from '@/modules/talents/talents';
 
 /** Choose one cohort talent or all of them; the value is the talent name or 'all'. */

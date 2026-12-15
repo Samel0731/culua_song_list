@@ -1,6 +1,6 @@
 import { COMMENT_ONLY_REASON, DESCRIPTION_ONLY_REASON, UNAPPROVED_REASON } from '../analytics/analysis.mjs';
 import { normalizeName } from './ingestion.mjs';
-import { foldText } from '../../utils/searchText';
+import { foldText } from '../../shared/searchText';
 import type { Candidate, Dashboard } from './types';
 
 export const issueCodes = ['name', 'artist', 'time', 'duration', 'range', 'position', 'review', 'conflict', 'scan', 'legacy', 'empty', 'gap', 'match'] as const;

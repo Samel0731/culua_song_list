@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { Play } from 'lucide-react';
 import { useLanguage } from '@/modules/i18n/LanguageContext';
 import { usePlayer } from '@/modules/player/PlayerContext';
-import { browseCopy, fill } from '@/utils/archive/browseCopy';
+import { browseCopy, fill } from '@/modules/i18n/browseCopy';
 import { songPath } from '@/modules/songs/songLinks';
 import type { GroupedSong } from '@/modules/songs/dataProcessor';
 

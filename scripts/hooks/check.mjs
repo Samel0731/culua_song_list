@@ -7,7 +7,7 @@ let input = '';
 for await (const chunk of process.stdin) input += chunk;
 if (JSON.parse(input || '{}').stop_hook_active) process.exit(0);
 
-const changed = spawnSync('git', ['status', '--porcelain', '--', 'app', 'modules', 'config', 'integrations', 'data', 'utils', 'proxy.ts', 'eslint-rules', 'tests'], { cwd: root, encoding: 'utf8' });
+const changed = spawnSync('git', ['status', '--porcelain', '--', 'app', 'modules', 'config', 'integrations', 'shared', 'data', 'proxy.ts', 'eslint-rules', 'tests'], { cwd: root, encoding: 'utf8' });
 if (!changed.stdout.trim()) process.exit(0);
 
 const checks = [

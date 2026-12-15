@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const sourceDirs = ['app', 'modules', 'config', 'integrations', 'data', 'utils'];
+const sourceDirs = ['app', 'modules', 'config', 'integrations', 'shared', 'data'];
 const extensions = ['.ts', '.tsx', '.mjs', '.js'];
 
 function walk(dir) {
@@ -118,7 +118,7 @@ test('public code never imports admin modules', () => {
     if (isAdmin(file)) continue;
     for (const target of node.local) if (isAdmin(target)) violations.push(`${rel(file)} -> ${rel(target)}`);
   }
-  assert.deepEqual(violations, [], `Public pages must not depend on admin code. Move shared logic into utils/:\n${violations.join('\n')}`);
+  assert.deepEqual(violations, [], `Public pages must not depend on admin code. Move shared logic into a public module:\n${violations.join('\n')}`);
 });
 
 test('ratchet baseline lists only files that still need an exception', () => {

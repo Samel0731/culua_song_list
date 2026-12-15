@@ -14,7 +14,7 @@ import { ImportAlert } from './ImportStatus';
 import StreamDetails from './StreamDetails';
 import Settings, { type SettingKey } from './Settings';
 import SavedResult, { type SavedRecord } from './SavedResult';
-import { experienceCopy } from '@/utils/archive/experienceCopy';
+import { experienceCopy } from '@/modules/i18n/experienceCopy';
 import { projectStreams } from '@/data/songs/publicStreams';
 import { backfillBacklog } from '@/modules/analytics/analysis.mjs';
 import { inspectQuality, publishable, unpackQuality, type DuplicateCandidate, type Publishing, type WorkspaceReport } from '@/modules/archive/quality';

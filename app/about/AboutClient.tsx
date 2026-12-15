@@ -2,10 +2,10 @@
 
 import { site } from '@/config/site.mjs';
 import Link from 'next/link';
-import { hubCopy } from '@/utils/hubCopy';
-import { browseCopy } from '@/utils/archive/browseCopy';
+import { hubCopy } from '@/modules/i18n/hubCopy';
+import { browseCopy } from '@/modules/i18n/browseCopy';
 import { ExternalLink, Github } from 'lucide-react';
-import { stageCopy } from '@/utils/stageCopy';
+import { stageCopy } from '@/modules/i18n/stageCopy';
 import { useLanguage } from '@/modules/i18n/LanguageContext';
 import { talents } from '@/modules/talents/talents';
 

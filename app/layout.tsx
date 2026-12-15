@@ -1,4 +1,4 @@
-import { jsonLd } from '@/utils/seo';
+import { jsonLd } from '@/shared/seo';
 import { site, primary } from '@/config/site.mjs';
 import type { Metadata, Viewport } from "next";
 import { Archivo } from "next/font/google";

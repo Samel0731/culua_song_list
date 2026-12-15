@@ -1,4 +1,4 @@
-import { foldText } from '@/utils/searchText';
+import { foldText } from '@/shared/searchText';
 
 const kanaRows: Record<string, string> = { あ: 'ぁあぃいぅうぇえぉお', か: 'ゕかきくゖけこ', さ: 'さしすせそ', た: 'たちっつてと', な: 'なにぬねの', は: 'はひふへほ', ま: 'まみむめも', や: 'ゃやゅゆょよ', ら: 'らりるれろ', わ: 'ゎわゐゑをん' };
 export const songIndexKeys = [...Object.keys(kanaRows), 'kanji', 'A–Z', '0–9', 'other'];

@@ -2,7 +2,7 @@
 import { songKey } from '@/modules/songs/songIdentity';
 import { useState } from 'react';
 import { useLanguage } from '@/modules/i18n/LanguageContext';
-import { browseCopy, fill } from '@/utils/archive/browseCopy';
+import { browseCopy, fill } from '@/modules/i18n/browseCopy';
 import { cohortCopy } from '@/modules/analytics/cohortCopy';
 import { timesSung, latestBy } from '@/modules/analytics/cohortStats';
 import { singersOf } from '@/modules/talents/talentScope';

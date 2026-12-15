@@ -8,9 +8,9 @@ import { Menu, X, ArrowUpRight } from 'lucide-react';
 import { PlayerProvider, usePlayer } from '@/modules/player/PlayerContext';
 import { useLanguage } from '@/modules/i18n/LanguageContext';
 import { GroupedSong } from '@/modules/songs/dataProcessor';
-import { stageCopy } from '@/utils/stageCopy';
+import { stageCopy } from '@/modules/i18n/stageCopy';
 import RightPanel from './RightPanel';
-import { hubCopy } from '@/utils/hubCopy';
+import { hubCopy } from '@/modules/i18n/hubCopy';
 import { talents } from '@/modules/talents/talents';
 
 function LayoutContent({ children }: { children: React.ReactNode }) {

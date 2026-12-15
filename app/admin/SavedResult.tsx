@@ -1,7 +1,7 @@
 'use client';
 import { useLanguage } from '@/modules/i18n/LanguageContext';
 import type { IssueCode } from '@/modules/archive/quality';
-import { experienceCopy, issueLabels } from '@/utils/archive/experienceCopy';
+import { experienceCopy, issueLabels } from '@/modules/i18n/experienceCopy';
 import { songPath } from '@/modules/songs/songLinks';
 
 export type SavedRecord = { command: string; values: Record<string, unknown> };

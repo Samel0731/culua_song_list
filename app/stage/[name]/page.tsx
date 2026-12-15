@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation';
 import { videoId } from '@/modules/content/featuredWorks';
 import { fetchHubContent } from '@/modules/content/fetchHubContent';
 import { fetchSongsServer } from '@/data/songs/fetchSongsServer';
-import { pageMetadata } from '@/utils/seo';
+import { pageMetadata } from '@/shared/seo';
 import { songNameFromParam } from '@/modules/songs/songLinks';
 import { lyricSceneFor, stagePath } from '@/modules/lyric-stage/scenes';
 import LyricWorld from './LyricWorld';

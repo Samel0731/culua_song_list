@@ -3,10 +3,10 @@ import { useMemo, useRef, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useLanguage } from '@/modules/i18n/LanguageContext';
 import { usePlayer, useSongs } from '@/modules/player/PlayerContext';
-import { experienceCopy } from '@/utils/archive/experienceCopy';
+import { experienceCopy } from '@/modules/i18n/experienceCopy';
 import type { PublicPerformance } from '@/data/songs/publicStreams';
-import { matchesText } from '@/utils/searchText';
-import { browseCopy, fill } from '@/utils/archive/browseCopy';
+import { matchesText } from '@/shared/searchText';
+import { browseCopy, fill } from '@/modules/i18n/browseCopy';
 import { streamLength, streamsFromSongs } from '@/data/songs/publicStreams';
 
 const clipTitle = /#shorts|music video|\bMV\b|歌ってみた/i;

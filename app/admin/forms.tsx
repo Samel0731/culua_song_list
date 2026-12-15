@@ -1,5 +1,5 @@
 'use client';
-import { experienceCopy } from '@/utils/archive/experienceCopy';
+import { experienceCopy } from '@/modules/i18n/experienceCopy';
 import { useContext, useEffect, useState } from 'react';
 import { browserClient } from '@/data/supabase/supabaseBrowser';
 import { parseTimestamp } from '@/modules/archive/ingestion.mjs';
@@ -7,7 +7,7 @@ import type { Dashboard, Song, Performance, Evidence, Alias, Stream, AnalysisSeg
 import { nearestSegment, canAdoptEnd, startFlag } from '@/modules/analytics/analysis.mjs';
 import { boundedFetch } from '@/modules/archive/adminRequest.mjs';
 import type { ReviewCandidate } from '@/modules/archive/quality';
-import { matchesText } from '@/utils/searchText';
+import { matchesText } from '@/shared/searchText';
 import { RESTORE_UPLOAD_ERROR, RESTORE_UPLOAD_LIMIT } from './copy';
 import { useAdminCopy, DraftContext, DraftForm, readResponse, values, timestamp, dateTime, Status, Technical, Comparison, usePinned, useDraftText, RecordPreview, OcrRows, type Command, type Run } from './ui';
 export function CandidateForm({ candidate: incoming, video, command, run, duration, next = 1, occupied = false }: {
