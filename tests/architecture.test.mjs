@@ -23,14 +23,41 @@ const files = sourceDirs.flatMap(dir => walk(path.join(root, dir)));
 const rel = file => path.relative(root, file).split(path.sep).join('/');
 const sources = new Map(files.map(file => [file, fs.readFileSync(file, 'utf8')]));
 
-function resolveLocal(specifier, from) {
+function resolveLocal(specifier, from, known = sources) {
   let base;
   if (specifier.startsWith('@/')) base = path.join(root, specifier.slice(2));
   else if (specifier.startsWith('.')) base = path.resolve(path.dirname(from), specifier);
   else return null;
   const candidates = [base, ...extensions.map(ext => base + ext), ...extensions.map(ext => path.join(base, 'index' + ext))];
-  return candidates.find(candidate => sources.has(candidate)) ?? null;
+  return candidates.find(candidate => known.has(candidate)) ?? null;
 }
+
+test('runtime imports have no cycles across application code, proxy and scripts', () => {
+  const code = new Set([...files, ...walk(path.join(root, 'scripts')), path.join(root, 'proxy.ts')]);
+  const visited = new Set(), stack = [], cycles = [];
+  function visit(file) {
+    const i = stack.indexOf(file);
+    if (i !== -1) {
+      cycles.push([...stack.slice(i), file].map(rel).join(' -> '));
+      return;
+    }
+    if (visited.has(file)) return;
+    visited.add(file);
+    stack.push(file);
+    const text = sources.get(file) ?? fs.readFileSync(file, 'utf8');
+    // Strip TypeScript-only edges before following runtime imports and re-exports.
+    const js = /\.tsx?$/.test(file) ? ts.transpileModule(text, {
+      fileName: file, compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ESNext, jsx: ts.JsxEmit.ReactJSX },
+    }).outputText : text;
+    for (const { fileName } of ts.preProcessFile(js, true, true).importedFiles) {
+      const target = resolveLocal(fileName, file, code);
+      if (target) visit(target);
+    }
+    stack.pop();
+  }
+  for (const file of code) visit(file);
+  assert.deepEqual(cycles, []);
+});
 
 const graph = new Map();
 for (const [file, text] of sources) {
