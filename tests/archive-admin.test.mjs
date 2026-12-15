@@ -10,7 +10,6 @@ import {createHash,randomBytes} from 'node:crypto';
 import {gunzipSync} from 'node:zlib';
 import {fileURLToPath} from 'node:url';
 import React,{act} from 'react';
-import {createRoot} from 'react-dom/client';
 import {JSDOM} from 'jsdom';
 import * as ingestion from '../utils/archive/ingestion.mjs';
 import * as requests from '../utils/archive/adminRequest.mjs';
@@ -49,13 +48,17 @@ async function mount(props,role='editor',data=dashboard(role)) {
   const dom=new JSDOM('<div id="root"></div>',{url:'http://localhost:3000'});
   const prior={window:globalThis.window,document:globalThis.document,fetch:globalThis.fetch,FormData:globalThis.FormData,IS_REACT_ACT_ENVIRONMENT:globalThis.IS_REACT_ACT_ENVIRONMENT};
   globalThis.window=dom.window;globalThis.document=dom.window.document;globalThis.FormData=dom.window.FormData;globalThis.IS_REACT_ACT_ENVIRONMENT=true;
+  const uncaught=[];
+  window.addEventListener('error', event => uncaught.push(event.error ?? event.message));
   window.confirm=()=>true;
   window.HTMLDialogElement.prototype.showModal=function(){this.open=true;};
   const calls=[];
   globalThis.fetch=async(url,options)=>{calls.push({url,options});return new Response(JSON.stringify(String(url).includes('/quality')?inspect(data):data),{headers:{'Content-Type':'application/json'}});};
+  // React DOM checks native input support once, so initialize it after installing the JSDOM window.
+  const {createRoot}=await import('react-dom/client');
   const root=createRoot(document.getElementById('root'));
   await act(async()=>root.render(React.createElement(LanguageProvider,null,React.createElement(Admin,props))));
-  return {dom,calls,close:async()=>{window.localStorage.clear();await act(async()=>window.dispatchEvent(new window.StorageEvent('storage',{key:'app-language'})));await act(async()=>root.unmount());dom.window.close();Object.assign(globalThis,prior);}};
+  return {dom,calls,close:async()=>{window.localStorage.clear();await act(async()=>window.dispatchEvent(new window.StorageEvent('storage',{key:'app-language'})));await act(async()=>root.unmount());dom.window.close();Object.assign(globalThis,prior);assert.deepEqual(uncaught,[]);}};
 }
 const setting=text=>[...document.querySelectorAll('.admin-row-open')].find(b=>b.querySelector('strong').textContent===text);
 const button=text=>[...document.querySelectorAll('button')].find(b=>b.textContent===text);
@@ -595,6 +598,7 @@ test('workbench shows whether the daily import is running and the notes from its
  const dom=new JSDOM('<div id="root"></div>',{url:'http://localhost:3000'});
  const prior={window:globalThis.window,document:globalThis.document,IS_REACT_ACT_ENVIRONMENT:globalThis.IS_REACT_ACT_ENVIRONMENT};
  globalThis.window=dom.window;globalThis.document=dom.window.document;globalThis.IS_REACT_ACT_ENVIRONMENT=true;
+ const {createRoot}=await import('react-dom/client');
  const root=createRoot(document.getElementById('root'));
  let opened=0;
  const render=jobs=>act(async()=>root.render(React.createElement(LanguageProvider,null,React.createElement(ImportAlert,{jobs,open:()=>opened++}),React.createElement(ImportStatus,{jobs}))));

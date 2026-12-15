@@ -9,6 +9,7 @@ import ts from 'typescript';
 import { JSDOM } from 'jsdom';
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
+import * as three from 'three';
 
 const require = createRequire(import.meta.url), repo = fileURLToPath(new URL('../', import.meta.url));
 const cache = new Map();
@@ -18,6 +19,7 @@ function load(file) {
   const mod = { exports: {} }; cache.set(file, mod);
   const code = ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { target: ts.ScriptTarget.ES2017, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true } }).outputText;
   const resolver = name => {
+    if (name === 'three') return three;
     if (name === 'next/navigation') return { usePathname: () => '/stage' };
     if (name === 'next/link') return { __esModule: true, default: ({ href, children, ...rest }) => React.createElement('a', { href, ...rest }, children) };
     if (name.startsWith('@/') || name.startsWith('.')) {
