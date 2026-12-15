@@ -13,6 +13,9 @@ export const site = {
 };
 
 export const primary = site.talents[0];
+// Artwork and manually reviewed credits belong to this archive only.
+export const originalArchive = primary.id === 'culua' && primary.channelId === 'UCn1Zf28m6WbhMDjMjdIjOIA'
+  && primary.name === 'CULUA' && site.name === 'CULUA Fan Archive' && site.url === 'https://culuasonglist.netlify.app';
 
 // These three views share one parser and one group of sources.
 export function pageEnabled(path, features = site.features) {

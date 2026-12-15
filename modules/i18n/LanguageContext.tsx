@@ -1,5 +1,6 @@
 'use client';
 
+import { originalArchive, site } from '@/config/site.mjs';
 import React, { createContext, useContext, useSyncExternalStore, useEffect } from 'react';
 import { translations, Language } from '@/modules/i18n/translations';
 
@@ -56,8 +57,12 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => { document.documentElement.lang = lang === 'zh' ? 'zh-Hant' : lang; }, [lang]);
 
+  const t = originalArchive ? translations[lang] : {
+    ...translations[lang], title: site.name, footer: site.name,
+    about_subtitle: site.name, about_intro_content_2: site.talents.map(talent => talent.name).join(' · '),
+  };
   return (
-    <LanguageContext.Provider value={{ lang, setLang: setLanguage, t: translations[lang] }}>
+    <LanguageContext.Provider value={{ lang, setLang: setLanguage, t }}>
       {children}
     </LanguageContext.Provider>
   );

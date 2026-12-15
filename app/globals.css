@@ -78,7 +78,10 @@ h1, h2, h3 { text-wrap: balance; }
 .site-shell.has-player { padding-bottom: 310px; --player-reserved: 310px; }
 .site-header { height: 72px; position: sticky; top: 0; z-index: 40; display: flex; align-items: center; justify-content: space-between; gap: 24px; padding-inline: var(--edge); border-bottom: 1px solid var(--line); background: var(--ink); }
 .brand, .footer-brand { font-weight: 900; font-stretch: 125%; letter-spacing: -.04em; line-height: 1; }
-.brand { font-size: 26px; }
+.brand { font-size: 26px; min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 640px) {
+  .brand.long-name { font-size: 16px; line-height: 1.1; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+}
 .brand span, .footer-brand span { display: block; font-size: 11px; font-weight: 500; font-stretch: 100%; letter-spacing: 0; color: var(--mute); margin-top: 4px; }
 .desktop-nav { display: flex; align-self: stretch; gap: clamp(18px, 2.6vw, 40px); }
 .desktop-nav a { display: flex; align-items: center; font-size: 15px; color: var(--mute); border-block: 3px solid transparent; }

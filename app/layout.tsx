@@ -1,3 +1,4 @@
+import { archiveConfigured } from '@/data/supabase/supabaseServer';
 import { jsonLd } from '@/shared/seo';
 import { site, primary } from '@/config/site.mjs';
 import type { Metadata, Viewport } from "next";
@@ -118,7 +119,7 @@ export default async function RootLayout({
         />
         <LanguageProvider>
           <a href="#main-content" className="skip-link">Skip to content</a>
-          <ClientLayout initialOriginals={originals}>
+          <ClientLayout showAdmin={archiveConfigured()} initialOriginals={originals}>
             {children}
           </ClientLayout>
         </LanguageProvider>

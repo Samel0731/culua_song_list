@@ -1,3 +1,4 @@
+import { primary } from '@/config/site.mjs';
 import type { GroupedSong } from '@/modules/songs/dataProcessor';
 import { streamsFromSongs } from '@/data/songs/publicStreams';
 import { packSongs, type PackedSongs } from '@/data/songs/packedSongs';
@@ -12,7 +13,7 @@ export const songSorts = {
   last: (a: GroupedSong, b: GroupedSong) => latest(b).localeCompare(latest(a)),
   name: (a: GroupedSong, b: GroupedSong) => a.songName.localeCompare(b.songName, 'ja'),
 };
-export const singersText = (songs: GroupedSong[], talent: string) => talent !== 'all' ? talent : [...new Set(songs.flatMap(s => s.versions.map(versionTalent)))].join('・') || 'CULUA';
+export const singersText = (songs: GroupedSong[], talent: string) => talent !== 'all' ? talent : [...new Set(songs.flatMap(s => s.versions.map(versionTalent)))].join('・') || primary.name;
 
 /** The first rows of the song finder, rendered by the server while the whole list is still loading in the browser. */
 export type SongPreview = { first: PackedSongs; total: number; found: number; singers: string };

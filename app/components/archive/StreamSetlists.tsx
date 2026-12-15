@@ -1,4 +1,5 @@
 'use client';
+import { primary } from '@/config/site.mjs';
 import { useMemo, useRef, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useLanguage } from '@/modules/i18n/LanguageContext';
@@ -20,7 +21,7 @@ export default function StreamSetlists({ talent = 'all' }: { talent?: string }) 
   const [pickedMonth, setMonth] = useState<string | null>(null), [clips, setClips] = useState(false), [extra, setExtra] = useState(0);
   const heading = useRef<HTMLHeadingElement>(null);
   const router = useRouter(), pathname = usePathname(), params = useSearchParams();
-  const inScope = (s: { talent?: string }) => talent === 'all' || (s.talent || 'CULUA') === talent;
+  const inScope = (s: { talent?: string }) => talent === 'all' || (s.talent || primary.name) === talent;
   const inTalent = archive?.streams.filter(inScope);
   // One-song MVs and Shorts stay out of the stream list unless asked for, or when the talent has nothing else.
   const performed = inTalent?.filter(s => s.count > 1 || !clipTitle.test(s.title));
@@ -52,7 +53,7 @@ export default function StreamSetlists({ talent = 'all' }: { talent?: string }) 
   return <section className="stream-setlists">
     <div className="stream-stage">
       {stream ? <>
-        <p className="stream-meta"><span>{!selected || selected === listed?.[0]?.videoId ? c.latest : c.streams}</span><span>{stream.talent || 'CULUA'} · {date(stream.date)} · {c.count} {stream.count} {stream.count === 1 ? c.unitSingle : c.unit}</span><a className="text-link" href={`https://www.youtube.com/watch?v=${stream.videoId}`} target="_blank" rel="noreferrer">{c.original}</a></p>
+        <p className="stream-meta"><span>{!selected || selected === listed?.[0]?.videoId ? c.latest : c.streams}</span><span>{stream.talent || primary.name} · {date(stream.date)} · {c.count} {stream.count} {stream.count === 1 ? c.unitSingle : c.unit}</span><a className="text-link" href={`https://www.youtube.com/watch?v=${stream.videoId}`} target="_blank" rel="noreferrer">{c.original}</a></p>
         <h1 ref={heading} tabIndex={-1} lang="ja">{stream.title}</h1>
         {stream.count === 0 && <><p>{c.empty}</p>{previous && <button className="stage-button more-button" onClick={() => update('video', previous.videoId)}>{c.previous}</button>}</>}
         {songs.length > 1 && <><div className="stream-strip" aria-hidden="true">{songs.map((p, i) => <button key={p.id} tabIndex={-1} title={p.name} lang="ja" className={isCurrent(p) ? 'active' : ''} style={{ left: `${p.version.timestampSeconds / length * 100}%`, width: `${((songs[i + 1]?.version.timestampSeconds ?? length) - p.version.timestampSeconds) / length * 100}%` }} onClick={() => play(p)}>{p.name}</button>)}</div><p className="stream-scale"><span>{b.start}</span><span>{b.strip}</span><span>{length === stream.duration ? '' : '≈ '}{clock(length)}</span></p></>}

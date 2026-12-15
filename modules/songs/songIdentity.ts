@@ -1,10 +1,11 @@
+import { originalArchive } from '@/config/site.mjs';
 import type { GroupedSong } from './dataProcessor';
 
 import { songCredits } from './songCredits';
 
 export const artistKey = (artist: string) => artist.normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase();
 const credits = new Map<string, Map<string, string>>();
-for (const [title, canonical, ...aliases] of songCredits) {
+for (const [title, canonical, ...aliases] of originalArchive ? songCredits : []) {
   const byArtist = credits.get(title) ?? new Map<string, string>();
   for (const credit of [canonical, ...aliases]) byArtist.set(artistKey(credit), canonical);
   credits.set(title, byArtist);

@@ -1,3 +1,4 @@
+import { primary } from '@/config/site.mjs';
 import { notFound, redirect } from 'next/navigation';
 import { fetchArchiveCoverage, fetchSongsServer, resolveSongName } from '@/data/songs/fetchSongsServer';
 import { pageMetadata, SITE_URL, jsonLd } from '@/shared/seo';
@@ -29,7 +30,7 @@ export async function generateMetadata(props: Props) {
   const { name, song, path, choices } = await resolvePage(props);
   const singers = song ? singersOf(song).join('、') : '';
   const title = song && choices.length > 1 ? name + ' · ' + song.artist : name;
-  return pageMetadata(`${title}｜${singers || 'CULUA'} 歌回・翻唱紀錄`, song ? `${singers} 演唱 ${name}（原唱：${song.artist}）的 ${song.versions.length} 筆歌回紀錄。查看演唱日期與 YouTube 時間戳，直接播放並分享。` : `${name} 的歌回紀錄與演唱時間戳。`, path);
+  return pageMetadata(`${title}｜${singers || primary.name} 歌回・翻唱紀錄`, song ? `${singers} 演唱 ${name}（原唱：${song.artist}）的 ${song.versions.length} 筆歌回紀錄。查看演唱日期與 YouTube 時間戳，直接播放並分享。` : `${name} 的歌回紀錄與演唱時間戳。`, path);
 }
 
 export default async function Page(props: Props) {
