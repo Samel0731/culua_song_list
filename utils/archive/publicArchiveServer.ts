@@ -20,7 +20,8 @@ const readRows = compressedCache(async () => {
 }, 'public-stream-source-rows-v7:'+source.key);
 
 async function read(): Promise<PublicArchive> {
-  if (source.kind !== 'supabase') {
+  // A public-only deployment can read the snapshot but cannot query the service tables.
+  if (source.kind !== 'supabase' || !process.env.SUPABASE_SERVICE_ROLE_KEY) {
     const snapshot = await fetchArchiveSnapshot();
     return { streams: streamsFromSongs(snapshot.songs), songs: snapshot.songs, stale: true, checkedAt: null };
   }

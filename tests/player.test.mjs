@@ -127,6 +127,20 @@ async function provider(songs, originals = featuredWorks) {
   return { get state() { return state; }, async call(name, ...args) { await act(async () => state[name](...args)); } };
 }
 
+test('archive navigation starts one request shared with subscribers and later visits', async () => {
+  const server = serveSongs();
+  const { state: { library } } = await provider();
+  assert.deepEqual(server.calls, []);
+  library.warm();
+  assert.deepEqual(server.calls, ['/api/archive/songs']);
+  const close = library.open(() => {});
+  await library.load();
+  close();
+  library.warm();
+  assert.equal(library.get().songs.length, 2);
+  assert.equal(server.calls.length, 1);
+});
+
 test('the player, share card and focus page show the selected version artist with a song fallback', async () => {
   const [RightPanel, FocusPage] = ['app/components/RightPanel.tsx', 'app/focus/page.tsx'].map(file => loadSource(file).default);
   const song = { ...track('Shared title', [{ ...version(12), artist: 'Artist B' }, version(30)]), artist: 'Artist A / Artist B' };

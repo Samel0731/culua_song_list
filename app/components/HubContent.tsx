@@ -21,6 +21,7 @@ type View = 'home' | 'news' | 'works' | 'timeline' | 'fanart';
 export default function HubContent({ data, view, today }: { data: Content; view: View; today: string }) {
   const { lang } = useLanguage(); const c = hubCopy[lang];
   const router = useRouter();
+  const { library } = usePlayer();
   const [query, setQuery] = useState('');
   const [period, setPeriod] = useState<'upcoming' | 'history'>(() => data.timeline.some(e => e.date >= today) ? 'upcoming' : 'history');
   const [kind, setKind] = useState<'all' | 'event' | 'release'>('all');
@@ -35,8 +36,8 @@ export default function HubContent({ data, view, today }: { data: Content; view:
     <section className="hub-hero">
       <div className="hero-beams" aria-hidden="true"><span/><span/><span/></div>
       <h1>{site.features.rkMusic ? c.tagline : site.name}</h1>{site.features.rkMusic && <p>{c.unofficial}{lang === 'en' ? '. ' : '。'}{c.intro}</p>}
-      <form className="hero-search" action="/songs" onSubmit={event => { event.preventDefault(); const q = String(new FormData(event.currentTarget).get('q') || ''); router.push(`/songs?q=${encodeURIComponent(q)}`); }}><label className="sr-only" htmlFor="home-search">{c.search}</label><input id="home-search" name="q" type="search" placeholder={c.search}/><button aria-label={c.search}><Search size={28}/></button></form>
-      <div className="hero-links"><Link className="text-link" href="/songs">{c.archive}</Link><Link className="text-link" href="/songs?view=streams">{browseCopy[lang].streams}</Link></div>
+      <form className="hero-search" action="/songs" onSubmit={event => { event.preventDefault(); const q = String(new FormData(event.currentTarget).get('q') || ''); library.warm(); router.push(`/songs?q=${encodeURIComponent(q)}`); }}><label className="sr-only" htmlFor="home-search">{c.search}</label><input id="home-search" name="q" type="search" placeholder={c.search}/><button aria-label={c.search}><Search size={28}/></button></form>
+      <div className="hero-links"><Link className="text-link" onNavigate={library.warm} href="/songs">{c.archive}</Link><Link className="text-link" onNavigate={library.warm} href="/songs?view=streams">{browseCopy[lang].streams}</Link></div>
     </section>
     {site.features.rkMusic && <>
     <div className="hub-overview">

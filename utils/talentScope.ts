@@ -23,9 +23,18 @@ export function singersOf(song: GroupedSong): string[] {
 
 /** Widens each talent to its published performances: backfilled streams are older than the day collection was switched on. */
 export function withRange(coverage: TalentCoverage[] | null, songs: GroupedSong[]): TalentCoverage[] | null {
-  return coverage && coverage.map(t => {
-    const dates = songsBy(songs, t.name).flatMap(s => s.versions.map(v => v.date)).sort();
-    return dates.length ? { ...t, since: t.since && t.since < dates[0] ? t.since : dates[0], from: dates[0], until: dates[dates.length - 1] } : t;
+  if (!coverage?.length) return coverage;
+  const ranges = new Map<string, { from: string; until: string }>();
+  for (const song of songs) for (const version of song.versions) {
+    const name = versionTalent(version);
+    const range = ranges.get(name);
+    if (!range) ranges.set(name, { from: version.date, until: version.date });
+    else if (version.date < range.from) range.from = version.date;
+    else if (version.date > range.until) range.until = version.date;
+  }
+  return coverage.map(t => {
+    const range = ranges.get(t.name);
+    return range ? { ...t, ...range, since: t.since && t.since < range.from ? t.since : range.from } : t;
   });
 }
 

@@ -313,6 +313,28 @@ test('statistics, artists and songs say the list is loading, share one request a
   assert.ok(document.querySelector('.lanes') && document.querySelector('.artist-row') && document.querySelector('.song-row'));
 });
 
+test('coverage finds both ends per singer regardless of song order and preserves earlier collection dates', () => {
+  const { withRange } = loadSource('utils/talentScope.ts');
+  const coverage = [{name:'CULUA', since:'2020-01-01'}, {name:'NEUN', since:'2026-04-01'}, {name:'MEDA', since:null}];
+  const songs = [{versions:[{date:'2026-01-03'}, {talent:'NEUN',date:'2025-12-01'}]},
+    {versions:[{date:'2026-01-01'}, {date:'2026-01-04'}]}];
+  assert.deepEqual(withRange(coverage, songs), [
+    {name:'CULUA', since:'2020-01-01', from:'2026-01-01', until:'2026-01-04'},
+    {name:'NEUN', since:'2025-12-01', from:'2025-12-01', until:'2025-12-01'},
+    coverage[2],
+  ]);
+  assert.equal(withRange(null, songs), null);
+});
+
+test('the archive directory keeps crawlable artist-specific links in the initial HTML', () => {
+  const Directory = loadSource('app/components/archive/SongDirectory.tsx').default;
+  const html = renderToString(React.createElement(Directory, { entries: [['A/B', 'A & B'], ['A/B', '<other>']] }));
+  const doc = new JSDOM(html).window.document;
+  assert.deepEqual([...doc.querySelectorAll('.song-directory a')].map(a => a.getAttribute('href')),
+    ['/songs/A%2FB?artist=A+%26+B', '/songs/A%2FB?artist=%3Cother%3E']);
+  assert.equal(doc.querySelector('other'), null);
+});
+
 test('the server preview shows the first songs and true totals before the list loads, and never answers another search', async () => {
   const SongsContent = loadSource('app/components/archive/SongsContent.tsx').default;
   const { songPreview } = loadSource('modules/songs/songPreview.ts');

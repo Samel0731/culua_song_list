@@ -78,6 +78,11 @@
           "state": "attached"
         },
         {
+          "expect": "details.song-directory a[href^='/songs/']",
+          "state": "attached",
+          "min": 20
+        },
+        {
           "expect": "button.archive-refresh",
           "state": "detached"
         },
@@ -484,6 +489,29 @@
         {
           "expect": ".player-track strong",
           "text": "夢追い人"
+        },
+        {
+          "expectTagged": ".player-video iframe",
+          "as": "player-iframe"
+        },
+        {
+          "nav": "/songs"
+        },
+        {
+          "expect": "#song-query"
+        },
+        {
+          "expectTagged": ".player-video iframe",
+          "as": "player-iframe"
+        },
+        {
+          "click": ".song-directory summary"
+        },
+        {
+          "click": ".song-directory a small"
+        },
+        {
+          "expect": ".song-detail"
         },
         {
           "expectTagged": ".player-video iframe",

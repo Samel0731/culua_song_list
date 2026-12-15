@@ -28,15 +28,19 @@ export function createSongLibrary(songs?: GroupedSong[]) {
     } catch { set({ busy: false, failed: true }); }
   }
   const load = () => request ??= read().finally(() => { request = null; });
+  const warm = () => {
+    if (!state.loaded || Date.now() - loadedAt > freshFor) void load();
+  };
 
   return {
     get: () => state,
     getInitial: () => initial,
     load,
+    warm,
     /** For pages that show the list: subscribing loads it, or refreshes one older than five minutes. */
     open(listener: () => void) {
       listeners.add(listener);
-      if (!state.loaded || Date.now() - loadedAt > freshFor) void load();
+      warm();
       return () => { listeners.delete(listener); };
     },
   };
