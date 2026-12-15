@@ -32,7 +32,7 @@ function resolveLocal(specifier, from, known = sources) {
   return candidates.find(candidate => known.has(candidate)) ?? null;
 }
 
-test('runtime imports have no cycles across application code, proxy and scripts', () => {
+test('imports including type-only references have no cycles across application code, proxy and scripts', () => {
   const code = new Set([...files, ...walk(path.join(root, 'scripts')), path.join(root, 'proxy.ts')]);
   const visited = new Set(), stack = [], cycles = [];
   function visit(file) {
@@ -45,11 +45,7 @@ test('runtime imports have no cycles across application code, proxy and scripts'
     visited.add(file);
     stack.push(file);
     const text = sources.get(file) ?? fs.readFileSync(file, 'utf8');
-    // Strip TypeScript-only edges before following runtime imports and re-exports.
-    const js = /\.tsx?$/.test(file) ? ts.transpileModule(text, {
-      fileName: file, compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ESNext, jsx: ts.JsxEmit.ReactJSX },
-    }).outputText : text;
-    for (const { fileName } of ts.preProcessFile(js, true, true).importedFiles) {
+    for (const { fileName } of ts.preProcessFile(text, true, true).importedFiles) {
       const target = resolveLocal(fileName, file, code);
       if (target) visit(target);
     }

@@ -11,6 +11,7 @@ export type DuplicateCandidate = { id: string; version: number; video: string; s
 export type ReviewCandidate = Omit<Candidate, 'source_id' | 'human_edited'>;
 // ready, new and check can be published. new: complete, but its title and artist are not in the catalog yet. check: something
 // a person should read first (see reviewState). blocked: publishing would fail or pick one of several songs for the same slot. A hidden song has a performance that is not public.
+export type Publishing = { song: OverviewSong; stream: OverviewStream };
 export type OverviewSong = { id: string; position: number; state: 'ready' | 'new' | 'check' | 'blocked' | 'published' | 'hidden'; codes: IssueCode[]; rival: boolean; candidate?: ReviewCandidate };
 // backfill: a hidden past stream whose setlist search has not ended, so having no songs yet is expected.
 export type OverviewStream = { video: string; title: string; date: string; talent?: string; duration: number | null; songs: OverviewSong[]; count: number; codes: IssueCode[]; backfill: boolean };

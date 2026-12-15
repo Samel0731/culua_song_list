@@ -9,7 +9,7 @@ import { Comparison, ConfirmDialog, DraftContext, DraftForm, Technical, OcrRows,
 import { adminCopy, type CopyKey } from './copy';
 import { demoDashboard, demoCommand } from './demoData';
 import QualityPanel, { Duplicates, type BatchOutcome } from './QualityPanel';
-import Overview, { exclusionCopy, overviewCopy, type Publishing } from './Overview';
+import Overview, { exclusionCopy, overviewCopy } from './Overview';
 import { ImportAlert } from './ImportStatus';
 import StreamDetails from './StreamDetails';
 import Settings, { type SettingKey } from './Settings';
@@ -17,7 +17,7 @@ import SavedResult, { type SavedRecord } from './SavedResult';
 import { experienceCopy } from '@/utils/archive/experienceCopy';
 import { projectStreams } from '@/utils/archive/publicStreams';
 import { backfillBacklog } from '@/utils/archive/analysis.mjs';
-import { inspectQuality, publishable, unpackQuality, type DuplicateCandidate, type WorkspaceReport } from '@/utils/archive/quality';
+import { inspectQuality, publishable, unpackQuality, type DuplicateCandidate, type Publishing, type WorkspaceReport } from '@/utils/archive/quality';
 import './admin.css';
 
 type Failure = Error & { current?: Record<string, unknown>; status?: number; uncertain?: boolean; requestId?: string };

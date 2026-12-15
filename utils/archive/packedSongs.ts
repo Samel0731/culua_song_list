@@ -1,8 +1,7 @@
 import type { GroupedSong, SongVersion } from '@/modules/songs/dataProcessor';
 import { videoId } from '@/utils/featuredWorks';
-import type { PublicStream } from './publicStreams';
 
-export type StreamSummary = Omit<PublicStream, 'songs'>;
+export type StreamSummary = { videoId: string; title: string; date: string; talent: string; count: number; duration?: number | null };
 /** Stream index, start in seconds, song link when it is not the usual timestamped one, artist when it differs from the song's, position when another song starts at the same second. */
 export type PackedVersion = [number, number, (string | null)?, (string | null)?, number?];
 export type PackedSongs = { streams: StreamSummary[]; songs: [string, string, PackedVersion[]][] };

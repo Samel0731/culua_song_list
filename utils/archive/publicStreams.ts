@@ -1,11 +1,11 @@
 import type { GroupedSong, SongVersion } from '@/modules/songs/dataProcessor';
-import { timestampText } from './packedSongs';
+import { timestampText, type StreamSummary } from './packedSongs';
 import { primary } from '../../config/site.mjs';
 import { talentById } from './talentRules.mjs';
 import { versionTalent } from '@/utils/talentScope';
 
 export type PublicPerformance = { id: string; position: number; name: string; artist: string; version: SongVersion };
-export type PublicStream = { videoId: string; title: string; date: string; talent: string; count: number; duration?: number | null; songs: PublicPerformance[] };
+export type PublicStream = StreamSummary & { songs: PublicPerformance[] };
 export type PublicArchive = { streams: PublicStream[]; songs: GroupedSong[]; stale: boolean; checkedAt: string | null };
 
 // Explicit projection: never serialize database rows or private operational fields.
