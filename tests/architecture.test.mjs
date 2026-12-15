@@ -32,8 +32,24 @@ function resolveLocal(specifier, from, known = sources) {
   return candidates.find(candidate => known.has(candidate)) ?? null;
 }
 
+const code = new Set([...files, ...walk(path.join(root, 'scripts')), path.join(root, 'proxy.ts')]);
+
+test('local imports resolve inside the checked source tree, including Node scripts', () => {
+  const missing = [];
+  for (const file of code) {
+    const text = sources.get(file) ?? fs.readFileSync(file, 'utf8');
+    for (const { fileName } of ts.preProcessFile(text, true, true).importedFiles) {
+      if (!fileName.startsWith('.') && !fileName.startsWith('@/')) continue;
+      if (resolveLocal(fileName, file, code)) continue;
+      const asset = fileName.startsWith('@/') ? path.join(root, fileName.slice(2)) : path.resolve(path.dirname(file), fileName);
+      if (/\.(css|json)$/.test(asset) && fs.existsSync(asset)) continue;
+      missing.push(`${rel(file)} -> ${fileName}`);
+    }
+  }
+  assert.deepEqual(missing, []);
+});
+
 test('imports including type-only references have no cycles across application code, proxy and scripts', () => {
-  const code = new Set([...files, ...walk(path.join(root, 'scripts')), path.join(root, 'proxy.ts')]);
   const visited = new Set(), stack = [], cycles = [];
   function visit(file) {
     const i = stack.indexOf(file);
