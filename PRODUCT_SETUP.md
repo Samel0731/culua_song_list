@@ -98,7 +98,7 @@
 
 ### 收錄 NEUN／MEDA
 
-worker 只掃描 `archive_talents` 中已開始收錄的歌手頻道；CULUA 保留既有的啟用時間與匯入的歷史資料，NEUN、MEDA 預設尚未收錄。歌枠判斷依 `utils/archive/talentRules.mjs`：CULUA、MEDA 標題含「歌枠」，NEUN 標題含 `SINGING`、「歌枠」或 `karaoke`（不分大小寫；涵蓋 2024–2026 年的各種舊標題），且須為已結束直播、片長至少 20 分鐘（排除 Shorts 與首播翻唱）。
+worker 只掃描 `archive_talents` 中已開始收錄的歌手頻道；CULUA 保留既有的啟用時間與匯入的歷史資料，NEUN、MEDA 預設尚未收錄。歌枠判斷依 `modules/talents/talentRules.mjs`：CULUA、MEDA 標題含「歌枠」，NEUN 標題含 `SINGING`、「歌枠」或 `karaoke`（不分大小寫；涵蓋 2024–2026 年的各種舊標題），且須為已結束直播、片長至少 20 分鐘（排除 Shorts 與首播翻唱）。
 
 1. `20261202000000_archive_talents.sql` 已於 2026-12-03 由 owner 套用到正式專案並記入遠端歷史（見下方同日紀錄）；它必須在部署依賴它的程式之前套用。
 2. 部署包含本變更的版本後（前台已能依藝人顯示），由 owner 在「設定 → 收錄對象」按「從現在開始收錄」。只收這之後的新歌枠，不補收過去直播；前台以已公開歌單的最早與最新日期說明範圍。目前不能停用，需停用時再新增 migration。
@@ -150,7 +150,7 @@ worker 只掃描 `archive_talents` 中已開始收錄的歌手頻道；CULUA 保
 
 #### 本機影音分析（結束時間，僅供審核）
 
-`scripts/analysis/analyze.py` 只在 owner 的電腦執行（RTX 3060 等 CUDA 顯示卡）：下載補抓直播的音訊與 ≤720p 畫面、找出唱歌區段、只轉錄每首歌開始前（上一首結束後、最多 90 秒）的口白並辨識畫面文字，寫出 `artifacts/stream-analysis/results/<id>.json`。媒體只在 `work/<id>/` 暫存並於每部結束時刪除；保留的只有結果 JSON 與資料庫中的 `media` 證據。機器結果只建立待審候選，永不自動發布。前一段的口白或畫面文字中出現過的歌名一律略過（畫面與口白常仍是剛唱完的那首），畫面文字讀到的歌名若已分給同一場較早的段落也略過（直播畫面的 Set List 會持續列出唱過的歌）；同一場真的重唱時，只有口白且前一段未提到該曲才能讓第二次得到同名，否則交由人工審查。結果檔記錄轉錄範圍與畫面解析度（`tool.capture`），改動後必須重新校準才能 `submit`；選歌名的規則改動時遞增 `utils/archive/analysis.mjs` 的 `CANDIDATE_RULES`，舊的校準報告即不再放行。唱歌區段的判定：每秒 Music 或 Singing ≥ 0.5 算音樂，但 Speech ≥ 0.5 且沒有 Singing 的秒數不算（談話墊 BGM）；8 秒內的空檔補起，短於 90 秒的區段捨去。結果檔另存每秒的 PANNs Music／Singing／Speech 分數（`scores`），供校準時離線試不同判斷規則而不必重新下載；`submit` 不會把這些分數送進資料庫。
+`scripts/analysis/analyze.py` 只在 owner 的電腦執行（RTX 3060 等 CUDA 顯示卡）：下載補抓直播的音訊與 ≤720p 畫面、找出唱歌區段、只轉錄每首歌開始前（上一首結束後、最多 90 秒）的口白並辨識畫面文字，寫出 `artifacts/stream-analysis/results/<id>.json`。媒體只在 `work/<id>/` 暫存並於每部結束時刪除；保留的只有結果 JSON 與資料庫中的 `media` 證據。機器結果只建立待審候選，永不自動發布。前一段的口白或畫面文字中出現過的歌名一律略過（畫面與口白常仍是剛唱完的那首），畫面文字讀到的歌名若已分給同一場較早的段落也略過（直播畫面的 Set List 會持續列出唱過的歌）；同一場真的重唱時，只有口白且前一段未提到該曲才能讓第二次得到同名，否則交由人工審查。結果檔記錄轉錄範圍與畫面解析度（`tool.capture`），改動後必須重新校準才能 `submit`；選歌名的規則改動時遞增 `modules/analytics/analysis.mjs` 的 `CANDIDATE_RULES`，舊的校準報告即不再放行。唱歌區段的判定：每秒 Music 或 Singing ≥ 0.5 算音樂，但 Speech ≥ 0.5 且沒有 Singing 的秒數不算（談話墊 BGM）；8 秒內的空檔補起，短於 90 秒的區段捨去。結果檔另存每秒的 PANNs Music／Singing／Speech 分數（`scores`），供校準時離線試不同判斷規則而不必重新下載；`submit` 不會把這些分數送進資料庫。
 
 影片說明欄有編號歌單時（MEDA 的「00:02:51 01. 曲名／歌手」），`submit` 改以說明欄為曲名與開始時間的主要來源：只取有編號的行（`parseDescriptionSetlist`），オープニングトーク、アナウンス、声入り、START 等沒有編號的行不算歌，位置因此不會錯開；留言仍用原本的 `parseSetlist`。結束時間取自配對的機器區段（不超過下一首開始），機器分析只做交叉檢查：說明欄的歌找不到區段、開始時間相差超過 3 秒、或有區段不在說明欄（標在前一首；第一首之前的區段標在第一首），都附上原因；全部仍是待審候選，永不自動發布。說明欄可能在直播後被修改，`analyze.py` 在下載時一併記錄說明欄全文與讀取時間（`description.read_at`），存於 `media` 證據。說明欄時間超過影片長度時 `submit` 拒絕該部，需人工檢查。校準只量測機器分段與機器猜的曲名，不量測說明欄曲名（由頻道撰寫）；加入說明欄規則時 `CANDIDATE_RULES` 已遞增，須重新 `calibrate` 才能 `submit`。後台「採用結束時間」也不會超過同一場下一首（未排除）候選的開始時間，因為一個機器區段可能橫跨兩首。
 
@@ -482,7 +482,7 @@ CLI restore 額外需要有效 `SUPABASE_OWNER_ACCESS_TOKEN` 及 publishable key
 ### 2026-12-01 NEUN／MEDA 歌單收錄
 
 - 唯讀實看兩人頻道 RSS：NEUN（UCFWD2vvDJqjimIzhjEvogNQ）歌回標題為 `[ SINGING ] … [ NEUN ]`，不含「歌枠」；MEDA（UC0HX1e5jJnhN5Xn0epV2wzA）為 `【#歌枠】…`，同時有大量 Shorts 與翻唱首播。`gh variable list` 確認現有 `YOUTUBE_CHANNEL_ID` 與 CULUA 種子頻道一致。
-- 新 migration `20261202000000_archive_talents.sql`：`archive_talents`（CULUA 沿用既有啟用時間，NEUN／MEDA 尚未收錄）、`archive_streams.talent_id`（舊備份與匯入以 trigger 補為頻道對應藝人或 CULUA）、`stream_save` 可選藝人、owner 專用 `talent_activate`（只收之後的新直播，記錄 coverage_since）、快照每筆版本帶 `talent` 並列出已收錄藝人與起始日、備份帶 talents、還原保留 talents 並重設探索進度。worker 改為逐一探索已收錄藝人的頻道，歌枠規則集中於 `utils/archive/talentRules.mjs`。
+- 新 migration `20261202000000_archive_talents.sql`：`archive_talents`（CULUA 沿用既有啟用時間，NEUN／MEDA 尚未收錄）、`archive_streams.talent_id`（舊備份與匯入以 trigger 補為頻道對應藝人或 CULUA）、`stream_save` 可選藝人、owner 專用 `talent_activate`（只收之後的新直播，記錄 coverage_since）、快照每筆版本帶 `talent` 並列出已收錄藝人與起始日、備份帶 talents、還原保留 talents 並重設探索進度。worker 改為逐一探索已收錄藝人的頻道，歌枠規則集中於 `modules/talents/talentRules.mjs`。
 - 前台：`/songs?talent=` 篩選全部歌曲、直播歌單、原唱歌手與統計；依快照寫出各藝人收錄範圍，快照只剩內建備援時說明無法確認；頻道對照逐一讀取已收錄藝人的 RSS，只計收錄起始日之後的影片；歌曲詳細頁標示每筆演唱的藝人。
 - `npm run check` 通過（125 項，含 PGlite 權限／還原、標題規則、jsdom 後台與藝人篩選）。正式 build 以 3100 執行 `drive.mjs songs-talent songs-list streams-view song-detail admin-demo home discography` 與 `--mobile songs-talent admin-demo streams-view` 通過，看過截圖。唯讀 `node scripts/verify-content.mjs`：三個頻道的歌枠判斷符合預期，NEUN 翻唱／舞蹈短片與 MEDA Shorts 未被列入。本機為 sheet 模式，沒有對實際資料庫執行 migration、worker 或 talent_activate。
 - `npm run review:codex` 兩輪共五項，均查證成立並修正：收據權限漏列 backup_restore（P1，補回並加測試）、前台未改版前會把 NEUN／MEDA 寫成 CULUA 演唱（改為前台部署後才開始收錄）、確認框忽略全域自動發布設定（改寫三語文案）、切換藝人後原唱歌手選取仍保留其他藝人的歌、未收錄藝人的統計永遠顯示讀取中（皆修正並補測試）。未部署。
@@ -504,14 +504,14 @@ CLI restore 額外需要有效 `SUPABASE_OWNER_ACCESS_TOKEN` 及 publishable key
 ### 2026-12-01 每日匯入可靠性
 
 - 唯讀查證：`Archive daily import` 狀態為 disabled_manually；2026-11-05 那次因「account is locked due to a billing issue」未啟動，之後沒有執行。2026-10-10～11-04 的執行均成功，但官方頻道在這段期間沒有新的歌枠，所以沒有發現新直播。官方頻道 RSS 中尚未收錄的歌枠只有 `hvlslu2zQVU`（9/3）與 `_BXHlP4-C54`（11/23 歌枠リレー）。`z65138fhtm8`（9/7）的 YouTube oEmbed 回 403，未判斷是非公開還是關閉嵌入。
-- worker：手動新增的其他頻道直播、已刪除影片或非直播影片會停止該場重試、清除部分 cursor，列入工作 `details.warnings`，不讓每日工作失敗；尚未結束的直播保留重試；配額、網路與伺服器錯誤仍使工作失敗。判斷邏輯在 `utils/archive/worker.mjs`。
+- worker：手動新增的其他頻道直播、已刪除影片或非直播影片會停止該場重試、清除部分 cursor，列入工作 `details.warnings`，不讓每日工作失敗；尚未結束的直播保留重試；配額、網路與伺服器錯誤仍使工作失敗。判斷邏輯在 `modules/archive/worker.mjs`。
 - 工作台首頁新增「每日匯入」卡（三語），工作狀態分頁改用同一個 `importHealth`。worker 已知訊息依介面語言顯示，YouTube 錯誤代碼保留原文。
 - `npm run check` 通過（109 項）；正式 build 以 3101 執行 `drive.mjs admin-demo home` 與 `--mobile admin-demo` 通過，看過截圖。`npm run review:codex` 回報兩項 P2（提醒未翻譯、48 小時警告說得比資料能證明的更肯定），均查證成立並修正、補測試。未部署，未執行 sync。
 - 待 owner：確認 GitHub 帳單解鎖後 `gh workflow enable archive-sync.yml`、`gh workflow run archive-sync.yml`，確認執行成功；在後台新增 `hvlslu2zQVU` 讓 worker 掃描留言（11/23 那場會由 discovery 自動發現並排入掃描）；再逐首審核發布。
 
 ### 2026-11-26 同期功能盤點第一批
 
-- Claude 與 Codex 盤點全部功能後的第一批修正（不需資料表改版）：刪除沒有任何呼叫端的 `/api/social-config`；官方作品播放佇列改收三人作品並以作品實際藝人署名，下一首只接同一藝人（合作作品含各成員）的作品，不再落入 CULUA 歌回；作品頁 JSON-LD 與 `public/llms.txt` 改為三人；歌回資料庫三個分頁上方標明只收錄 CULUA；統計圖拿掉 CULUA 金色特別標示；共用藝人清單 `utils/talents.ts`（連結取自各自的 RK Music 藝人頁，2026-11-26 查證）用於篩選、粉絲創作空狀態的 X 連結、頁尾與 About 的 RK Music／YouTube 連結；頁尾不再列 CULUA 的 Instagram／TikTok。官方來源讀取失敗時顯示「暫時無法讀取，不代表沒有資料」，依所選藝人與時間軸類型判斷（TuneCore 只涵蓋 CULUA）。About 改寫已過時的「每 30 分鐘掃描歌單資料表」說明。
+- Claude 與 Codex 盤點全部功能後的第一批修正（不需資料表改版）：刪除沒有任何呼叫端的 `/api/social-config`；官方作品播放佇列改收三人作品並以作品實際藝人署名，下一首只接同一藝人（合作作品含各成員）的作品，不再落入 CULUA 歌回；作品頁 JSON-LD 與 `public/llms.txt` 改為三人；歌回資料庫三個分頁上方標明只收錄 CULUA；統計圖拿掉 CULUA 金色特別標示；共用藝人清單 `modules/talents/talents.ts`（連結取自各自的 RK Music 藝人頁，2026-11-26 查證）用於篩選、粉絲創作空狀態的 X 連結、頁尾與 About 的 RK Music／YouTube 連結；頁尾不再列 CULUA 的 Instagram／TikTok。官方來源讀取失敗時顯示「暫時無法讀取，不代表沒有資料」，依所選藝人與時間軸類型判斷（TuneCore 只涵蓋 CULUA）。About 改寫已過時的「每 30 分鐘掃描歌單資料表」說明。
 - 另修正既有問題：RK Music 發行頁的 MV iframe 標題是通用的「YouTube video player」，播放列因此顯示這個字串；改用發行標題，發行快取鍵改為 `culua-cohort-releases-v3`。
 - 2026-12-13：「スペクトロライト」缺封面，因官方頁把 MV 包在另一個未關閉的 `<iframe>` 內；解析改為也讀取內層，快取鍵改為 `culua-cohort-releases-v4`。本機以官方資料確認 29 件作品都有封面，尚未發布到正式站。
 - `npm run check` 通過（104 項測試；新增 `tests/hub.test.mjs`、播放佇列與 iframe 標題測試）。正式 build 以 `npx next start -p 3102` 執行 `node scripts/drive.mjs`：桌機 16/16、`--mobile` 16/16 通過；`scripts/feature-map.json` 的 songs-list、discography（MEDA 播放後按下一首仍是 MEDA）、about 新增步驟。看過截圖：下一首為「覚醒.exe / MEDA」、粉絲創作空狀態列出三人 X。3100 埠有先前留下的舊 `next start`，因權限未停止，改用其他埠。`npm run review:codex` 回報一項 P2（失敗判斷未依所選藝人／類型），已修正並補測試。未部署。

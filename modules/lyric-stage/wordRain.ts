@@ -6,7 +6,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import type { PlaybackSample } from '@/modules/player/PlayerContext';
-import { videoId } from '@/utils/featuredWorks';
+import { videoId } from '@/modules/content/featuredWorks';
 import { disposeObject } from '@/modules/lyric-stage/dispose';
 import { clamp, ease, motifBuilders, random, smooth } from './motifs';
 import { rainCharacters, type LyricScene } from './scenes';

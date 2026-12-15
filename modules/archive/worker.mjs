@@ -1,5 +1,5 @@
-import { talentById, minimumStreamSeconds } from './talentRules.mjs';
-import { isoDuration, YouTubeError } from './youtube.mjs';
+import { talentById, minimumStreamSeconds } from '../talents/talentRules.mjs';
+import { isoDuration, YouTubeError } from '../../utils/archive/youtube.mjs';
 import { parseSetlist } from './ingestion.mjs';
 
 /** Evidence rows for the comments on one commentThreads page that carry a setlist. */

@@ -2,7 +2,7 @@
 import { useState, type ReactNode } from 'react';
 import { useLanguage } from '@/modules/i18n/LanguageContext';
 import { issueLabels } from '@/utils/archive/experienceCopy';
-import { publishable, unpublished, type OverviewSong, type OverviewStream, type Publishing } from '@/utils/archive/quality';
+import { publishable, unpublished, type OverviewSong, type OverviewStream, type Publishing } from '@/modules/archive/quality';
 import { foldText } from '@/utils/searchText';
 import NewSongs from './NewSongs';
 import type { BatchOutcome, ReportState } from './QualityPanel';

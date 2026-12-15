@@ -4,7 +4,7 @@ import dynamic from 'next/dynamic';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useLanguage } from '@/modules/i18n/LanguageContext';
 import { hubCopy } from '@/utils/hubCopy';
-import { coverageLines, type TalentCoverage } from '@/utils/talentScope';
+import { coverageLines, type TalentCoverage } from '@/modules/talents/talentScope';
 import TalentFilter from '@/app/components/TalentFilter';
 import { browseCopy } from '@/utils/archive/browseCopy';
 import type { SongPreview } from '@/modules/songs/songPreview';

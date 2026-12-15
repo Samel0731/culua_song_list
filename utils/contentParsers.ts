@@ -1,7 +1,7 @@
 import * as cheerio from 'cheerio';
 import Papa from 'papaparse';
-import { talentById } from './archive/talentRules.mjs';
-import type { NewsItem, OfficialWork, TimelineItem, FanPost, WorkSelection, CohortArtist, ChannelCheck } from './contentTypes';
+import { talentById } from '../modules/talents/talentRules.mjs';
+import type { NewsItem, OfficialWork, TimelineItem, FanPost, WorkSelection, CohortArtist, ChannelCheck } from '../modules/content/contentTypes';
 
 const clean = (s: string) => s.replace(/\s+/g, ' ').trim();
 export function artistsFromText(text: string): CohortArtist[] {

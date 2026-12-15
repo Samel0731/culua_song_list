@@ -1,8 +1,8 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {backfillBacklog,nearestSegment,canAdoptEnd,startFlag,titleIndex,titleGuesses,analysisCandidates,descriptionCandidates,calibrate,calibrationTotals,meetsThresholds,evidenceResult} from '../utils/archive/analysis.mjs';
-import {parseDescriptionSetlist,parseSetlist} from '../utils/archive/ingestion.mjs';
+import {backfillBacklog,nearestSegment,canAdoptEnd,startFlag,titleIndex,titleGuesses,analysisCandidates,descriptionCandidates,calibrate,calibrationTotals,meetsThresholds,evidenceResult} from '../modules/analytics/analysis.mjs';
+import {parseDescriptionSetlist,parseSetlist} from '../modules/archive/ingestion.mjs';
 
 test('backfillBacklog counts backfilled streams by bucket; capped and finished scans only in total',()=>{
   const hidden=over=>({listed:false,retry_requested:false,scan_cursor:null,scan_count:0,scan_complete:false,scan_status:'pending',...over});

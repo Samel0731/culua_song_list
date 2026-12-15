@@ -79,7 +79,7 @@ export async function restoreAssets(db,data) {
   for(const asset of data.assets) {
     if(!paths.has(asset.path)||!/^[-\w]{36}\/[\w-]{11}\/[-\w]{36}\.(png|jpg)$/.test(asset.path))throw new Error('Invalid backup image path');
     const bytes=Buffer.from(asset.base64,'base64');if(bytes.length>10*1024*1024)throw new Error('Image exceeds 10 MB');
-    const {imageMime}=await import('./ingestion.mjs');const mime=imageMime(bytes);
+    const {imageMime}=await import('../../modules/archive/ingestion.mjs');const mime=imageMime(bytes);
     const saved=await db.storage.from('archive-evidence').upload(asset.path,bytes,{contentType:mime,upsert:false});
     if(saved.error && !['409','Duplicate'].includes(String(saved.error.statusCode)) && !/already exists/i.test(saved.error.message))throw new Error(saved.error.message);
   }

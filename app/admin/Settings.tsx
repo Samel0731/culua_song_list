@@ -1,7 +1,7 @@
 'use client';
 import { useLanguage } from '@/modules/i18n/LanguageContext';
-import { importHealth } from '@/utils/archive/importHealth';
-import type { Dashboard } from '@/utils/archive/types';
+import { importHealth } from '@/modules/archive/importHealth';
+import type { Dashboard } from '@/modules/archive/types';
 import ImportStatus from './ImportStatus';
 import { Management, Migration } from './forms';
 import { useAdminCopy, type Command, type Run } from './ui';

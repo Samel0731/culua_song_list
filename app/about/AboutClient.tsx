@@ -7,7 +7,7 @@ import { browseCopy } from '@/utils/archive/browseCopy';
 import { ExternalLink, Github } from 'lucide-react';
 import { stageCopy } from '@/utils/stageCopy';
 import { useLanguage } from '@/modules/i18n/LanguageContext';
-import { talents } from '@/utils/talents';
+import { talents } from '@/modules/talents/talents';
 
 export default function AboutPage() {
   const { t, lang } = useLanguage();

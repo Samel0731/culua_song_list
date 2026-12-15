@@ -2,7 +2,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import { PGlite } from '@electric-sql/pglite';
-import { DESCRIPTION_ONLY_REASON, writtenSetlistCandidates } from '../utils/archive/analysis.mjs';
+import { DESCRIPTION_ONLY_REASON, writtenSetlistCandidates } from '../modules/analytics/analysis.mjs';
 import { collectBackup } from '../utils/archive/backup.mjs';
 
 let db;

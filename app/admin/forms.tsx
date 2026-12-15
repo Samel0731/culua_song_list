@@ -2,11 +2,11 @@
 import { experienceCopy } from '@/utils/archive/experienceCopy';
 import { useContext, useEffect, useState } from 'react';
 import { browserClient } from '@/utils/archive/supabaseBrowser';
-import { parseTimestamp } from '@/utils/archive/ingestion.mjs';
-import type { Dashboard, Song, Performance, Evidence, Alias, Stream, AnalysisSegment } from '@/utils/archive/types';
-import { nearestSegment, canAdoptEnd, startFlag } from '@/utils/archive/analysis.mjs';
+import { parseTimestamp } from '@/modules/archive/ingestion.mjs';
+import type { Dashboard, Song, Performance, Evidence, Alias, Stream, AnalysisSegment } from '@/modules/archive/types';
+import { nearestSegment, canAdoptEnd, startFlag } from '@/modules/analytics/analysis.mjs';
 import { boundedFetch } from '@/utils/archive/adminRequest.mjs';
-import type { ReviewCandidate } from '@/utils/archive/quality';
+import type { ReviewCandidate } from '@/modules/archive/quality';
 import { matchesText } from '@/utils/searchText';
 import { RESTORE_UPLOAD_ERROR, RESTORE_UPLOAD_LIMIT } from './copy';
 import { useAdminCopy, DraftContext, DraftForm, readResponse, values, timestamp, dateTime, Status, Technical, Comparison, usePinned, useDraftText, RecordPreview, OcrRows, type Command, type Run } from './ui';

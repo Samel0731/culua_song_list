@@ -5,7 +5,7 @@ import { compressedCache } from './compressedCache';
 import { readAll } from './readAll';
 import { projectStreams, songsFromStreams, streamsFromSongs, type PublicArchive } from './publicStreams';
 import { fetchArchiveSnapshot } from '@/utils/fetchSongsServer';
-import type { Stream, Performance, Song } from './types';
+import type { Stream, Performance, Song } from '../../modules/archive/types';
 import { archiveSource } from '../../data/source.mjs';
 
 const source = archiveSource(process.env);

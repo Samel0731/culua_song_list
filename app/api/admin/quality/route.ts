@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { requireMember } from '@/utils/archive/supabaseServer';
 import { apiError } from '@/utils/archive/api';
-import { inspectQuality, packQuality, type QualityData } from '@/utils/archive/quality';
+import { inspectQuality, packQuality, type QualityData } from '@/modules/archive/quality';
 import { readAll } from '@/utils/archive/readAll';
 
 export const dynamic = 'force-dynamic';

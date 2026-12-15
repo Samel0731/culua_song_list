@@ -314,7 +314,7 @@ test('statistics, artists and songs say the list is loading, share one request a
 });
 
 test('coverage finds both ends per singer regardless of song order and preserves earlier collection dates', () => {
-  const { withRange } = loadSource('utils/talentScope.ts');
+  const { withRange } = loadSource('modules/talents/talentScope.ts');
   const coverage = [{name:'CULUA', since:'2020-01-01'}, {name:'NEUN', since:'2026-04-01'}, {name:'MEDA', since:null}];
   const songs = [{versions:[{date:'2026-01-03'}, {talent:'NEUN',date:'2025-12-01'}]},
     {versions:[{date:'2026-01-01'}, {date:'2026-01-04'}]}];

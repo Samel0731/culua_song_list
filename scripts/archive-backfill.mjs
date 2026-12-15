@@ -5,10 +5,10 @@
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import { createClient } from '@supabase/supabase-js';
-import { collectSetlist, needsBackfill, readVideos } from '../utils/archive/backfill.mjs';
+import { collectSetlist, needsBackfill, readVideos } from '../modules/archive/backfill.mjs';
 import { youtubeClient, isoDuration, BudgetExceeded } from '../utils/archive/youtube.mjs';
-import { isSingingStream, streamDate, backfillPage, refusesProject } from '../utils/archive/worker.mjs';
-import { talentById, minimumStreamSeconds } from '../utils/archive/talentRules.mjs';
+import { isSingingStream, streamDate, backfillPage, refusesProject } from '../modules/archive/worker.mjs';
+import { talentById, minimumStreamSeconds } from '../modules/talents/talentRules.mjs';
 
 const env=name=>{const value=process.env[name];if(!value){console.error(`Missing ${name}`);process.exit(1);}return value;};
 const preview=process.argv.includes('--preview');

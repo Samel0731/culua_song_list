@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import Script from 'next/script';
-import type { FanPost } from '@/utils/contentTypes';
+import type { FanPost } from '@/modules/content/contentTypes';
 import { useLanguage } from '@/modules/i18n/LanguageContext';
 import { hubCopy } from '@/utils/hubCopy';
 

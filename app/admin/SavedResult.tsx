@@ -1,6 +1,6 @@
 'use client';
 import { useLanguage } from '@/modules/i18n/LanguageContext';
-import type { IssueCode } from '@/utils/archive/quality';
+import type { IssueCode } from '@/modules/archive/quality';
 import { experienceCopy, issueLabels } from '@/utils/archive/experienceCopy';
 import { songPath } from '@/modules/songs/songLinks';
 

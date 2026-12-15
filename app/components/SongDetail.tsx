@@ -9,7 +9,7 @@ import { songPath } from '@/modules/songs/songLinks';
 import { lyricStageCopy } from '@/modules/lyric-stage/copy';
 import { lyricSceneFor, stagePath } from '@/modules/lyric-stage/scenes';
 import ShareSiteLink from './ShareSiteLink';
-import { singersOf, versionTalent } from '@/utils/talentScope';
+import { singersOf, versionTalent } from '@/modules/talents/talentScope';
 export default function SongDetail({ song, selected }: { song: GroupedSong; selected: number }) {
   const { lang, t } = useLanguage(); const c = hubCopy[lang]; const { playSong } = usePlayer();
   const version = song.versions[selected] || song.versions[0];

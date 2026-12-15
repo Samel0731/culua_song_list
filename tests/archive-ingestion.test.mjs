@@ -1,11 +1,11 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {parseSetlist,parseDescriptionSetlist,parseTimestamp,reconcileSetlists,videoIdFromUrl,validateImageUrl,validateXPost,imageMime,normalizeDate} from '../utils/archive/ingestion.mjs';
+import {parseSetlist,parseDescriptionSetlist,parseTimestamp,reconcileSetlists,videoIdFromUrl,validateImageUrl,validateXPost,imageMime,normalizeDate} from '../modules/archive/ingestion.mjs';
 import {parseSheet,groupSheetRows} from '../utils/archive/sheet.mjs';
 import {encryptBackup,decryptBackup} from '../utils/archive/backup.mjs';
 import {youtubeClient,YouTubeError,BudgetExceeded,isoDuration} from '../utils/archive/youtube.mjs';
-import {checkStreamVideo,isSingingStream,scanFailure,refusesProject,StreamProblem,streamDate,freshScanState,pageScanState,failureState,backfillPage} from '../utils/archive/worker.mjs';
+import {checkStreamVideo,isSingingStream,scanFailure,refusesProject,StreamProblem,streamDate,freshScanState,pageScanState,failureState,backfillPage} from '../modules/archive/worker.mjs';
 const fixtures=JSON.parse(await readFile(new URL('./fixtures/culua-comments.json',import.meta.url)));
 const catalogFor=comments=>parseSetlist(comments[0].text).map((s,i)=>({...s,id:`song-${i}`}));
 

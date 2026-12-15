@@ -8,7 +8,7 @@ import { usePlayer, useSongs } from '@/modules/player/PlayerContext';
 import { browseCopy, fill } from '@/utils/archive/browseCopy';
 import { searchSongs } from '@/utils/searchText';
 import { songIndexKey, songIndexKeys } from '@/modules/songs/songIndex';
-import { songsBy } from '@/utils/talentScope';
+import { songsBy } from '@/modules/talents/talentScope';
 import { firstPage as pageSize, singersText, songSorts as sorts, type SongPreview } from '@/modules/songs/songPreview';
 import { unpackSongs } from '@/utils/archive/packedSongs';
 import { stageCopy } from '@/utils/stageCopy';

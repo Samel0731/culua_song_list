@@ -1,4 +1,4 @@
-import type { Dashboard, Candidate } from '@/utils/archive/types';
+import type { Dashboard, Candidate } from '@/modules/archive/types';
 
 export function demoDashboard(): Dashboard {
   return {

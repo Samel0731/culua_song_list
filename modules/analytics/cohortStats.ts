@@ -1,6 +1,6 @@
 import type { GroupedSong } from '@/modules/songs/dataProcessor';
-import { videoId } from '@/utils/featuredWorks';
-import { versionTalent } from '@/utils/talentScope';
+import { videoId } from '@/modules/content/featuredWorks';
+import { versionTalent } from '@/modules/talents/talentScope';
 
 /** Songs with only the versions dated in the period, an ISO prefix such as 2026 or 2026-12; '' keeps everything. */
 export function songsDuring(songs: GroupedSong[], period: string): GroupedSong[] {

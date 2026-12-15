@@ -1,4 +1,4 @@
-import { normalizeName } from './ingestion.mjs';
+import { normalizeName } from '../archive/ingestion.mjs';
 
 /**
  * Comment-scan progress of backfilled (listed=false) streams, for the admin backlog line.

@@ -40,7 +40,7 @@ function loadSource(relative) {
 const { PlayerProvider, usePlayer } = loadSource('modules/player/PlayerContext.tsx');
 const { LanguageProvider, useLanguage } = loadSource('modules/i18n/LanguageContext.tsx');
 const YouTubePlayer = loadSource('app/components/YouTubePlayer.tsx').default;
-const { videoId } = loadSource('utils/featuredWorks.ts');
+const { videoId } = loadSource('modules/content/featuredWorks.ts');
 let dom, root;
 beforeEach(() => {
   dom = new JSDOM('<!doctype html><html><head></head><body><div id="root"></div></body></html>', { url: 'http://localhost:3000' });
@@ -292,7 +292,7 @@ test('packed songs restore every version, custom link and artist, and send each 
 
 test('the bundled fallback list survives packing, with one title per stream', () => {
   const { packSongs, unpackSongs } = loadSource('utils/archive/packedSongs.ts');
-  const { videoId: id } = loadSource('utils/featuredWorks.ts');
+  const { videoId: id } = loadSource('modules/content/featuredWorks.ts');
   const { songs } = nativeRequire('../utils/archive/legacy-snapshot.json');
   const streams = [...new Map(songs.flatMap(s => s.versions).map(v => [id(v.streamUrl), { videoId: id(v.streamUrl), title: v.streamTitle, date: v.date, talent: 'CULUA', count: 0 }])).values()];
   const withTalent = songs.map(s => ({ ...s, versions: s.versions.map(v => ({ ...v, talent: 'CULUA', streamTitle: streams.find(stream => stream.videoId === id(v.streamUrl)).title })) }));

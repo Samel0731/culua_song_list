@@ -1,8 +1,8 @@
 'use client';
 import { useState } from 'react';
 import { useLanguage } from '@/modules/i18n/LanguageContext';
-import { normalizeName } from '@/utils/archive/ingestion.mjs';
-import type { Publishing } from '@/utils/archive/quality';
+import { normalizeName } from '@/modules/archive/ingestion.mjs';
+import type { Publishing } from '@/modules/archive/quality';
 import { timestamp } from './ui';
 
 const newSongsCopy = {

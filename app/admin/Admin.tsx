@@ -2,8 +2,8 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { browserClient } from '@/utils/archive/supabaseBrowser';
 import { boundedFetch, adminErrorMessage } from '@/utils/archive/adminRequest.mjs';
-import type { Dashboard, Stream, Talent } from '@/utils/archive/types';
-import { parseTimestamp, videoIdFromUrl } from '@/utils/archive/ingestion.mjs';
+import type { Dashboard, Stream, Talent } from '@/modules/archive/types';
+import { parseTimestamp, videoIdFromUrl } from '@/modules/archive/ingestion.mjs';
 import { CandidateForm, MachineEnd, SongManager, ImageImport } from './forms';
 import { Comparison, ConfirmDialog, DraftContext, DraftForm, Technical, OcrRows, readResponse, useAdminCopy, usePinned, values, timestamp, type Command, type Run } from './ui';
 import { adminCopy, type CopyKey } from './copy';
@@ -16,8 +16,8 @@ import Settings, { type SettingKey } from './Settings';
 import SavedResult, { type SavedRecord } from './SavedResult';
 import { experienceCopy } from '@/utils/archive/experienceCopy';
 import { projectStreams } from '@/utils/archive/publicStreams';
-import { backfillBacklog } from '@/utils/archive/analysis.mjs';
-import { inspectQuality, publishable, unpackQuality, type DuplicateCandidate, type Publishing, type WorkspaceReport } from '@/utils/archive/quality';
+import { backfillBacklog } from '@/modules/analytics/analysis.mjs';
+import { inspectQuality, publishable, unpackQuality, type DuplicateCandidate, type Publishing, type WorkspaceReport } from '@/modules/archive/quality';
 import './admin.css';
 
 type Failure = Error & { current?: Record<string, unknown>; status?: number; uncertain?: boolean; requestId?: string };

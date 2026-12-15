@@ -4,7 +4,7 @@ import type { GroupedSong } from '@/modules/songs/dataProcessor';
 import { parseSheet, groupSheetRows, SHEET_URL } from '@/utils/archive/sheet.mjs';
 import { compressedCache } from '@/utils/archive/compressedCache';
 import bundled from '@/utils/archive/legacy-snapshot.json';
-import type { TalentCoverage } from '@/utils/talentScope';
+import type { TalentCoverage } from '@/modules/talents/talentScope';
 import { primary } from '../config/site.mjs';
 import { archiveSource } from '../data/source.mjs';
 

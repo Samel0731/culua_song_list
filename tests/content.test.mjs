@@ -1,19 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import vm from 'node:vm';
-import { createRequire } from 'node:module';
-import ts from 'typescript';
-import { fileURLToPath } from 'node:url';
-const require = createRequire(import.meta.url);
-// Relative imports resolve from utils/, like the compiled module would.
-const local = name => name.startsWith('@/utils/') ? load(name.slice(8)) : require(name.startsWith('.') ? fileURLToPath(new URL(name, new URL('../utils/', import.meta.url))) : name);
-function load(name) {
-  const code = ts.transpileModule(fs.readFileSync(new URL(`../utils/${name}.ts`, import.meta.url), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: true } }).outputText;
-  const module = { exports: {} }; vm.runInThisContext(`(function(require,module,exports){${code}\n})`)(local, module, module.exports); return module.exports;
-}
-const p = load('contentParsers');
-const { selectWorks, worksBy, mvSongName } = load('contentSelectors');
+import { load } from '../scripts/load-content.mjs';
+const p = load('utils/contentParsers');
+const { selectWorks, worksBy, mvSongName } = load('modules/content/contentSelectors');
 const news = (title, category = 'EVENT') => `<ul class="cmn_info_list"><li><a class="cmn_info_rack" href="https://rkmusic.jp/info/123/"><div class="cmn_date_tag_box"><span class="c_fill_white">${category}</span><span>2026.07.31</span></div><h2 class="title">${title}</h2></a></li></ul>`;
 test('news filters the cohort, distinguishes unrelated artists, and tags shared events', () => {
   assert.deepEqual(p.parseNewsList(news('MEDA×NEUN TWO-MAN LIVE'))[0].artists, ['NEUN', 'MEDA']);
@@ -117,7 +106,7 @@ test('works filter by cohort talent and credit the performing talent, not CULUA 
   assert.equal(mvSongName('Official Music Video', work('c', ['CULUA'], 'Fallback')), 'Fallback');
 });
 test('talent scope keeps each version with its singer and states coverage per talent', () => {
-  const { songsBy, singersOf, coverageLines } = load('talentScope');
+  const { songsBy, singersOf, coverageLines } = load('modules/talents/talentScope');
   const v = (talent, date) => ({ date, streamUrl: 'https://www.youtube.com/watch?v=GzB_HSosjw8', streamTitle: 'x', timestamp: '1:00', timestampSeconds: 60, songLink: '', ...(talent ? { talent } : {}) });
   const songs = [{ songName: 'Lemon', artist: '米津玄師', versions: [v(undefined, '2026-01-01'), v('NEUN', '2026-12-03')] }, { songName: '群青', artist: 'YOASOBI', versions: [v('MEDA', '2026-12-04')] }];
   assert.deepEqual(songsBy(songs, 'CULUA').map(s => [s.songName, s.versions.length]), [['Lemon', 1]], 'versions without a talent are CULUA');
@@ -130,7 +119,7 @@ test('talent scope keeps each version with its singer and states coverage per ta
   assert.match(coverageLines('en', null).lines[0], /could not be confirmed/);
 });
 test('talent scope runs from the earliest to the latest published stream, not from the day collection was switched on', () => {
-  const { withRange, coverageLines } = load('talentScope');
+  const { withRange, coverageLines } = load('modules/talents/talentScope');
   const v = (talent, date) => ({ date, talent, streamUrl: 'https://www.youtube.com/watch?v=GzB_HSosjw8', streamTitle: 'x', timestamp: '1:00', timestampSeconds: 60, songLink: '' });
   const songs = [{ songName: 'Lemon', artist: '米津玄師', versions: [v('MEDA', '2026-12-05'), v('MEDA', '2025-06-01'), v('NEUN', '2026-12-03'), v('CULUA', '2024-05-02')] }];
   const coverage = withRange([{ name: 'CULUA', since: null }, { name: 'NEUN', since: '2026-12-02' }, { name: 'MEDA', since: '2026-12-02' }], songs);

@@ -10,8 +10,8 @@ import { artistRows, latestBy, timesSung } from '@/modules/analytics/cohortStats
 import { hubCopy } from '@/utils/hubCopy';
 import { matchesText } from '@/utils/searchText';
 import { stageCopy } from '@/utils/stageCopy';
-import { isTalent, singersOf, songsBy } from '@/utils/talentScope';
-import { talents } from '@/utils/talents';
+import { isTalent, singersOf, songsBy } from '@/modules/talents/talentScope';
+import { talents } from '@/modules/talents/talents';
 import PlayVersion from './PlayVersion';
 import SongsStatus from './SongsStatus';
 

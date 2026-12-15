@@ -2,7 +2,7 @@ import type { GroupedSong } from '@/modules/songs/dataProcessor';
 import { streamsFromSongs } from '@/utils/archive/publicStreams';
 import { packSongs, type PackedSongs } from '@/utils/archive/packedSongs';
 import { searchSongs } from '@/utils/searchText';
-import { songsBy, versionTalent } from '@/utils/talentScope';
+import { songsBy, versionTalent } from '@/modules/talents/talentScope';
 
 export const firstPage = 20;
 const latest = (song: GroupedSong) => song.versions[0]?.date || '';

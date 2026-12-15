@@ -11,7 +11,7 @@ import { GroupedSong } from '@/modules/songs/dataProcessor';
 import { stageCopy } from '@/utils/stageCopy';
 import RightPanel from './RightPanel';
 import { hubCopy } from '@/utils/hubCopy';
-import { talents } from '@/utils/talents';
+import { talents } from '@/modules/talents/talents';
 
 function LayoutContent({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();

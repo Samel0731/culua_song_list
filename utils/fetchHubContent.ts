@@ -2,7 +2,7 @@ import { site, primary } from '../config/site.mjs';
 import 'server-only';
 import { unstable_cache } from 'next/cache';
 import { cache } from 'react';
-import type { HubContent, SourceState } from './contentTypes';
+import type { HubContent, SourceState } from '../modules/content/contentTypes';
 import { parseNewsList, unattributedEvents, eventPerformers, pageLinks, releaseLinks, parseRelease, parseEvent, parseTuneCore, parseLinkCore, mergeWorks, parseFanPosts, parseSelections, safeUrl, parseOfficialVideos, attachOfficialVideos } from './contentParsers';
 
 const NEWS = 'https://rkmusic.jp/info/';

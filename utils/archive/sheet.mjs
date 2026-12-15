@@ -1,5 +1,5 @@
 import Papa from 'papaparse';
-import { parseTimestamp, videoIdFromUrl, normalizeDate } from './ingestion.mjs';
+import { parseTimestamp, videoIdFromUrl, normalizeDate } from '../../modules/archive/ingestion.mjs';
 import { site } from '../../config/site.mjs';
 export const SHEET_URL = site.sheetUrl;
 

@@ -2,9 +2,9 @@ import { notFound, redirect } from 'next/navigation';
 import { fetchArchiveCoverage, fetchSongsServer, resolveSongName } from '@/utils/fetchSongsServer';
 import { pageMetadata, SITE_URL, jsonLd } from '@/utils/seo';
 import { songPath, songNameFromParam } from '@/modules/songs/songLinks';
-import { videoId } from '@/utils/featuredWorks';
+import { videoId } from '@/modules/content/featuredWorks';
 import SongDetail from '@/app/components/SongDetail';
-import { singersOf } from '@/utils/talentScope';
+import { singersOf } from '@/modules/talents/talentScope';
 import Link from 'next/link';
 import { artistKey, originalArtist } from '@/modules/songs/songIdentity';
 

@@ -1,8 +1,8 @@
 import type { GroupedSong, SongVersion } from '@/modules/songs/dataProcessor';
 import { timestampText, type StreamSummary } from './packedSongs';
 import { primary } from '../../config/site.mjs';
-import { talentById } from './talentRules.mjs';
-import { versionTalent } from '@/utils/talentScope';
+import { talentById } from '../../modules/talents/talentRules.mjs';
+import { versionTalent } from '@/modules/talents/talentScope';
 
 export type PublicPerformance = { id: string; position: number; name: string; artist: string; version: SongVersion };
 export type PublicStream = StreamSummary & { songs: PublicPerformance[] };

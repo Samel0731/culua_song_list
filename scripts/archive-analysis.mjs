@@ -8,8 +8,8 @@ import { readFile, readdir, writeFile, mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createClient } from '@supabase/supabase-js';
-import { analysisCandidates, descriptionCandidates, calibrate, calibrationTotals, meetsThresholds, evidenceResult, CANDIDATE_RULES } from '../utils/archive/analysis.mjs';
-import { parseDescriptionSetlist } from '../utils/archive/ingestion.mjs';
+import { analysisCandidates, descriptionCandidates, calibrate, calibrationTotals, meetsThresholds, evidenceResult, CANDIDATE_RULES } from '../modules/analytics/analysis.mjs';
+import { parseDescriptionSetlist } from '../modules/archive/ingestion.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const base = path.join(root, 'artifacts/stream-analysis');

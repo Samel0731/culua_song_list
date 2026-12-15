@@ -11,7 +11,7 @@ import {gunzipSync} from 'node:zlib';
 import {fileURLToPath} from 'node:url';
 import React,{act} from 'react';
 import {JSDOM} from 'jsdom';
-import * as ingestion from '../utils/archive/ingestion.mjs';
+import * as ingestion from '../modules/archive/ingestion.mjs';
 import * as requests from '../utils/archive/adminRequest.mjs';
 const require=createRequire(import.meta.url);
 let oauth;
@@ -39,7 +39,7 @@ function loadModule(filename) {
   return mod.exports;
 }
 const Admin=loadModule(path.join(repo,'app/admin/Admin.tsx')).default;
-const {inspectQuality:report,packQuality}=loadModule(path.join(repo,'utils/archive/quality.ts'));
+const {inspectQuality:report,packQuality}=loadModule(path.join(repo,'modules/archive/quality.ts'));
 // What /api/admin/quality sends.
 const inspect=data=>packQuality(report(data));
 const {LanguageProvider}=loadModule(path.join(repo,'modules/i18n/LanguageContext.tsx'));
@@ -119,7 +119,7 @@ test('the saved notice can be dismissed and never follows the user to another se
 
 test('quality reads every page and rejects incomplete scans instead of showing zero', async()=>{
  const {readAll}=loadModule(path.join(repo,'utils/archive/readAll.ts'));
- const {inspectQuality}=loadModule(path.join(repo,'utils/archive/quality.ts'));
+ const {inspectQuality}=loadModule(path.join(repo,'modules/archive/quality.ts'));
  const source=Array.from({length:1002},(_,i)=>({id:`c${i}`,video_id:'GzB_HSosjw8',name:'Song',artist:'',timestamp_seconds:null,position:i+1,status:'review',reasons:[]}));
  const ranges=[];const rows=await readAll(async(a,b)=>{ranges.push([a,b]);return {data:source.slice(a,b+1),error:null};});
  assert.equal(rows.length,1002);assert.equal(ranges.length,2);
@@ -141,7 +141,7 @@ test('public projection includes newest empty stream but never unpublished rows 
 });
 
 test('quality does not flag hidden backfilled streams as empty; visible ones still are',()=>{
- const {inspectQuality}=loadModule(path.join(repo,'utils/archive/quality.ts'));
+ const {inspectQuality}=loadModule(path.join(repo,'modules/archive/quality.ts'));
  const stream=(video_id,listed)=>({video_id,title:video_id,stream_date:'2025-01-01',duration:3600,scan_status:'ready',scan_complete:true,last_error:null,version:1,listed});
  const report=inspectQuality({streams:[stream('hidden00001',false),stream('visible0001',true),stream('nulllisted1',null)],candidates:[],performances:[],unavailable:[],songs:[],aliases:[]});
  assert.deepEqual(report.items.filter(i=>i.entity==='stream').map(i=>[i.id,i.codes]).sort(),[['nulllisted1',['empty']],['visible0001',['empty']]]);
@@ -650,7 +650,7 @@ test('streams name their singer; only the owner can start collecting a singer, a
 });
 
 test('duplicate candidates are review items whose occupied position holds the same song name',()=>{
- const {inspectQuality}=loadModule(path.join(repo,'utils/archive/quality.ts'));
+ const {inspectQuality}=loadModule(path.join(repo,'modules/archive/quality.ts'));
  const data=dashboard('owner');
  data.songs=[{id:'s1',name:'深海少女',artist:'ゆうゆ'},{id:'s2',name:'ロキ',artist:'みきとP'}];
  data.performances=[{video_id:'GzB_HSosjw8',position:1,song_id:'s1',published:true},{video_id:'GzB_HSosjw8',position:2,song_id:'s2',published:true},{video_id:'GzB_HSosjw8',position:4,song_id:'s1',published:false}];
@@ -806,7 +806,7 @@ test('non-song selection excludes drafts and stale reports and resets when retur
 });
 
 test('a song from the description setlist is ready unless another reason remains',()=>{
- const {inspectQuality}=loadModule(path.join(repo,'utils/archive/quality.ts'));
+ const {inspectQuality}=loadModule(path.join(repo,'modules/archive/quality.ts'));
  const D='曲目與開始時間取自影片說明欄，未經確認',U='曲名或歌手尚未核准',C='曲目與開始時間取自一則觀眾留言，未經確認';
  const data=overviewData(),base=data.candidates.find(c=>c.id==='ready1');
  data.performances=[];
@@ -826,7 +826,7 @@ test('a song from the description setlist is ready unless another reason remains
 });
 
 test('a start out of order, or under a minute from a neighbour or the end, is left for a person to check',()=>{
- const {inspectQuality}=loadModule(path.join(repo,'utils/archive/quality.ts'));
+ const {inspectQuality}=loadModule(path.join(repo,'modules/archive/quality.ts'));
  const C='曲目與開始時間取自一則觀眾留言，未經確認',data=overviewData(),base=data.candidates.find(c=>c.id==='ready1');
  const states=(times,performances=[])=>{data.performances=performances;data.candidates=times.map((t,i)=>({...base,id:`c${i}`,position:i+2,timestamp_seconds:t,reasons:[C]}));return inspectQuality(data).overview.streams.flatMap(s=>s.songs).filter(s=>s.candidate).map(s=>s.state).join();};
  assert.equal(states([100,400,700]),'new,new,new');
@@ -837,7 +837,7 @@ test('a start out of order, or under a minute from a neighbour or the end, is le
 });
 
 test('the packed quality report keeps every review song and count, and an incomplete one is refused',()=>{
- const {inspectQuality,packQuality,unpackQuality}=loadModule(path.join(repo,'utils/archive/quality.ts'));
+ const {inspectQuality,packQuality,unpackQuality}=loadModule(path.join(repo,'modules/archive/quality.ts'));
  const data=overviewData();data.candidates.push(...Array.from({length:11000},(_,i)=>({id:`00000000-0000-4000-8000-${String(i).padStart(12,'0')}`,video_id:V1,position:100+i,name:`とても長い曲名の歌 ${i}`,artist:'ながいアーティスト名',timestamp_seconds:i,end_seconds:i%2?null:i+9,status:'review',reasons:['只有一位留言者提供','歌名或歌手尚未核准'],version:3})));
  const {items,...expected}=inspectQuality(data),sent=JSON.stringify(packQuality({items,...expected})),received=unpackQuality(JSON.parse(sent));
  assert.ok(Buffer.byteLength(sent)<3*1024*1024,`${Buffer.byteLength(sent)} bytes`);
@@ -848,7 +848,7 @@ test('the packed quality report keeps every review song and count, and an incomp
 });
 
 test('overview separates streams with songs left and never offers a song that cannot be published',()=>{
- const {inspectQuality}=loadModule(path.join(repo,'utils/archive/quality.ts'));
+ const {inspectQuality}=loadModule(path.join(repo,'modules/archive/quality.ts'));
  const {streams,others}=inspectQuality(overviewData()).overview;
  assert.deepEqual([streams.map(s=>s.video),others.map(s=>[s.video,s.count,s.songs.length])],[[V2,V1],[['BBBBBBBBBBB',1,0],['CCCCCCCCCCC',0,0]]],'newest first; finished and empty streams carry a count but no songs');
  assert.deepEqual(streams[1].songs.map(s=>[s.id,s.state]),[['p1','published'],['ready1','ready'],['ready2','ready'],['check','check'],['notime','blocked'],['twinA','blocked'],['twinB','blocked'],['p9','hidden']],'a duplicate of a public song is not counted as unpublished');

@@ -4,7 +4,7 @@ import SongDirectory from '@/app/components/archive/SongDirectory';
 import { fetchArchiveCoverage, fetchSongsServer } from '@/utils/fetchSongsServer';
 import { jsonLd } from '@/utils/seo';
 import { songPreview } from '@/modules/songs/songPreview';
-import { isTalent, songsBy, withRange } from '@/utils/talentScope';
+import { isTalent, songsBy, withRange } from '@/modules/talents/talentScope';
 export default async function Page({ searchParams }: { searchParams: Promise<{ tab?: string; view?: string; q?: string; talent?: string }> }) {
   const { tab, view, q, talent } = await searchParams;
   const selected = isTalent(talent) ? talent : 'all';

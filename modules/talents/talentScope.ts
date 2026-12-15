@@ -1,5 +1,5 @@
 import type { GroupedSong, SongVersion } from '@/modules/songs/dataProcessor';
-import { talents } from '@/utils/talents';
+import { talents } from '@/modules/talents/talents';
 
 /** A collected talent; since is the first collected date (null until known), from and until the first and latest published ones. */
 export type TalentCoverage = { name: string; since: string | null; from?: string; until?: string };

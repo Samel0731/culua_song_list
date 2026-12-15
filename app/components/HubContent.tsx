@@ -7,13 +7,13 @@ import { ArrowUpRight, Music2, Search, Play, Sparkles } from 'lucide-react';
 import { useLanguage } from '@/modules/i18n/LanguageContext';
 import { usePlayer } from '@/modules/player/PlayerContext';
 import { hubCopy } from '@/utils/hubCopy';
-import type { HubContent as Content, NewsItem, OfficialWork, TimelineItem, SourceState } from '@/utils/contentTypes';
-import { mvSongName, selectWorks, unavailable, worksBy } from '@/utils/contentSelectors';
-import { videoId } from '@/utils/featuredWorks';
+import type { HubContent as Content, NewsItem, OfficialWork, TimelineItem, SourceState } from '@/modules/content/contentTypes';
+import { mvSongName, selectWorks, unavailable, worksBy } from '@/modules/content/contentSelectors';
+import { videoId } from '@/modules/content/featuredWorks';
 import FanPostEmbed from './FanPostEmbed';
 import TalentFilter from './TalentFilter';
 import Image from 'next/image';
-import { talents } from '@/utils/talents';
+import { talents } from '@/modules/talents/talents';
 import { matchesText } from '@/utils/searchText';
 import { browseCopy } from '@/utils/archive/browseCopy';
 

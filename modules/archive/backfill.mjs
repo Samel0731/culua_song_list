@@ -1,7 +1,7 @@
 import { parseDescriptionSetlist, parseSetlist } from './ingestion.mjs';
-import { COMMENT_ONLY_REASON, DESCRIPTION_ONLY_REASON, writtenSetlistCandidates } from './analysis.mjs';
+import { COMMENT_ONLY_REASON, DESCRIPTION_ONLY_REASON, writtenSetlistCandidates } from '../analytics/analysis.mjs';
 import { commentEvidence, scanFailure } from './worker.mjs';
-import { isoDuration } from './youtube.mjs';
+import { isoDuration } from '../../utils/archive/youtube.mjs';
 
 const commentLimit = 1000;
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef } from 'react';
-import { videoId } from '@/utils/featuredWorks';
+import { videoId } from '@/modules/content/featuredWorks';
 
 export interface YouTubeInstance {
   loadVideoById: (options: { videoId: string; startSeconds: number }) => void;

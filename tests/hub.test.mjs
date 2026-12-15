@@ -38,8 +38,8 @@ const { LanguageProvider } = load('modules/i18n/LanguageContext.tsx');
 const { PlayerProvider } = load('modules/player/PlayerContext.tsx');
 const HubContent = load('app/components/HubContent.tsx').default;
 const { hubCopy } = load('utils/hubCopy.ts');
-const { talents } = load('utils/talents.ts');
-const { unavailable } = load('utils/contentSelectors.ts');
+const { talents } = load('modules/talents/talents.ts');
+const { unavailable } = load('modules/content/contentSelectors.ts');
 
 const sourceNames = ['RK Music · News', 'RK Music · Releases', 'TuneCore · CULUA', 'X · Selection', 'Music · Selection', 'YouTube · CULUA'];
 const content = status => ({ news: [], works: [], timeline: [], fanPosts: [], selections: [], sources: sourceNames.map(name => ({ name, url: 'https://rkmusic.jp/', updatedAt: null, status: status[name] || 'ready' })) });

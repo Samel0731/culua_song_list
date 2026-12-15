@@ -1,7 +1,7 @@
 import { site } from '@/config/site.mjs';
 import { Noto_Serif_JP } from 'next/font/google';
 import { notFound } from 'next/navigation';
-import { videoId } from '@/utils/featuredWorks';
+import { videoId } from '@/modules/content/featuredWorks';
 import { fetchHubContent } from '@/utils/fetchHubContent';
 import { fetchSongsServer } from '@/utils/fetchSongsServer';
 import { pageMetadata } from '@/utils/seo';
