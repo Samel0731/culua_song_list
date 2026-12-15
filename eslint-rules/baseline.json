@@ -17,6 +17,6 @@
     "app/components/YouTubePlayer.tsx",
     "app/focus/page.tsx",
     "modules/archive/adminRequest.mjs",
-    "utils/archive/youtube.mjs"
+    "integrations/youtube/youtube.mjs"
   ]
 }

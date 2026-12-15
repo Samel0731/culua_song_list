@@ -1,7 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { load } from '../scripts/load-content.mjs';
-const p = load('utils/contentParsers');
+const p = {
+  ...load('integrations/rkmusic/parse'),
+  ...load('integrations/tunecore/parse'),
+  ...load('integrations/youtube/parse'),
+  ...load('integrations/parse'),
+  ...load('data/sheet/curation'),
+  ...load('modules/content/contentParsers'),
+};
 const { selectWorks, worksBy, mvSongName } = load('modules/content/contentSelectors');
 const news = (title, category = 'EVENT') => `<ul class="cmn_info_list"><li><a class="cmn_info_rack" href="https://rkmusic.jp/info/123/"><div class="cmn_date_tag_box"><span class="c_fill_white">${category}</span><span>2026.07.31</span></div><h2 class="title">${title}</h2></a></li></ul>`;
 test('news filters the cohort, distinguishes unrelated artists, and tags shared events', () => {

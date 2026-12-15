@@ -1,7 +1,7 @@
 import { pageEnabled, site } from '@/config/site.mjs';
 import { notFound } from 'next/navigation';
 import HubContent from './HubContent';
-import { fetchHubContent } from '@/utils/fetchHubContent';
+import { fetchHubContent } from '@/modules/content/fetchHubContent';
 import { SITE_URL, jsonLd } from '@/utils/seo';
 
 export default async function HubPage({ view }: { view: 'home' | 'news' | 'works' | 'timeline' | 'fanart' }) {

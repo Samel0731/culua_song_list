@@ -2,7 +2,7 @@ import { site } from '@/config/site.mjs';
 import { Noto_Serif_JP } from 'next/font/google';
 import { notFound } from 'next/navigation';
 import { videoId } from '@/modules/content/featuredWorks';
-import { fetchHubContent } from '@/utils/fetchHubContent';
+import { fetchHubContent } from '@/modules/content/fetchHubContent';
 import { fetchSongsServer } from '@/data/songs/fetchSongsServer';
 import { pageMetadata } from '@/utils/seo';
 import { songNameFromParam } from '@/modules/songs/songLinks';

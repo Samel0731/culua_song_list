@@ -38,7 +38,7 @@ const serve = (failing = []) => { global.fetch = async url => {
 
 test('shared events found through their cast reach the news list and timeline', async () => {
   serve();
-  const hub = await load('utils/fetchHubContent.ts').fetchHubContent();
+  const hub = await load('modules/content/fetchHubContent.ts').fetchHubContent();
   assert.deepEqual(hub.news.map(n => [n.title, n.artists]), [['CULUA ONE-MAN LIVE', ['CULUA']], ['RK Music 年末SPイベント', ['NEUN', 'MEDA']]]);
   assert.deepEqual(hub.timeline.filter(t => t.kind === 'event').map(t => t.date).sort(), ['2026-12-27', '2027-01-10']);
   assert.equal(hub.sources.find(s => s.name === 'RK Music · News').status, 'ready');
@@ -46,7 +46,7 @@ test('shared events found through their cast reach the news list and timeline', 
 
 test('an unreadable event article keeps the other news but marks the source as failed', async () => {
   serve(['https://rkmusic.jp/info/3/']);
-  const hub = await load('utils/fetchHubContent.ts').fetchHubContent();
+  const hub = await load('modules/content/fetchHubContent.ts').fetchHubContent();
   assert.equal(hub.news.length, 2);
   assert.equal(hub.timeline.filter(t => t.kind === 'event').length, 2);
   assert.equal(hub.sources.find(s => s.name === 'RK Music · News').status, 'error');
@@ -65,7 +65,7 @@ test('a failed YouTube read rejects before the cache can store it', async () => 
   let online = false;
   global.fetch = url => online && String(url) === videoUrl ? Promise.resolve(new Response('<feed><title>CULUA</title></feed>')) : fetchPage(url);
   try {
-    const { fetchHubContent } = load('utils/fetchHubContent.ts');
+    const { fetchHubContent } = load('modules/content/fetchHubContent.ts');
     const source = async () => (await fetchHubContent()).sources.find(s => s.url === videoUrl);
     assert.equal((await source()).status, 'error');
     assert.equal([...stored.keys()].some(key => key.startsWith('culua-official-videos-')), false);
@@ -102,7 +102,7 @@ test('disabled hub sources make no network requests, even with curation URLs con
   const config = await import('../config/site.mjs');
   const calls = [];
   global.fetch = async url => { calls.push(url); throw new Error('unexpected request'); };
-  const key = '../config/site.mjs';
+  const key = '../../config/site.mjs';
   const urls = ['FANART_SHEET_CSV_URL', 'FEATURED_WORKS_SHEET_CSV_URL'];
   for (const name of urls) {
     const original = process.env[name];
@@ -114,7 +114,7 @@ test('disabled hub sources make no network requests, even with curation URLs con
   }
   stubs[key] = { ...config, site: { ...config.site, features: { rkMusic: false, fanart: false } } };
   try {
-    const hub = await load('utils/fetchHubContent.ts').fetchHubContent();
+    const hub = await load('modules/content/fetchHubContent.ts').fetchHubContent();
     assert.deepEqual(calls, []);
     assert.deepEqual(hub.sources, []);
     assert.deepEqual(hub.works, []);

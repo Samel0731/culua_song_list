@@ -6,7 +6,7 @@
     "dev": "next dev --webpack",
     "build": "next build --webpack",
     "start": "next start",
-    "lint": "eslint app modules config data utils proxy.ts scripts tests eslint-rules eslint.config.mjs",
+    "lint": "eslint app modules integrations config data utils proxy.ts scripts tests eslint-rules eslint.config.mjs",
     "test": "node --test tests/*.test.mjs",
     "test:arch": "node --test tests/architecture.test.mjs",
     "archive:sync": "node scripts/archive-sync.mjs",

@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import { createClient } from '@supabase/supabase-js';
 import { collectSetlist, needsBackfill, readVideos } from '../modules/archive/backfill.mjs';
-import { youtubeClient, isoDuration, BudgetExceeded } from '../utils/archive/youtube.mjs';
+import { youtubeClient, isoDuration, BudgetExceeded } from '../integrations/youtube/youtube.mjs';
 import { isSingingStream, streamDate, backfillPage, refusesProject } from '../modules/archive/worker.mjs';
 import { talentById, minimumStreamSeconds } from '../modules/talents/talentRules.mjs';
 

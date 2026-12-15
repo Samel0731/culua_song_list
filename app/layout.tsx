@@ -5,7 +5,7 @@ import { Archivo } from "next/font/google";
 import "./globals.css";
 import { LanguageProvider } from "@/modules/i18n/LanguageContext";
 import ClientLayout from "@/app/components/ClientLayout";
-import { fetchHubContent } from '@/utils/fetchHubContent';
+import { fetchHubContent } from '@/modules/content/fetchHubContent';
 
 const archivo = Archivo({ subsets: ["latin"], axes: ["wdth"] });
 

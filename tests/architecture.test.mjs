@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const sourceDirs = ['app', 'modules', 'config', 'data', 'utils'];
+const sourceDirs = ['app', 'modules', 'config', 'integrations', 'data', 'utils'];
 const extensions = ['.ts', '.tsx', '.mjs', '.js'];
 
 function walk(dir) {

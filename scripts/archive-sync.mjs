@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
 import { reconcileSetlists } from '../modules/archive/ingestion.mjs';
-import { youtubeClient, isoDuration, BudgetExceeded, YouTubeError } from '../utils/archive/youtube.mjs';
+import { youtubeClient, isoDuration, BudgetExceeded, YouTubeError } from '../integrations/youtube/youtube.mjs';
 import { cleanupUploads } from '../data/supabase/storage.mjs';
 import { checkStreamVideo, commentEvidence, isSingingStream, refusesProject, scanFailure, streamDate, freshScanState, pageScanState, failureState } from '../modules/archive/worker.mjs';
 import { talentById } from '../modules/talents/talentRules.mjs';

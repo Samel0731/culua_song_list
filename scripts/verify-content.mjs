@@ -1,5 +1,9 @@
 import { load } from './load-content.mjs';
-const p = load('utils/contentParsers');
+const p = {
+  ...load('integrations/rkmusic/parse'),
+  ...load('integrations/tunecore/parse'),
+  ...load('integrations/youtube/parse'),
+};
 const read = async url => { const r = await fetch(url, { signal: AbortSignal.timeout(15000) }); if (!r.ok) throw new Error(`${r.status}: ${url}`); return r.text(); };
 const news = p.parseNewsList(await read('https://rkmusic.jp/info/'));
 console.log('Latest cohort news:', news.map(n => ({ title: n.title, artists: n.artists })));
