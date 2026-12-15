@@ -1,12 +1,12 @@
 import { splitArtists } from '@/modules/songs/songIdentity';
 import { cache } from 'react';
 import type { GroupedSong } from '@/modules/songs/dataProcessor';
-import { parseSheet, groupSheetRows, SHEET_URL } from '@/utils/archive/sheet.mjs';
-import { compressedCache } from '@/utils/archive/compressedCache';
-import bundled from '@/utils/archive/legacy-snapshot.json';
+import { parseSheet, groupSheetRows, SHEET_URL } from '@/data/sheet/sheet.mjs';
+import { compressedCache } from '@/data/cache/compressedCache';
+import bundled from '@/data/songs/legacy-snapshot.json';
 import type { TalentCoverage } from '@/modules/talents/talentScope';
-import { primary } from '../config/site.mjs';
-import { archiveSource } from '../data/source.mjs';
+import { primary } from '../../config/site.mjs';
+import { archiveSource } from '../source.mjs';
 
 // talents is absent only on the bundled fallback, whose coverage cannot be confirmed.
 type Snapshot={songs:GroupedSong[];aliases:{from:string;to:string}[];talents?:TalentCoverage[]};

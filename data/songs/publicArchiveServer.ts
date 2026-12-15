@@ -1,12 +1,12 @@
 import { splitArtists } from '@/modules/songs/songIdentity';
 import 'server-only';
-import { serviceClient } from './supabaseServer';
-import { compressedCache } from './compressedCache';
-import { readAll } from './readAll';
+import { serviceClient } from '../supabase/supabaseServer';
+import { compressedCache } from '../cache/compressedCache';
+import { readAll } from '../supabase/readAll';
 import { projectStreams, songsFromStreams, streamsFromSongs, type PublicArchive } from './publicStreams';
-import { fetchArchiveSnapshot } from '@/utils/fetchSongsServer';
+import { fetchArchiveSnapshot } from '@/data/songs/fetchSongsServer';
 import type { Stream, Performance, Song } from '../../modules/archive/types';
-import { archiveSource } from '../../data/source.mjs';
+import { archiveSource } from '../source.mjs';
 
 const source = archiveSource(process.env);
 const readRows = compressedCache(async () => {

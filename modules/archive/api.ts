@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { AccessError } from './supabaseServer';
+import { AccessError } from '../../data/supabase/supabaseServer';
 import { adminErrorMessage, rpcFailure } from './adminRequest.mjs';
 export function rpcError(error:{code?:string;message:string;details?:string}) {
   const failure=rpcFailure(error);

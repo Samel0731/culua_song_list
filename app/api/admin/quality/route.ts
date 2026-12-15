@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server';
-import { requireMember } from '@/utils/archive/supabaseServer';
-import { apiError } from '@/utils/archive/api';
+import { requireMember } from '@/data/supabase/supabaseServer';
+import { apiError } from '@/modules/archive/api';
 import { inspectQuality, packQuality, type QualityData } from '@/modules/archive/quality';
-import { readAll } from '@/utils/archive/readAll';
+import { readAll } from '@/data/supabase/readAll';
 
 export const dynamic = 'force-dynamic';
 export async function GET() {

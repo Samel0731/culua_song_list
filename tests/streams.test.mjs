@@ -26,8 +26,8 @@ function loadSource(relative) {
   const code = ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true } }).outputText;
   const localRequire = name => {
     if (name === 'next/navigation') return navigation;
-    if (name === '@/utils/fetchSongsServer') return songArchive;
-    if (name === '@/utils/archive/publicArchiveServer') return publicArchive;
+    if (name === '@/data/songs/fetchSongsServer') return songArchive;
+    if (name === '@/data/songs/publicArchiveServer') return publicArchive;
     if (name === '@/app/components/SongDetail') return { default: () => null, __esModule: true };
     if (name === 'next/link') return { __esModule: true, default: ({ href, children, ...props }) => React.createElement('a', { href, ...props }, children) };
     if (name.endsWith('.mjs') && name.startsWith('.')) return nativeRequire(path.resolve(path.dirname(file), name));
@@ -418,15 +418,15 @@ test('a shared link with a since-corrected artist still opens the performance or
 });
 
 test('grouping streams into songs keeps artists whose own name contains a separator', () => {
-  const { songsFromStreams } = loadSource('utils/archive/publicStreams.ts');
+  const { songsFromStreams } = loadSource('data/songs/publicStreams.ts');
   const stream = (id, artist) => ({ ...recorded, videoId: id, songs: [{ id, position: 1, name: '曲', artist, version }] });
   assert.equal(songsFromStreams([stream('1', 'A / B'), stream('2', 'A / B')])[0].artist, 'A / B');
   assert.equal(songsFromStreams([stream('1', 'Z'), stream('2', 'A')])[0].artist, 'A / Z');
 });
 
 test('songs recorded at the same second keep their recorded order through the public payload', () => {
-  const { packSongs, unpackSongs } = loadSource('utils/archive/packedSongs.ts');
-  const { projectStreams, songsFromStreams, streamsFromSongs } = loadSource('utils/archive/publicStreams.ts');
+  const { packSongs, unpackSongs } = loadSource('data/songs/packedSongs.ts');
+  const { projectStreams, songsFromStreams, streamsFromSongs } = loadSource('data/songs/publicStreams.ts');
   const names = ['C', 'A', 'B'];
   const streams = projectStreams([{ video_id: 'AAAAAAAAAAA', title: '歌枠', stream_date: '2026-01-02' }],
     names.map((name, i) => ({ id: name, video_id: 'AAAAAAAAAAA', position: i + 1, song_id: name, timestamp_seconds: 0, song_link: '', published: true })), names.map(name => ({ id: name, name, artist: 'X' })));
@@ -435,8 +435,8 @@ test('songs recorded at the same second keep their recorded order through the pu
 });
 
 test('the stream list and the song list write the same start time', () => {
-  const { packSongs, unpackSongs } = loadSource('utils/archive/packedSongs.ts');
-  const { projectStreams, songsFromStreams } = loadSource('utils/archive/publicStreams.ts');
+  const { packSongs, unpackSongs } = loadSource('data/songs/packedSongs.ts');
+  const { projectStreams, songsFromStreams } = loadSource('data/songs/publicStreams.ts');
   for (const [seconds, text] of [[0, '0:00:00'], [61, '0:01:01'], [7503, '2:05:03']]) {
     const streams = projectStreams([{ video_id: 'AAAAAAAAAAA', title: '歌枠', stream_date: '2026-01-02' }],
       [{ id: 'p', video_id: 'AAAAAAAAAAA', position: 1, song_id: 's', timestamp_seconds: seconds, song_link: '', published: true }], [{ id: 's', name: '夢追い人', artist: 'A' }]);

@@ -12,7 +12,7 @@ import {fileURLToPath} from 'node:url';
 import React,{act} from 'react';
 import {JSDOM} from 'jsdom';
 import * as ingestion from '../modules/archive/ingestion.mjs';
-import * as requests from '../utils/archive/adminRequest.mjs';
+import * as requests from '../modules/archive/adminRequest.mjs';
 const require=createRequire(import.meta.url);
 let oauth;
 const modules=new Map();
@@ -118,7 +118,7 @@ test('the saved notice can be dismissed and never follows the user to another se
 });
 
 test('quality reads every page and rejects incomplete scans instead of showing zero', async()=>{
- const {readAll}=loadModule(path.join(repo,'utils/archive/readAll.ts'));
+ const {readAll}=loadModule(path.join(repo,'data/supabase/readAll.ts'));
  const {inspectQuality}=loadModule(path.join(repo,'modules/archive/quality.ts'));
  const source=Array.from({length:1002},(_,i)=>({id:`c${i}`,video_id:'GzB_HSosjw8',name:'Song',artist:'',timestamp_seconds:null,position:i+1,status:'review',reasons:[]}));
  const ranges=[];const rows=await readAll(async(a,b)=>{ranges.push([a,b]);return {data:source.slice(a,b+1),error:null};});
@@ -132,7 +132,7 @@ test('quality reads every page and rejects incomplete scans instead of showing z
 });
 
 test('public projection includes newest empty stream but never unpublished rows or private fields',()=>{
- const {projectStreams}=loadModule(path.join(repo,'utils/archive/publicStreams.ts'));
+ const {projectStreams}=loadModule(path.join(repo,'data/songs/publicStreams.ts'));
  const streams=[{video_id:'oldstream01',title:'Old',stream_date:'2026-10-01',last_error:'secret'},{video_id:'newstream01',title:'New',stream_date:'2026-10-13',storage_path:'private'}];
  const performances=[{id:'a',video_id:'oldstream01',position:2,song_id:'song',timestamp_seconds:90,song_link:'',published:true},{id:'b',video_id:'oldstream01',position:1,song_id:'song',timestamp_seconds:30,song_link:'',published:true},{id:'secret',video_id:'newstream01',position:1,song_id:'song',timestamp_seconds:0,published:false}];
  const projected=projectStreams(streams,performances,[{id:'song',name:'Test',artist:'Artist',email:'secret'}]);
@@ -170,7 +170,7 @@ test('hidden backfilled streams are not listed as streams without songs',async()
  }finally{await app.close();}
 });
 test('public projection hides backfilled streams until a song is published',()=>{
- const {projectStreams}=loadModule(path.join(repo,'utils/archive/publicStreams.ts'));
+ const {projectStreams}=loadModule(path.join(repo,'data/songs/publicStreams.ts'));
  const streams=[{video_id:'hiddenempty',title:'A',stream_date:'2026-01-01',listed:false},{video_id:'hiddensong1',title:'B',stream_date:'2026-01-02',listed:false},
   {video_id:'nulllisted1',title:'C',stream_date:'2026-01-03',listed:null},{video_id:'truelisted1',title:'D',stream_date:'2026-01-04',listed:true}];
  const performances=[{id:'p',video_id:'hiddensong1',position:1,song_id:'song',timestamp_seconds:30,song_link:'',published:true}];
@@ -436,7 +436,7 @@ test('the backup route refuses a download over 4.4 MB and restores rows without 
     rpc:async(name,input)=>{restores.push([name,JSON.parse(JSON.stringify(input))]);return {data:{songs:0},error:null};},
   };
   class AccessError extends Error{constructor(message,status=403){super(message);this.status=status;}}
-  modules.set(path.join(repo,'utils/archive/supabaseServer.ts'),{exports:{AccessError,checkOrigin(){},requireMember:async()=>({db}),serviceClient:()=>db}});
+  modules.set(path.join(repo,'data/supabase/supabaseServer.ts'),{exports:{AccessError,checkOrigin(){},requireMember:async()=>({db}),serviceClient:()=>db}});
   try{
     const {GET,POST}=loadModule(path.join(repo,'app/api/admin/backup/route.ts'));
     const download=await GET();assert.equal(download.status,200);
@@ -459,7 +459,7 @@ test('admin overview and export read every page in a stable order and keep the t
       then:done=>{reads.push({...read});done(read.range?.[0]&&failure?{data:null,error:failure}:{data:read.range?rows.slice(read.range[0],read.range[1]+1):[],error:null});}};
     return query;
   }};
-  const server=path.join(repo,'utils/archive/supabaseServer.ts'),previous=modules.get(server);
+  const server=path.join(repo,'data/supabase/supabaseServer.ts'),previous=modules.get(server);
   modules.set(server,{exports:{AccessError:class extends Error{},checkOrigin(){},requireMember:async()=>({db,role:'editor'})}});
   try{
     const overview=loadModule(path.join(repo,'app/api/admin/route.ts')),backup=loadModule(path.join(repo,'app/api/admin/export/route.ts'));

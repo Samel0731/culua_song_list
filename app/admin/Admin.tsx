@@ -1,7 +1,7 @@
 'use client';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
-import { browserClient } from '@/utils/archive/supabaseBrowser';
-import { boundedFetch, adminErrorMessage } from '@/utils/archive/adminRequest.mjs';
+import { browserClient } from '@/data/supabase/supabaseBrowser';
+import { boundedFetch, adminErrorMessage } from '@/modules/archive/adminRequest.mjs';
 import type { Dashboard, Stream, Talent } from '@/modules/archive/types';
 import { parseTimestamp, videoIdFromUrl } from '@/modules/archive/ingestion.mjs';
 import { CandidateForm, MachineEnd, SongManager, ImageImport } from './forms';
@@ -15,7 +15,7 @@ import StreamDetails from './StreamDetails';
 import Settings, { type SettingKey } from './Settings';
 import SavedResult, { type SavedRecord } from './SavedResult';
 import { experienceCopy } from '@/utils/archive/experienceCopy';
-import { projectStreams } from '@/utils/archive/publicStreams';
+import { projectStreams } from '@/data/songs/publicStreams';
 import { backfillBacklog } from '@/modules/analytics/analysis.mjs';
 import { inspectQuality, publishable, unpackQuality, type DuplicateCandidate, type Publishing, type WorkspaceReport } from '@/modules/archive/quality';
 import './admin.css';

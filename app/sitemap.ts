@@ -1,7 +1,7 @@
 import { pageEnabled } from '@/config/site.mjs';
 import type { MetadataRoute } from 'next';
 import { SITE_URL } from '@/utils/seo';
-import { fetchSongsServer } from '@/utils/fetchSongsServer';
+import { fetchSongsServer } from '@/data/songs/fetchSongsServer';
 import { songPath } from '@/modules/songs/songLinks';
 export const revalidate = 1800;
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {

@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {boundedFetch,adminErrorMessage,rpcFailure} from '../utils/archive/adminRequest.mjs';
+import {boundedFetch,adminErrorMessage,rpcFailure} from '../modules/archive/adminRequest.mjs';
 
 test('deadline bounds a transport that ignores abort; writes remain uncertain',async()=>{
  const previous=globalThis.fetch;globalThis.fetch=()=>new Promise(()=>{});

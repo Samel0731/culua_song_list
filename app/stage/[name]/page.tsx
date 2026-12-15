@@ -3,7 +3,7 @@ import { Noto_Serif_JP } from 'next/font/google';
 import { notFound } from 'next/navigation';
 import { videoId } from '@/modules/content/featuredWorks';
 import { fetchHubContent } from '@/utils/fetchHubContent';
-import { fetchSongsServer } from '@/utils/fetchSongsServer';
+import { fetchSongsServer } from '@/data/songs/fetchSongsServer';
 import { pageMetadata } from '@/utils/seo';
 import { songNameFromParam } from '@/modules/songs/songLinks';
 import { lyricSceneFor, stagePath } from '@/modules/lyric-stage/scenes';

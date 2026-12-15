@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server';
 import { revalidateTag } from 'next/cache';
-import { AccessError, checkOrigin, requireMember } from '@/utils/archive/supabaseServer';
-import { apiError, rpcError } from '@/utils/archive/api';
-import { readAll } from '@/utils/archive/readAll';
+import { AccessError, checkOrigin, requireMember } from '@/data/supabase/supabaseServer';
+import { apiError, rpcError } from '@/modules/archive/api';
+import { readAll } from '@/data/supabase/readAll';
 
 export const dynamic = 'force-dynamic';
 const commands = new Set(['member_invite','member_revoke','enable_auto_publish','stream_save','stream_retry','song_save','alias_add','alias_revoke','candidate_save','candidate_publish','candidate_publish_batch','candidate_reject','performance_save','source_ocr','revision_restore','unavailable_resolve','talent_activate']);

@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
-import { readPublicArchive } from '@/utils/archive/publicArchiveServer';
-import { packSongs } from '@/utils/archive/packedSongs';
+import { readPublicArchive } from '@/data/songs/publicArchiveServer';
+import { packSongs } from '@/data/songs/packedSongs';
 
 export const dynamic = 'force-dynamic';
 export async function GET() {

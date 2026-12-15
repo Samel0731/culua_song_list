@@ -16,7 +16,7 @@
     "app/components/ShareModal.tsx",
     "app/components/YouTubePlayer.tsx",
     "app/focus/page.tsx",
-    "utils/archive/adminRequest.mjs",
+    "modules/archive/adminRequest.mjs",
     "utils/archive/youtube.mjs"
   ]
 }

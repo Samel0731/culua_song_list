@@ -2,7 +2,7 @@ import 'server-only';
 import { createServerClient } from '@supabase/ssr';
 import { createClient } from '@supabase/supabase-js';
 import { cookies } from 'next/headers';
-import { boundedFetch } from './adminRequest.mjs';
+import { boundedFetch } from '../../modules/archive/adminRequest.mjs';
 
 function transport(budgetMs:number) {
   const started=Date.now();

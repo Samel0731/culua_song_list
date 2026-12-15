@@ -1,6 +1,6 @@
 import type { GroupedSong } from '@/modules/songs/dataProcessor';
-import { streamsFromSongs } from '@/utils/archive/publicStreams';
-import { packSongs, type PackedSongs } from '@/utils/archive/packedSongs';
+import { streamsFromSongs } from '@/data/songs/publicStreams';
+import { packSongs, type PackedSongs } from '@/data/songs/packedSongs';
 import { searchSongs } from '@/utils/searchText';
 import { songsBy, versionTalent } from '@/modules/talents/talentScope';
 

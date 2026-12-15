@@ -274,7 +274,7 @@ test('a failed refresh keeps the last list, and an official work never needs it'
 });
 
 test('packed songs restore every version, custom link and artist, and send each stream once', () => {
-  const { packSongs, unpackSongs } = loadSource('utils/archive/packedSongs.ts');
+  const { packSongs, unpackSongs } = loadSource('data/songs/packedSongs.ts');
   const stream = (id, title, talent) => ({ videoId: id, title, date: '2026-01-02', talent, count: 1 });
   const streams = [stream('AAAAAAAAAAA', '【歌枠】一', 'CULUA'), stream('BBBBBBBBBBB', '歌枠 二', 'MEDA')];
   const sung = (s, seconds, timestamp, songLink, artist) => ({ artist, talent: s.talent, date: s.date, streamUrl: `https://www.youtube.com/watch?v=${s.videoId}`, streamTitle: s.title, timestamp, timestampSeconds: seconds, songLink });
@@ -291,9 +291,9 @@ test('packed songs restore every version, custom link and artist, and send each 
 });
 
 test('the bundled fallback list survives packing, with one title per stream', () => {
-  const { packSongs, unpackSongs } = loadSource('utils/archive/packedSongs.ts');
+  const { packSongs, unpackSongs } = loadSource('data/songs/packedSongs.ts');
   const { videoId: id } = loadSource('modules/content/featuredWorks.ts');
-  const { songs } = nativeRequire('../utils/archive/legacy-snapshot.json');
+  const { songs } = nativeRequire('../data/songs/legacy-snapshot.json');
   const streams = [...new Map(songs.flatMap(s => s.versions).map(v => [id(v.streamUrl), { videoId: id(v.streamUrl), title: v.streamTitle, date: v.date, talent: 'CULUA', count: 0 }])).values()];
   const withTalent = songs.map(s => ({ ...s, versions: s.versions.map(v => ({ ...v, talent: 'CULUA', streamTitle: streams.find(stream => stream.videoId === id(v.streamUrl)).title })) }));
   const sent = packSongs(songs, streams);

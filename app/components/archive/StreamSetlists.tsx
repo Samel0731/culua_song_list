@@ -4,10 +4,10 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useLanguage } from '@/modules/i18n/LanguageContext';
 import { usePlayer, useSongs } from '@/modules/player/PlayerContext';
 import { experienceCopy } from '@/utils/archive/experienceCopy';
-import type { PublicPerformance } from '@/utils/archive/publicStreams';
+import type { PublicPerformance } from '@/data/songs/publicStreams';
 import { matchesText } from '@/utils/searchText';
 import { browseCopy, fill } from '@/utils/archive/browseCopy';
-import { streamLength, streamsFromSongs } from '@/utils/archive/publicStreams';
+import { streamLength, streamsFromSongs } from '@/data/songs/publicStreams';
 
 const clipTitle = /#shorts|music video|\bMV\b|歌ってみた/i;
 

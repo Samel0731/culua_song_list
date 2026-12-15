@@ -10,7 +10,7 @@ import { searchSongs } from '@/utils/searchText';
 import { songIndexKey, songIndexKeys } from '@/modules/songs/songIndex';
 import { songsBy } from '@/modules/talents/talentScope';
 import { firstPage as pageSize, singersText, songSorts as sorts, type SongPreview } from '@/modules/songs/songPreview';
-import { unpackSongs } from '@/utils/archive/packedSongs';
+import { unpackSongs } from '@/data/songs/packedSongs';
 import { stageCopy } from '@/utils/stageCopy';
 import SongsStatus from './SongsStatus';
 import SongVersions from './SongVersions';
