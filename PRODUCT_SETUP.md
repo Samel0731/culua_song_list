@@ -278,7 +278,7 @@ CLI restore 額外需要有效 `SUPABASE_OWNER_ACCESS_TOKEN` 及 publishable key
 | --- | --- | ---: |
 | 4.5 前優先處理 | 歌回資料庫切頁回饋與載入速度 | 本機已驗證，待正式站複測 |
 | 4.5 | 完成模組拆分，移除根目錄 `utils/` | 本機已驗證 |
-| 5 | 用另一位藝人與獨立 Sheet 驗證部署 | 3～6 小時 |
+| 5 | 用另一位藝人與獨立 Sheet 驗證部署 | 本機驗證通過；預覽站與另一份 Sheet 待階段 6 範本完成後補驗 |
 | 6 | MIT 授權、Sheet 範本與開源部署教學 | 1～3 小時 |
 | 7 | 多人版資料庫初始化與升級 | 4～8 小時 |
 
@@ -320,6 +320,7 @@ CLI restore 額外需要有效 `SUPABASE_OWNER_ACCESS_TOKEN` 及 publishable key
    - **2026-12-17 播放與 Sheet 讀取複查（本機，無程式變更）。** 公開頁面資料顯示 `kIk3VZ4WFMI` 的 `playableInEmbed` 為 true。在內建瀏覽器用相同 `playerVars` 的最小 IFrame API 頁面比對：`http://127.0.0.1` 來源下，ネモ初配信與 CULUA 直播存檔 `Zjh5LceDw3U` 都回錯誤 150，CULUA MV `TDseuYd8CEQ` 可播放；改用 `http://localhost` 後，兩支直播存檔都進入播放狀態（state 1）。原站正式建置在 localhost:3100 與 127.0.0.1:3100 播放 MV 均出現畫面。結論：上次失敗是 YouTube 依影片與來源（IP 位址）拒絕嵌入，不是播放器程式問題。本機驗證請改用 localhost。ネモ影片在正式網域的嵌入狀況要等預覽站部署後才能確認。
    - 不連其他 Sheet，直接讀原站公開 CSV 網址：轉址到 googleusercontent 後回 200 `text/csv`，`parseSheet` 解析出 3131 筆演唱、422 場、658 首，0 筆錯誤，`archiveSource` 驗證通過。發佈 CSV 的連線與解析流程確認可用；其他藝人表格的欄位相容性仍待 Phase 6 的 Sheet 範本處理。
    - 251 項測試通過，包含錯誤設定與循環 import（含型別）。ESLint、TypeScript、隔離站正式建置與 git diff --check 通過。
+   - **2026-12-17 狀態。** 本機驗證通過，階段 5 不算完成。剩三項：用階段 6 範本建立的另一份公開 Sheet 直接讀取、獨立預覽站（含該站網域的嵌入），以及讀 Sheet 時登入測試後台（併入階段 7）。部署預覽站要先取得站長同意，不得推送或合併到 `main`。
 
 2. **階段 6，開源與文件。** 核對程式碼授權人及素材範圍，再加入 MIT 授權與 README 部署步驟。提供不含原站資料的 Sheet 範本，從乾淨 checkout 重做一次，分清軟體授權與主機、API 額度。
 3. **階段 7，多人版初始化。** 用全新測試專案建立通用結構、獨立藝人初始資料及首位擁有者，演練匯入、筆數和時間連結比對、切換及還原。既有站另外核對遠端 migration 紀錄與本機檔名，避免重播歷史 SQL。未操作正式資料庫。
