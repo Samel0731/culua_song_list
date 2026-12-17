@@ -1,5 +1,8 @@
 import { writeFile } from 'node:fs/promises';
 import { parseSheet, groupSheetRows, SHEET_URL } from '../data/sheet/sheet.mjs';
+import { archiveSource } from '../data/source.mjs';
+// The bundled snapshot is the original archive's outage fallback; another site's Sheet must never replace it.
+if(!archiveSource({ARCHIVE_DATA_SOURCE:'sheet'}).legacy)throw new Error('archive:snapshot only refreshes the original archive snapshot');
 const response=await fetch(SHEET_URL,{signal:AbortSignal.timeout(30000)});
 if(!response.ok)throw new Error(`Sheet returned ${response.status}`);
 const preview=parseSheet(await response.text());
