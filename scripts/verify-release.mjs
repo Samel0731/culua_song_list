@@ -34,7 +34,8 @@ for (const path of ['/api/admin', '/api/admin/quality', '/api/admin/export', '/a
 }
 const response = await read('/api/archive/songs');
 assert.equal(response.status, 200, 'public song list');
-assert.equal(response.headers.get('cache-control'), 'public, max-age=0, must-revalidate');
+// Netlify strips the spaces between Cache-Control directives.
+assert.equal(response.headers.get('cache-control')?.replace(/\s+/g, ''), 'public,max-age=0,must-revalidate');
 const archive = await response.json();
 keys(archive, ['streams', 'songs', 'stale', 'checkedAt']);
 assert.equal(archive.stale, false, 'Release must read the current archive, not a fallback');
