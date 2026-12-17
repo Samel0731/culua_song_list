@@ -444,3 +444,11 @@ test('the stream list and the song list write the same start time', () => {
     assert.deepEqual([streams[0].songs[0].version.timestamp, song.versions[0].timestamp], [text, text]);
   }
 });
+
+test('the song archive error page retries the server request instead of only resetting the boundary', async () => {
+  const ErrorPage = loadSource('app/songs/error.tsx').default;
+  let retries = 0;
+  await act(async () => root.render(React.createElement(LanguageProvider, null, React.createElement(ErrorPage, { retry: () => { retries++; } }))));
+  await act(async () => document.querySelector('main button').click());
+  assert.equal(retries, 1);
+});
