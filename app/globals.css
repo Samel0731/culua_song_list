@@ -425,7 +425,7 @@ h1, h2, h3 { text-wrap: balance; }
 @media (forced-colors: active) { .stream-strip button, .stream-marks i, .stream-months i { border: 1px solid CanvasText; } }
 
 /* Statistics and original artists: one lane, column and light per talent */
-.cohort-page { --culua: #a57aeb; --neun: #199e8f; --meda: #d9822b; padding: 36px var(--edge) 0; }
+.cohort-page { --culua: #a57aeb; --neun: #199e8f; --meda: #d9822b; --c: var(--culua); padding: 36px var(--edge) 0; }
 .cohort-page [data-talent=CULUA] { --c: var(--culua); }
 .cohort-page [data-talent=NEUN] { --c: var(--neun); }
 .cohort-page [data-talent=MEDA] { --c: var(--meda); }
