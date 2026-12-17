@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef } from 'react';
-import { videoId } from '@/utils/featuredWorks';
+import { videoId } from '@/modules/content/featuredWorks';
 
 export interface YouTubeInstance {
   loadVideoById: (options: { videoId: string; startSeconds: number }) => void;
@@ -119,7 +119,7 @@ export default function YouTubePlayer(props: Props) {
     if (!document.querySelector('script[src="https://www.youtube.com/iframe_api"]') && !window.YT?.Player) {
       const script = document.createElement('script');
       script.src = 'https://www.youtube.com/iframe_api';
-      script.onerror = () => latest.current.onStatus('error');
+      script.onerror = () => { script.remove(); latest.current.onStatus('error'); };
       document.head.appendChild(script);
     }
     if (window.YT?.Player) init();

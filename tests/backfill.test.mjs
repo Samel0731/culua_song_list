@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {bestCommentSetlist,collectSetlist,needsBackfill,readVideos} from '../utils/archive/backfill.mjs';
-import {YouTubeError} from '../utils/archive/youtube.mjs';
+import {bestCommentSetlist,collectSetlist,needsBackfill,readVideos} from '../modules/archive/backfill.mjs';
+import {YouTubeError} from '../integrations/youtube/youtube.mjs';
 
 const now=new Date('2026-12-13T00:00:00Z');
 const catalog=[{id:'lemon',name:'Lemon',artist:'米津玄師'}],options={catalog,aliases:[],generation:'gen',now};

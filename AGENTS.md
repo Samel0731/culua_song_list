@@ -4,16 +4,18 @@
 
 Unofficial, non-commercial CULUA archive; news and timeline also cover NEUN and MEDA. Preserve official attribution, source links and the fan-site disclaimer. Read `README.md` for local commands and source provenance; read `PRODUCT_SETUP.md` for operating procedures, dated verification and remaining work. Keep only these three repository Markdown documents; update existing sections instead of adding reports.
 
-Next.js 16.5.1 App Router, React/React DOM 19.2.8 with React Compiler, TypeScript 5 strict, Tailwind CSS 4, npm/package-lock. Node.js 22+. Use Webpack for dev/build with next-pwa. Match surrounding formatting; avoid unrelated rewrites. Use `@/*` imports. Preserve unrelated working-tree changes and local configuration.
+Next.js 16.5.1 App Router, React/React DOM 19.2.8 with React Compiler, TypeScript 5 strict, Tailwind CSS 4, npm/package-lock. Node.js 22+. Use Webpack for dev/build. Match surrounding formatting; avoid unrelated rewrites. Use `@/*` imports. Preserve unrelated working-tree changes and local configuration.
 
 ## Code boundaries
 
 - `app/`: App Router pages, route handlers and UI. Server utilities load private data; interactive components use `'use client'`.
 - `app/components/archive/`: public archive; `app/admin/`: invited-member administration and isolated demo.
-- `context/PlayerContext.tsx`: shared playback. Never key/remount the player to refresh data; preserve timestamp seeking, repeat/shuffle, original-video and next actions after embed errors.
-- `context/LanguageContext.tsx`: zh/ja/en preference via useSyncExternalStore. Hydrate in Traditional Chinese; language changes must work with blocked storage and retain drafts. Public/admin copy must cover all three languages; source titles and song/artist names remain original.
-- `utils/`: shared models, parsing, selectors, copy, SEO and server data. Keep GroupedSong/SongVersion read compatibility, Japanese/Unicode URLs and `songLinks.ts` resolution rules.
-- `utils/archive/`: database clients, typed projections, ingestion, backup, request deadlines, legacy fallback. Use minimal explicit public DTOs; never serialize Dashboard to public clients.
+- `modules/player/PlayerContext.tsx`: shared playback. Never key/remount the player to refresh data; preserve timestamp seeking, repeat/shuffle, original-video and next actions after embed errors.
+- `modules/i18n/LanguageContext.tsx`: zh/ja/en preference via useSyncExternalStore. Hydrate in Traditional Chinese; language changes must work with blocked storage and retain drafts. Public/admin copy must cover all three languages; source titles and song/artist names remain original.
+- `modules/`: player, i18n, songs, analytics, lyric-stage, talents, archive ingestion and review, and content aggregation. Keep GroupedSong/SongVersion read compatibility, Japanese/Unicode URLs and `songLinks.ts` resolution rules.
+- `data/`: source selection, Sheet and Supabase access, backup, cache and public song projections. Use minimal explicit public DTOs. Never serialize Dashboard to public clients.
+- `integrations/`: RK Music, TuneCore and YouTube requests and parsers. Keep URL allowlists and fetch deadlines intact.
+- `shared/`: search and SEO helpers. `config/site.mjs` contains only public settings shared by the site and scripts.
 - `supabase/migrations/`: ordered SQL, RLS, RPC auth, audit history and optimistic version checks. Never replay current remote migrations blindly; new schema changes require a new migration.
 - `tests/`: Node test runner, jsdom and PGlite. No live media or production credentials required.
 - `proxy.ts`: preserve session cookies and private response headers.
@@ -38,9 +40,9 @@ Preserve black/purple stage design, readable contrast, responsive navigation, se
 
 Admin counts must label their scope. Whole-archive quality checks cannot use truncated Dashboard arrays; failed reads are not zero issues. Public latest streams mean latest recorded date, not necessarily latest official broadcast; empty/unavailable data must be explicit. Keep player identity while refreshing listings.
 
-Song snapshots revalidate every 3600 seconds, and at once through the song-archive tag on writes and worker runs; retain last successful/bundled data on failure without claiming freshness. Hub/curation sources revalidate every 1800 seconds on demand; independent of the worker. Isolate source failures; never fabricate releases, dates, performances or fan posts. Use actual event dates in Japan time, exclude unconfirmed release dates, preserve exact official MV matching and source URL allowlists.
+Song snapshots revalidate every 3600 seconds, and at once through the song-archive tag on writes and worker runs; the CDN may keep `/api/archive/songs` up to 60 seconds longer; retain last successful/bundled data on failure without claiming freshness. Hub/curation sources revalidate every 1800 seconds on demand; independent of the worker. Isolate source failures; never fabricate releases, dates, performances or fan posts. Use actual event dates in Japan time, exclude unconfirmed release dates, preserve exact official MV matching and source URL allowlists.
 
-Preserve canonical URLs, shared SEO helpers, JSON-LD escaping, sitemap, robots, OG and public/llms.txt. Exclude admin/auth from indexing. PWA content must receive fresh ISR results; admin/auth/Supabase remain network-only. Do not hand-edit generated public/sw.js or workbox files.
+Preserve canonical URLs, shared SEO helpers, JSON-LD escaping, sitemap, robots, OG and public/llms.txt. Exclude admin/auth from indexing. Keep public pages on fresh ISR results.
 
 ## Verification and documentation
 
@@ -58,7 +60,8 @@ Record only checks actually performed in PRODUCT_SETUP.md. Dates and prior deplo
 
 Claude Code and Codex share this file. Both run the same hooks (`.claude/settings.json`, `.codex/hooks.json` → `scripts/hooks/`): ESLint on every edited file, `tsc` plus architecture tests before a turn ends. Keep both hook files pointing at the same scripts; Codex must re-trust `.codex/hooks.json` in `/hooks` after it changes.
 
-- Author ≠ reviewer. Before committing, a change written by one agent is reviewed by the other: Claude-authored → `npm run review:codex` (report in `artifacts/review/`); Codex-authored → Claude Code `/code-review`.
+- Commit on your own judgment, without asking: one complete, self-contained change per commit, once the checks that cover it pass. Stage only the files you changed, by path (never `git add -A` or `git commit -a`), and leave out anything already staged by others. If a file mixes your edits with another session's, ask first. The subject says what changes, in the imperative. This covers local commits only: pushing, opening or merging PRs, and rewriting existing commits still need the owner's instruction.
+- Author ≠ reviewer. Before merging into `dev` or pushing, a change written by one agent is reviewed by the other: Claude-authored → `npm run review:codex -- --base dev` or `-- --commit <sha>` (report in `artifacts/review/`); Codex-authored → Claude Code `/code-review`.
 - Review findings are claims, not orders. Confirm each against code or a failing test, fix the real ones, and state which were rejected and why.
 - Done means `npm run check` passes and, for user-visible changes, `npm run verify:ui <feature-ids>` passes with the `scripts/feature-map.json` entry added or updated. Report only commands actually run, with their result.
 - Never pass a check by weakening it: no `--no-verify`, no new disable comments without a reason, no new entries in `eslint-rules/baseline.json` (it may only shrink), no skipped or loosened tests.

@@ -8,16 +8,15 @@
     "app/components/RightPanel.tsx",
     "app/components/ShareModal.tsx",
     "app/components/YouTubePlayer.tsx",
-    "app/components/archive/StreamSetlists.tsx",
     "app/focus/page.tsx",
-    "context/LanguageContext.tsx"
+    "modules/i18n/LanguageContext.tsx"
   ],
   "no-new-timers": [
     "app/components/FanPostEmbed.tsx",
     "app/components/ShareModal.tsx",
     "app/components/YouTubePlayer.tsx",
     "app/focus/page.tsx",
-    "utils/archive/adminRequest.mjs",
-    "utils/archive/youtube.mjs"
+    "modules/archive/adminRequest.mjs",
+    "integrations/youtube/youtube.mjs"
   ]
 }

@@ -1,14 +1,13 @@
 'use client';
 import { useState, type ReactNode } from 'react';
-import { useLanguage } from '@/context/LanguageContext';
-import { issueLabels } from '@/utils/archive/experienceCopy';
-import { publishable, unpublished, type OverviewSong, type OverviewStream } from '@/utils/archive/quality';
-import { foldText } from '@/utils/searchText';
+import { useLanguage } from '@/modules/i18n/LanguageContext';
+import { issueLabels } from '@/modules/i18n/experienceCopy';
+import { publishable, unpublished, type OverviewSong, type OverviewStream, type Publishing } from '@/modules/archive/quality';
+import { foldText } from '@/shared/searchText';
 import NewSongs from './NewSongs';
 import type { BatchOutcome, ReportState } from './QualityPanel';
 import { timestamp, useAdminCopy } from './ui';
 
-export type Publishing = { song: OverviewSong; stream: OverviewStream };
 const en = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 export const overviewCopy = {
   zh: {

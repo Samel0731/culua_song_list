@@ -1,15 +1,16 @@
 'use client';
+import { originalArchive, primary, site } from '@/config/site.mjs';
 
 import Image from 'next/image';
 import React, { useRef, useState, useEffect } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { toPng } from 'html-to-image';
 import { X, Download } from 'lucide-react';
-import { GroupedSong, SongVersion } from '@/utils/dataProcessor';
-import { stageCopy } from '@/utils/stageCopy';
-import { useLanguage } from '@/context/LanguageContext';
+import { GroupedSong, SongVersion } from '@/modules/songs/dataProcessor';
+import { stageCopy } from '@/modules/i18n/stageCopy';
+import { useLanguage } from '@/modules/i18n/LanguageContext';
 import ShareSiteLink from './ShareSiteLink';
-import { songPath } from '@/utils/songLinks';
+import { songPath } from '@/modules/songs/songLinks';
 
 interface ShareModalProps {
   isOpen: boolean;
@@ -67,7 +68,7 @@ export default function ShareModal({ isOpen, onClose, song, version }: ShareModa
       });
 
       const link = document.createElement('a');
-      link.download = `CULUA-Share-${song.songName}.png`;
+      link.download = `${originalArchive ? primary.name : primary.id}-Share-${song.songName}.png`;
       link.href = dataUrl;
       link.click();
 
@@ -99,14 +100,14 @@ export default function ShareModal({ isOpen, onClose, song, version }: ShareModa
                ref={cardRef}
                className="w-[300px] bg-indigo-900 p-6 text-left text-white"
              >
-                <Image width={56} height={56} unoptimized src="/icon-512x512.png" alt="CULUA" className="mb-6" />
+                {originalArchive ? <Image width={56} height={56} unoptimized src="/icon-512x512.png" alt={primary.name} className="mb-6" /> : <p className="mb-6">{site.name}</p>}
 
                 <div className="mb-5">
                   <h2 className="text-2xl font-extrabold leading-tight mb-1 line-clamp-2" lang="ja">
                     {song.songName}
                   </h2>
                   <p className="text-sm text-blue-300">
-                    {song.artist}
+                    {version.artist || song.artist}
                   </p>
                 </div>
 
@@ -123,14 +124,14 @@ export default function ShareModal({ isOpen, onClose, song, version }: ShareModa
                     bgColor="#ffffff"
                     fgColor="#000000"
                     level="Q" // 提高容錯率，讓 QR Code 稍微密集一點但更穩
-                    imageSettings={{
+                    imageSettings={originalArchive ? {
                         src: "/icon-192x192.png",
                         x: undefined,
                         y: undefined,
                         height: 20,
                         width: 20,
                         excavate: true,
-                    }}
+                    } : undefined}
                   />
                 </div>
                 <p className="text-xs text-slate-200 mt-1">
@@ -141,7 +142,7 @@ export default function ShareModal({ isOpen, onClose, song, version }: ShareModa
         </div>
 
         <div className="p-5 flex flex-wrap items-start gap-3">
-          <ShareSiteLink path={songPath(song.songName, version)} title={song.songName}/>
+          <ShareSiteLink path={songPath(song.songName, version, song.artist)} title={song.songName}/>
           <button
             onClick={handleDownload}
             disabled={isGenerating}

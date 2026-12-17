@@ -1,15 +1,16 @@
 'use client';
+import { songKey } from '@/modules/songs/songIdentity';
 import { useState } from 'react';
-import { useLanguage } from '@/context/LanguageContext';
-import { browseCopy, fill } from '@/utils/archive/browseCopy';
-import { cohortCopy } from '@/utils/archive/cohortCopy';
-import { timesSung, latestBy } from '@/utils/archive/cohortStats';
-import { singersOf } from '@/utils/talentScope';
-import { talents } from '@/utils/talents';
-import type { GroupedSong } from '@/utils/dataProcessor';
+import { useLanguage } from '@/modules/i18n/LanguageContext';
+import { browseCopy, fill } from '@/modules/i18n/browseCopy';
+import { cohortCopy } from '@/modules/analytics/cohortCopy';
+import { timesSung, latestBy } from '@/modules/analytics/cohortStats';
+import { singersOf } from '@/modules/talents/talentScope';
+import { talents } from '@/modules/talents/talents';
+import type { GroupedSong } from '@/modules/songs/dataProcessor';
 import PlayVersion from './PlayVersion';
 
-// shortcut: three fixed circles, needs a new drawing when a fourth talent joins utils/talents.ts
+// shortcut: three fixed circles, needs a new drawing when a fourth talent joins modules/talents/talents.ts
 const circles = [[286, 178], [178, 363], [394, 363]], radius = 178, width = 572, height = 541;
 const beams = [286, 56, 516];
 // A region is a bitmask over talents in cohort order; the value is where its number sits.
@@ -65,7 +66,7 @@ export default function SharedLights({ songs }: { songs: GroupedSong[] }) {
       <div className="lights-songs">
         <h3 aria-live="polite">{title(region)}<span>{fill(browseCopy[lang].songCount, { n: found.length })}</span></h3>
         {members(region).length === 1 && <p className="cohort-note">{c.onlyNote}</p>}
-        {found.length ? <ul>{found.slice(0, shown).map(song => <li key={song.songName}><strong lang="ja">{song.songName}</strong><small lang="ja">{song.artist}</small><div>{singersOf(song).map(name => <PlayVersion key={name} song={song} talent={name}><b>{name}</b> {fill(c.each, { n: timesSung(song, name), date: latestBy(song, name).date })}</PlayVersion>)}</div></li>)}</ul> : <p className="hub-empty">{c.dark}</p>}
+        {found.length ? <ul>{found.slice(0, shown).map(song => <li key={songKey(song)}><strong lang="ja">{song.songName}</strong><small lang="ja">{song.artist}</small><div>{singersOf(song).map(name => <PlayVersion key={name} song={song} talent={name}><b>{name}</b> {fill(c.each, { n: timesSung(song, name), date: latestBy(song, name).date })}</PlayVersion>)}</div></li>)}</ul> : <p className="hub-empty">{c.dark}</p>}
         {found.length > shown && <button className="stage-button more-button" onClick={() => setShown(n => n + 20)}>{fill(browseCopy[lang].more, { n: Math.min(20, found.length - shown) })}</button>}
       </div>
     </div>

@@ -2,8 +2,8 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import { PGlite } from '@electric-sql/pglite';
-import { DESCRIPTION_ONLY_REASON, writtenSetlistCandidates } from '../utils/archive/analysis.mjs';
-import { collectBackup } from '../utils/archive/backup.mjs';
+import { DESCRIPTION_ONLY_REASON, writtenSetlistCandidates } from '../modules/analytics/analysis.mjs';
+import { collectBackup } from '../data/supabase/backup.mjs';
 
 let db;
 const owner='11111111-1111-4111-8111-111111111111',editor='22222222-2222-4222-8222-222222222222',stranger='33333333-3333-4333-8333-333333333333';
@@ -30,6 +30,8 @@ before(async()=>{
   for(const name of (await readdir(new URL('../supabase/migrations/',import.meta.url))).filter(name=>name.endsWith('.sql')).sort()){
     try{await db.exec(await readFile(new URL(`../supabase/migrations/${name}`,import.meta.url),'utf8'));}
     catch(error){error.message=`${name}: ${error.message}`;throw error;}
+    if(name==='20261010060221_archive_restore_receipt.sql')await db.query(`insert into public.archive_requests(request_id,actor,command,payload,result)
+      values($1,$2,'backup_restore','{"backup":{"format":1},"revision":7}','{"songs":3}')`,[stranger,owner]);
   }
   await db.exec(`insert into public.archive_members(email,role) values('owner@example.com','owner');`);
 });
@@ -95,6 +97,17 @@ test('invitation binds verified Google email, editor cannot invite; revocation i
   assert.equal((await db.query('select * from public.archive_streams')).rows.length,0);
   await login(owner);await command('member_invite',{email:'editor@example.com'});
 });
+test('only owners can read members and member history while editors retain other history',async()=>{
+  const members=async()=>(await db.query('select email from public.archive_members order by email')).rows;
+  const history=async()=>(await db.query('select id,entity from public.archive_revisions order by id')).rows;
+  await login(owner);
+  assert.deepEqual(await members(),[{email:'editor@example.com'},{email:'owner@example.com'}]);
+  const all=await history(),other=all.filter(row=>row.entity!=='members');
+  assert.ok(other.length>0&&other.length<all.length);
+  await login(editor);
+  assert.deepEqual(await members(),[]);
+  assert.deepEqual(await history(),other);
+});
 test('uninvited accounts and anonymous users cannot mutate or read unpublished data',async()=>{
   await login(stranger);await assert.rejects(command('song_save',{name:'x',artist:'y'}),/Forbidden/);
   assert.equal((await db.query('select * from public.archive_candidates')).rows.length,0);
@@ -140,7 +153,7 @@ test('worker honors dry run, human changes, idempotency and global lease',async(
   await login('', 'service_role');
   assert.equal((await db.query('select public.archive_apply_scan($1,$2::jsonb) n',[video,JSON.stringify(input)])).rows[0].n,1);
   assert.equal((await db.query('select public.archive_apply_scan($1,$2::jsonb) n',[video,JSON.stringify(input)])).rows[0].n,0);
-  const changed=[{...input[0],timestamp_seconds:1031,reasons:['時間差超過三秒'],auto_publish:false}];
+  const changed=[{...input[0],votes:[votes[0],{...votes[1],timestamp_seconds:1031}],reasons:['時間差超過三秒'],auto_publish:false}];
   await db.query('select public.archive_apply_scan($1,$2::jsonb)',[video,JSON.stringify(changed)]);
   assert.equal((await db.query("select count(*)::integer n from public.archive_candidates where source_key like 'youtube-conflict:%'")).rows[0].n,1);
   assert.equal((await db.query('select timestamp_seconds from public.archive_performances where video_id=$1 and position=3',[video])).rows[0].timestamp_seconds,1000);
@@ -173,10 +186,28 @@ test('backup restore is owner-only and preserves memberships; restores a consist
   assert.equal((await db.query('select count(*)::integer n from public.archive_performances')).rows[0].n,oldCount);
   await assert.rejects(db.query('select public.archive_restore_backup($1::jsonb,$2)',[JSON.stringify(backup),0]),/Data changed since restore preview/);
 });
+test('restore receipts keep only a digest and revision and replay both old and new requests',async()=>{
+  const restore=async(data,revision,id)=>(await db.query('select public.archive_restore_backup_request($1,$2,$3) data',[JSON.stringify(data),revision,id])).rows[0].data;
+  const payload=async id=>(await db.query('select payload from public.archive_requests where request_id=$1',[id])).rows[0].payload;
+  await login(owner);
+  assert.deepEqual(await restore({format:1},7,stranger),{songs:3});
+  const backup=(await db.query('select public.archive_export_backup() data')).rows[0].data;
+  const revision=Number((await db.query('select max(id) id from public.archive_revisions')).rows[0].id),id=crypto.randomUUID();
+  await login(editor);await assert.rejects(restore(backup,revision,id),/Forbidden/);
+  await login(owner);
+  const first=await restore(backup,revision,id);
+  assert.deepEqual(await restore(backup,revision,id),first);
+  await assert.rejects(restore({...backup,format:2},revision,id),/Request identity mismatch/);
+  await assert.rejects(restore(backup,revision+1,id),/Request identity mismatch/);
+  for(const [request,expected] of [[stranger,7],[id,revision]]){
+    const {digest,...rest}=await payload(request);
+    assert.match(digest,/^[a-f0-9]{64}$/);assert.deepEqual(rest,{revision:expected});
+  }
+});
 test('initial migration preserves the actual baseline, private rows and all legacy routes; malformed rows roll back',async()=>{
   await login(editor);await assert.rejects(db.query('select public.archive_import_sheet($1::jsonb)',[JSON.stringify([{video_id:video}])]),/Forbidden/);
   await db.exec('reset role');await db.exec('truncate public.archive_candidates,public.archive_performances,public.archive_evidence,public.archive_aliases,public.archive_streams,public.archive_songs,public.archive_unavailable cascade');
-  const snapshot=JSON.parse(await readFile(new URL('../utils/archive/legacy-snapshot.json',import.meta.url)));
+  const snapshot=JSON.parse(await readFile(new URL('../data/songs/legacy-snapshot.json',import.meta.url)));
   const rows=snapshot.songs.flatMap(s=>s.versions.map(v=>({video_id:new URL(v.streamUrl).searchParams.get('v'),date:v.date,stream_title:v.streamTitle,name:s.songName,artist:v.artist||s.artist,timestamp_seconds:v.timestampSeconds,song_link:v.songLink}))).sort((a,b)=>a.video_id.localeCompare(b.video_id)||a.timestamp_seconds-b.timestamp_seconds);
   const positions=new Map();for(const row of rows){row.position=(positions.get(row.video_id)||0)+1;positions.set(row.video_id,row.position);}
   await login(owner);
@@ -276,6 +307,54 @@ test('backfilled streams get comment candidates but never auto-publish; regular 
   assert.deepEqual((await db.query("select status from public.archive_candidates where video_id='BACKFILL001'")).rows.map(r=>r.status),['review']);
   assert.equal((await db.query("select count(*)::integer n from public.archive_performances where video_id='BACKFILL001'")).rows[0].n,0);
   await db.exec("update public.archive_settings set auto_publish=false");
+});
+test('a rescan flags a published song only when its name, artist or time differs, once per difference',async()=>{
+  await login('','service_role');
+  await db.query("insert into public.archive_streams(video_id,title,stream_date,duration,scan_complete) values('RESCANNED01','歌枠','2026-12-01',7200,true)");
+  const scan=(songs,reasons=['需要兩位不同作者'])=>db.query('select public.archive_apply_scan($1,$2::jsonb)',['RESCANNED01',JSON.stringify(songs.map((s,i)=>({position:i+1,song_id:null,auto_publish:false,votes:[],reasons,...s})))]);
+  const conflicts=async()=>(await db.query("select name,artist,timestamp_seconds from public.archive_candidates where source_key like 'youtube-conflict:RESCANNED01:%' order by source_key")).rows;
+  const songs=[{name:'再掃曲一',artist:'歌手',timestamp_seconds:60},{name:'再掃曲二',artist:'歌手',timestamp_seconds:300}];
+  await scan(songs);
+  await login(editor);
+  for(const c of (await db.query("select id,version from public.archive_candidates where video_id='RESCANNED01'")).rows)await command('candidate_publish',c);
+  await login('','service_role');
+  await scan(songs);
+  await scan(songs,['需要兩位不同作者','曲目順序或數量不一致']);
+  assert.deepEqual(await conflicts(),[]);
+
+  const moved={...songs[0],timestamp_seconds:75};
+  await scan([moved,songs[1]]);
+  await scan([moved,songs[1]],['曲目順序或數量不一致']);
+  assert.deepEqual(await conflicts(),[moved]);
+
+  // A correction made after publishing is what viewers now have to match.
+  await login(editor);
+  const song=(await db.query("select id,name,artist,version from public.archive_songs where name='再掃曲二'")).rows[0];
+  await command('song_save',{...song,artist:'正確歌手'});
+  await login('','service_role');
+  await scan([songs[0],{...songs[1],artist:'正確歌手'}]);
+  assert.deepEqual(await conflicts(),[moved]);
+  await scan([songs[0],{...songs[1],artist:'別的歌手'}]);
+  assert.equal((await conflicts()).length,2);
+
+  // Two viewers: the first agrees with the published song, the second may not.
+  const before=(await conflicts()).length,vote=s=>({comment_id:'c',...s});
+  const seen=other=>scan([{...songs[0],votes:[vote(songs[0]),vote(other)]}],['曲目存在衝突']);
+  await seen({...songs[0],timestamp_seconds:62});
+  await seen({...songs[1],artist:'正確歌手'});
+  assert.equal((await conflicts()).length,before);
+  const other={name:'完全不同的曲',artist:'歌手',timestamp_seconds:70};
+  await seen(other);
+  await seen(other);
+  assert.deepEqual((await conflicts()).filter(c=>c.name===other.name),[other]);
+
+  // Talk between songs carries no artist, as a vote or as the candidate itself.
+  const raised=await conflicts();
+  for(const artist of ['',' ']){
+    await seen({name:'オープニングトーク',artist,timestamp_seconds:200});
+    await scan([{name:'謝罪会見',artist,timestamp_seconds:220}]);
+  }
+  assert.deepEqual(await conflicts(),raised);
 });
 test('description-only candidates of a past stream are stored for review, with auto-publish on',async()=>{
   await db.exec(`reset role;update public.archive_settings set dry_run_started_at=now()-interval '8 days',auto_publish=true;

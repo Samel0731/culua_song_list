@@ -1,8 +1,8 @@
 'use client';
 import { createContext, useContext, useEffect, useRef, useState, type FormHTMLAttributes, type ReactNode } from 'react';
-import { useLanguage } from '@/context/LanguageContext';
-import type { Language } from '@/utils/translations';
-import { UNKNOWN_NAME } from '@/utils/archive/analysis.mjs';
+import { useLanguage } from '@/modules/i18n/LanguageContext';
+import type { Language } from '@/modules/i18n/translations';
+import { UNKNOWN_NAME } from '@/modules/analytics/analysis.mjs';
 import { translate, localizeKnown, type CopyKey } from './copy';
 
 export type Command = (command: string, input: Record<string, unknown>) => Promise<unknown>;

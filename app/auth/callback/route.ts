@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { memberClient } from '@/utils/archive/supabaseServer';
+import { memberClient } from '@/data/supabase/supabaseServer';
 export async function GET(request: Request) {
   const url = new URL(request.url);
   const code = url.searchParams.get('code');

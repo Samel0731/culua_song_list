@@ -1,9 +1,12 @@
+import { archiveConfigured } from '@/data/supabase/supabaseServer';
+import { jsonLd } from '@/shared/seo';
+import { site, primary } from '@/config/site.mjs';
 import type { Metadata, Viewport } from "next";
 import { Archivo } from "next/font/google";
 import "./globals.css";
-import { LanguageProvider } from "@/context/LanguageContext";
+import { LanguageProvider } from "@/modules/i18n/LanguageContext";
 import ClientLayout from "@/app/components/ClientLayout";
-import { fetchHubContent } from '@/utils/fetchHubContent';
+import { fetchHubContent } from '@/modules/content/fetchHubContent';
 
 const archivo = Archivo({ subsets: ["latin"], axes: ["wdth"] });
 
@@ -13,14 +16,19 @@ export const viewport: Viewport = {
   initialScale: 1,
 };
 
-export const metadata: Metadata = {
-  metadataBase: new URL('https://culuasonglist.netlify.app'),
+export const metadata: Metadata = !site.features.rkMusic ? {
+  metadataBase: new URL(site.url),
+  title: { default: site.name, template: `%s | ${site.name}` },
+  applicationName: site.name,
+  description: primary.name,
+} : {
+  metadataBase: new URL(site.url),
   title: {
-    default: "CULUA Fan Archive | 非官方音樂站",
-    template: "%s | CULUA Fan Archive"
+    default: `${site.name} | 非官方音樂站`,
+    template: `%s | ${site.name}`
   },
   description: "CULUA（カルア）非官方粉絲站。搜尋歌回與翻唱紀錄、播放官方 MV，追蹤 CULUA、NEUN、MEDA 演唱會及音樂發行。",
-  applicationName: 'CULUA Fan Archive', // PWA 應用程式名稱
+  applicationName: site.name, // PWA 應用程式名稱
   manifest: "/manifest.json",
   keywords: [
     "CULUA", "カルア", "NEUN", "ノイン", "MEDA", "メダ", "VSinger", "Vtuber",
@@ -35,17 +43,17 @@ export const metadata: Metadata = {
     "CULUA データベース", "CULUA アーカイブ", "Vsinger CULUA おすすめ",
     "Song List", "Setlist", "Karaoke Stream", "Music Database"
   ],
-  authors: [{ name: "Samel", url: "https://culuasonglist.netlify.app" }],
+  authors: [{ name: "Samel", url: site.url }],
 
   alternates: {
     canonical: '/',
   },
 
   openGraph: {
-    title: "CULUA Fan Archive | 非官方音樂站",
+    title: `${site.name} | 非官方音樂站`,
     description: "搜尋 CULUA 唱過的每一首歌。非官方粉絲維護資料庫。",
-    url: 'https://culuasonglist.netlify.app',
-    siteName: 'CULUA Fan Archive',
+    url: site.url,
+    siteName: site.name,
     locale: 'zh_TW',
     type: 'website',
     images: [
@@ -60,7 +68,7 @@ export const metadata: Metadata = {
 
   twitter: {
     card: 'summary_large_image', // 這是大圖卡片模式，非常重要！
-    title: "CULUA Fan Archive | Unofficial",
+    title: `${site.name} | Unofficial`,
     description: "搜尋 CULUA 唱過的每一首歌。非官方粉絲維護資料庫。",
     images: ['/opengraph-image'],
   },
@@ -93,12 +101,12 @@ export default async function RootLayout({
   const content = await fetchHubContent();
   const originals = content.works.flatMap(w => w.videos.map(v => ({ songName: v.title, artist: w.artists.join(' / '), versions: [{ date: w.releaseDate || '', streamUrl: v.url, streamTitle: v.title, timestamp: '0:00', timestampSeconds: 0, songLink: w.sourceUrl }] })));
 
-  const jsonLd = {
+  const website = {
     "@context": "https://schema.org",
     "@type": "WebSite",
-    "name": "CULUA Unofficial Fan Archive",
-    "url": "https://culuasonglist.netlify.app",
-    "description": "Vsinger CULUA 非官方歌回資料庫",
+    "name": site.features.rkMusic ? `${primary.name} Unofficial Fan Archive` : site.name,
+    "url": site.url,
+    "description": `Vsinger ${primary.name} 非官方歌回資料庫`,
     "inLanguage": ["zh-Hant", "ja", "en"]
   };
 
@@ -107,11 +115,11 @@ export default async function RootLayout({
       <body className={archivo.className}>
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+          dangerouslySetInnerHTML={{ __html: jsonLd(website) }}
         />
         <LanguageProvider>
           <a href="#main-content" className="skip-link">Skip to content</a>
-          <ClientLayout initialOriginals={originals}>
+          <ClientLayout showAdmin={archiveConfigured()} initialOriginals={originals}>
             {children}
           </ClientLayout>
         </LanguageProvider>

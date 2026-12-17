@@ -1,6 +1,6 @@
 import { readFile,writeFile } from 'node:fs/promises';
 import { createClient } from '@supabase/supabase-js';
-import { collectBackup,encryptBackup,decryptBackup,restoreAssets } from '../utils/archive/backup.mjs';
+import { collectBackup,encryptBackup,decryptBackup,restoreAssets } from '../data/supabase/backup.mjs';
 const [command,path]=process.argv.slice(2);
 if(!['backup','restore','inspect'].includes(command)||!path)throw new Error('Usage: node scripts/archive-backup.mjs backup|restore|inspect FILE');
 const secret=process.env.ARCHIVE_BACKUP_KEY;
@@ -18,6 +18,6 @@ if(command==='inspect') {
     const owner=createClient(process.env.NEXT_PUBLIC_SUPABASE_URL,process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,{global:{headers:{Authorization:`Bearer ${ownerToken}`}},auth:{persistSession:false}});
     const role=await owner.rpc('archive_role');if(role.data!=='owner')throw new Error('Active owner required');
     const data=decryptBackup(await readFile(path),secret);await restoreAssets(db,data);
-    const restored=await owner.rpc('archive_restore_backup',{backup:data});if(restored.error)throw new Error(restored.error.message);console.log(restored.data);
+    const restored=await owner.rpc('archive_restore_backup',{backup:{...data,assets:undefined}});if(restored.error)throw new Error(restored.error.message);console.log(restored.data);
   }
 }

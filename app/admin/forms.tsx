@@ -1,13 +1,14 @@
 'use client';
-import { experienceCopy } from '@/utils/archive/experienceCopy';
+import { experienceCopy } from '@/modules/i18n/experienceCopy';
 import { useContext, useEffect, useState } from 'react';
-import { browserClient } from '@/utils/archive/supabaseBrowser';
-import { parseTimestamp } from '@/utils/archive/ingestion.mjs';
-import type { Dashboard, Song, Performance, Evidence, Alias, Stream, AnalysisSegment } from '@/utils/archive/types';
-import { nearestSegment, canAdoptEnd, startFlag } from '@/utils/archive/analysis.mjs';
-import { boundedFetch } from '@/utils/archive/adminRequest.mjs';
-import type { ReviewCandidate } from '@/utils/archive/quality';
-import { matchesText } from '@/utils/searchText';
+import { browserClient } from '@/data/supabase/supabaseBrowser';
+import { parseTimestamp } from '@/modules/archive/ingestion.mjs';
+import type { Dashboard, Song, Performance, Evidence, Alias, Stream, AnalysisSegment } from '@/modules/archive/types';
+import { nearestSegment, canAdoptEnd, startFlag } from '@/modules/analytics/analysis.mjs';
+import { boundedFetch } from '@/modules/archive/adminRequest.mjs';
+import type { ReviewCandidate } from '@/modules/archive/quality';
+import { matchesText } from '@/shared/searchText';
+import { RESTORE_UPLOAD_ERROR, RESTORE_UPLOAD_LIMIT } from './copy';
 import { useAdminCopy, DraftContext, DraftForm, readResponse, values, timestamp, dateTime, Status, Technical, Comparison, usePinned, useDraftText, RecordPreview, OcrRows, type Command, type Run } from './ui';
 export function CandidateForm({ candidate: incoming, video, command, run, duration, next = 1, occupied = false }: {
     next?: number;
@@ -150,6 +151,16 @@ export function ImageImport({ video, evidence, command, run }: {
     <img className="admin-source-image" src={url} alt={t("原始 set list 圖片")}/>
     <details><summary>{t('進階辨識設定')}</summary><div className="admin-grid">{(['x', 'y', 'w', 'h', 'scale', 'contrast'] as const).map(key => <label key={key}>{({ x: t("左側起點 %"), y: t("上側起點 %"), w: t("裁切寬度 %"), h: t("裁切高度 %"), scale: t("放大倍率"), contrast: t("對比 %") })[key]}<input type="number" min={key === 'scale' ? 1 : key === 'w' || key === 'h' ? 1 : 0} max={key === 'scale' ? 4 : key === 'contrast' ? 300 : 100} value={crop[key]} onChange={e => setCrop({ ...crop, [key]: Number(e.target.value) })}/></label>)}</div><label><input type="checkbox" checked={crop.invert} onChange={e => setCrop({ ...crop, invert: e.target.checked })}/>{t("反轉明暗")}</label></details><button onClick={() => run(recognize)}>{t("執行免費 OCR")}</button><p role="status">{progress==='complete'?t("辨識完成，請校正後送審"):progress===null?'':`${t("辨識中…")} ${progress}%`}</p><p>{t("辨識結果僅供校正，不會推測歌手或演唱時間。")}</p><OcrRows text={text} change={value=>{setText(value);markText(value);}}/><details><summary>{t("整段文字編輯")}</summary><label>{t("校正結果（一行一首，可用「曲名／歌手」）")}<textarea rows={12} value={text} onChange={e => {setText(e.target.value); markText(e.target.value);}}/></label></details><button disabled={!text.trim()} onClick={() => run(() => command('source_ocr', { id: source.id, songs: text.split('\n').map(line => line.trim()).filter(Boolean).map((line, i) => { const [name, ...artist] = line.normalize('NFKC').split('/'); return { position: i + 1, name: name.trim(), artist: artist.join('/').trim() }; }) })).then(ok=>{if(ok)markText('');})}>{t("建立待審歌曲（不會自動發布）")}</button></div>}</>;
 }
+/** Fetched rather than linked: a download link hides the reason when the server refuses. */
+async function downloadBackup() {
+    const response = await boundedFetch('/api/admin/backup', { cache: 'no-store' });
+    if (!response.ok) await readResponse(response);
+    const link = document.createElement('a');
+    // Revoking this URL right after the click can cancel the save; the page releases it when it closes.
+    link.href = URL.createObjectURL(await response.blob());
+    link.download = `culua-${new Date().toISOString().slice(0, 10)}.enc`;
+    link.click();
+}
 export function Migration({ owner, run }: {
     owner: boolean;
     run: Run;
@@ -172,8 +183,8 @@ export function Migration({ owner, run }: {
         unavailable: unknown[];
         rows: unknown[];
     } | null>(null);
-    return <><div className="admin-card"><h2>{t("匯出")}</h2><p>{t("匯出歌曲、演唱紀錄與待補資料；圖片及原始留言不會包含在協作者匯出中。")}</p><a href="/api/admin/export" download>{t("下載資料 JSON")}</a>{owner && <><p>{t("完整備份會加密，還原只允許擁有者執行。")}</p><a href="/api/admin/backup" download>{t("下載目前資料的加密備份")}</a><label>{t("預覽要還原的加密備份")}<input type="file" accept=".enc" onChange={e => { const file = e.target.files?.[0]; if (!file)
-        return; setRestoreFile(file); setRestorePreview(null); setRestoreId(crypto.randomUUID()); run(async () => { const form = new FormData(); form.set('file', file); setRestorePreview(await readResponse(await boundedFetch('/api/admin/backup', { method: 'POST', body: form }))); }); }}/></label>{restorePreview && restoreFile && <><p>{t("還原會以此備份取代目前的內容資料，成員權限保留，自動發布重新進入試運轉。請先下載目前的備份。")}</p><dl className="admin-summary">{Object.entries(restorePreview).filter(([key]) => ['songs', 'performances', 'assets', 'created_at'].includes(key)).map(([key, value]) => <div key={key}><dt>{({ songs: t('歌曲'), performances: t('演唱紀錄'), assets: t('圖片'), created_at: t('時間') } as Record<string, string>)[key]}</dt><dd>{value}</dd></div>)}</dl><button onClick={() => run(async () => { const form = new FormData(); form.set('file', restoreFile); form.set('commit', 'true'); form.set('request_id', restoreId); form.set('digest', restorePreview.digest); form.set('revision', String(restorePreview.revision)); await readResponse(await boundedFetch('/api/admin/backup', { method: 'POST', body: form })); setRestorePreview(null); })}>{t("確認以此備份還原資料")}</button></>}</>}</div>
+    return <><div className="admin-card"><h2>{t("匯出")}</h2><p>{t("匯出歌曲、演唱紀錄與待補資料；圖片及原始留言不會包含在協作者匯出中。")}</p><a href="/api/admin/export" download>{t("下載資料 JSON")}</a>{owner && <><p>{t("完整備份會加密，還原只允許擁有者執行。")}</p><button onClick={() => run(downloadBackup)}>{t("下載目前資料的加密備份")}</button><label>{t("預覽要還原的加密備份")}<input type="file" accept=".enc" onChange={e => { const file = e.target.files?.[0]; if (!file)
+        return; setRestorePreview(null); run(async () => { if (file.size > RESTORE_UPLOAD_LIMIT) throw new Error(RESTORE_UPLOAD_ERROR); setRestoreFile(file); setRestoreId(crypto.randomUUID()); const form = new FormData(); form.set('file', file); setRestorePreview(await readResponse(await boundedFetch('/api/admin/backup', { method: 'POST', body: form }))); }); }}/></label>{restorePreview && restoreFile && <><p>{t("還原會以此備份取代目前的內容資料，成員權限保留，自動發布重新進入試運轉。請先下載目前的備份。")}</p><dl className="admin-summary">{Object.entries(restorePreview).filter(([key]) => ['songs', 'performances', 'assets', 'created_at'].includes(key)).map(([key, value]) => <div key={key}><dt>{({ songs: t('歌曲'), performances: t('演唱紀錄'), assets: t('圖片'), created_at: t('時間') } as Record<string, string>)[key]}</dt><dd>{value}</dd></div>)}</dl><button onClick={() => run(async () => { const form = new FormData(); form.set('file', restoreFile); form.set('commit', 'true'); form.set('request_id', restoreId); form.set('digest', restorePreview.digest); form.set('revision', String(restorePreview.revision)); await readResponse(await boundedFetch('/api/admin/backup', { method: 'POST', body: form })); setRestorePreview(null); })}>{t("確認以此備份還原資料")}</button></>}</>}</div>
   {owner && <div className="admin-card"><h2>{t("首次匯入 Google Sheet")}</h2><p>{t("僅允許空的演唱資料庫匯入。請由 Sheet 下載 CSV；預覽不會修改資料。既有資料會在整批驗證成功後一次寫入。")}</p><label>Google Sheet CSV<input type="file" accept=".csv,text/csv" onChange={async (e) => { const file = e.target.files?.[0]; if (file) {
         setCsv(await file.text());
         setPreview(null);

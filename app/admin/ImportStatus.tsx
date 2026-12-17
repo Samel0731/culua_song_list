@@ -1,7 +1,7 @@
 'use client';
 import { useState } from 'react';
-import type { Job } from '@/utils/archive/types';
-import { importHealth } from '@/utils/archive/importHealth';
+import type { Job } from '@/modules/archive/types';
+import { importHealth } from '@/modules/archive/importHealth';
 import { adminCopy, type CopyKey } from './copy';
 import { dateTime, Status, Technical, useAdminCopy } from './ui';
 

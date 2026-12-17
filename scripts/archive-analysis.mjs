@@ -8,8 +8,8 @@ import { readFile, readdir, writeFile, mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createClient } from '@supabase/supabase-js';
-import { analysisCandidates, descriptionCandidates, calibrate, calibrationTotals, meetsThresholds, evidenceResult, CANDIDATE_RULES } from '../utils/archive/analysis.mjs';
-import { parseDescriptionSetlist } from '../utils/archive/ingestion.mjs';
+import { analysisCandidates, descriptionCandidates, calibrate, calibrationTotals, meetsThresholds, evidenceResult, CANDIDATE_RULES } from '../modules/analytics/analysis.mjs';
+import { parseDescriptionSetlist } from '../modules/archive/ingestion.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const base = path.join(root, 'artifacts/stream-analysis');
@@ -59,7 +59,6 @@ if (command === 'queue') {
   const list = flag => { const at = args.indexOf(flag); if (at < 0) return []; const rest = args.slice(at + 1); const end = rest.findIndex(a => a.startsWith('--')); return end < 0 ? rest : rest.slice(0, end); };
   const calibrationIds = list('--calibration'), validationIds = list('--validation');
   if (!calibrationIds.length || !validationIds.length) usage();
-  const site = env('ARCHIVE_SITE_URL');
   const thresholds = await readJson(path.join(calibrationDir, 'thresholds.json'));
   const csv = await readFile(path.join(calibrationDir, 'end-times.csv'), 'utf8').catch(() => 'video_id,position,end\n');
   const endRows = csv.trim().split(/\r?\n/).slice(1).filter(Boolean).map(line => { const [video_id, position, end] = line.split(','); return { video_id, position: Number(position), end: seconds(end) }; });
@@ -68,11 +67,9 @@ if (command === 'queue') {
   const truthFor = {
     // Calibration truth: the public setlist (published performances).
     async calibration(id) {
-      const response = await fetch(new URL(`/api/archive/streams?video=${id}`, site), { signal: AbortSignal.timeout(15000) });
-      if (!response.ok) throw new Error(`${id}: public setlist unavailable (${response.status})`);
-      const { stream } = await response.json();
-      if (!stream) throw new Error(`${id}: no public setlist`);
-      return stream.songs.map(s => ({ position: s.position, name: s.name, artist: s.artist, song_id: null, timestamp_seconds: s.version.timestampSeconds }));
+      const rows = await check(client.from('archive_performances').select('position,timestamp_seconds,archive_songs(name,artist)').eq('video_id', id).eq('published', true).order('position'));
+      if (!rows.length) throw new Error(`${id}: no public setlist`);
+      return rows.map(({ position, timestamp_seconds, archive_songs: { name, artist } }) => ({ position, name, artist, song_id: null, timestamp_seconds }));
     },
     // Validation truth: comment candidates in review or published; rejected and conflict rows do not count.
     async validation(id) {

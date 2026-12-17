@@ -1,15 +1,15 @@
 'use client';
 
 import { useState, useEffect, useCallback, useRef } from 'react'; 
-import { useLanguage } from '@/context/LanguageContext';
-import { usePlayer, useSongs } from '@/context/PlayerContext';
+import { useLanguage } from '@/modules/i18n/LanguageContext';
+import { usePlayer, useSongs } from '@/modules/player/PlayerContext';
 import SongsStatus from '@/app/components/archive/SongsStatus';
 import { SkipForward, LogOut } from 'lucide-react';
 import Link from 'next/link';
 
 export default function FocusPage() {
   const { t } = useLanguage();
-  const { currentSong, playRandom } = usePlayer();
+  const { currentSong, currentVersion, playRandom } = usePlayer();
   const { songs: allSongs, loaded } = useSongs();
   const [time, setTime] = useState<Date | null>(null);
   
@@ -20,17 +20,24 @@ export default function FocusPage() {
   // 螢幕恆亮 (Screen Wake Lock)
   useEffect(() => {
     let wakeLock: WakeLockSentinel | null = null;
+    let left = false;
     const requestWakeLock = async () => {
+      if (document.visibilityState !== 'visible') return;
       try {
         if ('wakeLock' in navigator) {
           wakeLock = await navigator.wakeLock.request('screen');
+          if (left) await wakeLock.release();
         }
       } catch (err) {
         console.log('Wake Lock not supported or rejected', err);
       }
     };
     requestWakeLock();
+    // Browsers release the lock when the tab is hidden.
+    document.addEventListener('visibilitychange', requestWakeLock);
     return () => {
+      left = true;
+      document.removeEventListener('visibilitychange', requestWakeLock);
       if (wakeLock) wakeLock.release();
     };
   }, []);
@@ -116,7 +123,7 @@ export default function FocusPage() {
                 {currentSong.songName}
               </h1>
               <p className="text-lg md:text-xl text-blue-300 mt-3">
-                {currentSong.artist}
+                {currentVersion?.artist || currentSong.artist}
               </p>
             </div>
           ) : !loaded ? <SongsStatus/> : (

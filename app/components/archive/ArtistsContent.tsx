@@ -1,16 +1,17 @@
 'use client';
+import { songKey } from '@/modules/songs/songIdentity';
 
 import { useState } from 'react';
-import { useLanguage } from '@/context/LanguageContext';
-import { useSongs } from '@/context/PlayerContext';
-import { browseCopy, fill } from '@/utils/archive/browseCopy';
-import { cohortCopy } from '@/utils/archive/cohortCopy';
-import { artistRows, latestBy, timesSung } from '@/utils/archive/cohortStats';
-import { hubCopy } from '@/utils/hubCopy';
-import { matchesText } from '@/utils/searchText';
-import { stageCopy } from '@/utils/stageCopy';
-import { isTalent, singersOf, songsBy } from '@/utils/talentScope';
-import { talents } from '@/utils/talents';
+import { useLanguage } from '@/modules/i18n/LanguageContext';
+import { useSongs } from '@/modules/player/PlayerContext';
+import { browseCopy, fill } from '@/modules/i18n/browseCopy';
+import { cohortCopy } from '@/modules/analytics/cohortCopy';
+import { artistRows, latestBy, timesSung } from '@/modules/analytics/cohortStats';
+import { hubCopy } from '@/modules/i18n/hubCopy';
+import { matchesText } from '@/shared/searchText';
+import { stageCopy } from '@/modules/i18n/stageCopy';
+import { isTalent, singersOf, songsBy } from '@/modules/talents/talentScope';
+import { talents } from '@/modules/talents/talents';
 import PlayVersion from './PlayVersion';
 import SongsStatus from './SongsStatus';
 
@@ -49,7 +50,7 @@ export default function ArtistsPage({ talent = 'all' }: { talent?: string }) {
       {!rows.length && <p className="hub-empty">{fill(c.noArtist, { q: query })}</p>}
       <ul>{rows.slice(0, visible).map(row => <li key={row.name}>
         <button className="artist-row" aria-expanded={open === row.name} aria-label={[row.name, ...names.map((name, i) => fill(c.sang, { name, n: row.counts[i] }))].join(' / ')} onClick={() => setOpen(open === row.name ? null : row.name)}><strong lang="ja">{row.name}</strong>{names.map((name, i) => <span key={name} data-talent={name} className={row.counts[i] ? undefined : 'none'}><b>{row.counts[i]}</b>{row.counts[i] > 0 && <i style={{ width: `calc((100% - 40px) * ${row.counts[i] / most})` }}/>}</span>)}</button>
-        {open === row.name && <ul className="artist-songs">{[...row.songs].sort((x, y) => singersOf(y).length - singersOf(x).length || y.versions.length - x.versions.length).map(song => <li key={song.songName}><strong lang="ja">{song.songName}</strong>{names.map(name => { const n = timesSung(song, name); return <div key={name}>{n > 0 && <PlayVersion song={song} talent={name}>{fill(b.times, { n })}<small>{latestBy(song, name).date}</small></PlayVersion>}</div>; })}</li>)}</ul>}
+        {open === row.name && <ul className="artist-songs">{[...row.songs].sort((x, y) => singersOf(y).length - singersOf(x).length || y.versions.length - x.versions.length).map(song => <li key={songKey(song)}><strong lang="ja">{song.songName}</strong>{names.map(name => { const n = timesSung(song, name); return <div key={name}>{n > 0 && <PlayVersion song={song} talent={name}>{fill(b.times, { n })}<small>{latestBy(song, name).date}</small></PlayVersion>}</div>; })}</li>)}</ul>}
       </li>)}</ul>
       {rows.length > visible && <button className="stage-button more-button" onClick={() => setVisible(n => n + pageSize)}>{fill(c.more, { n: Math.min(pageSize, rows.length - visible) })}</button>}
     </div>

@@ -42,6 +42,15 @@
           "state": "detached"
         },
         {
+          "expect": ".hub-home a[href='/news']"
+        },
+        {
+          "expect": ".hub-home a[href='/timeline']"
+        },
+        {
+          "expect": ".hub-home a[href='/discography']"
+        },
+        {
           "screenshot": "home"
         }
       ]
@@ -67,6 +76,11 @@
         {
           "expect": "details.song-directory",
           "state": "attached"
+        },
+        {
+          "expect": "details.song-directory a[href^='/songs/']",
+          "state": "attached",
+          "min": 20
         },
         {
           "expect": "button.archive-refresh",
@@ -215,6 +229,10 @@
           "min": 3
         },
         {
+          "expect": ".lane-guide",
+          "min": 3
+        },
+        {
           "screenshot": "songs-stats"
         },
         {
@@ -298,6 +316,10 @@
           "expect": "section.stream-setlists .stream-rows > li"
         },
         {
+          "expect": ".stream-marks i",
+          "state": "attached"
+        },
+        {
           "expect": ".stream-strip button",
           "state": "attached"
         },
@@ -320,6 +342,30 @@
         {
           "screenshot": "streams-view"
         }
+      ]
+    },
+    {
+      "id": "song-artists",
+      "names": {
+        "zh": "同名歌曲依原唱分頁",
+        "ja": "同名曲の選択",
+        "en": "Choose an original artist"
+      },
+      "steps": [
+        { "goto": "/songs/限りなく灰色へ" },
+        { "expect": ".song-detail .works-description", "text": "すりぃ" },
+        { "goto": "/songs/月光" },
+        { "expect": ".song-version-grid a[href*='artist=']", "min": 2 },
+        { "screenshot": "song-artists" },
+        { "click": ".song-version-grid a:has-text('鬼束ちひろ')" },
+        { "expect": ".song-detail .works-description", "text": "鬼束ちひろ" },
+        { "expect": ".song-version-grid article button", "min": 1 },
+        { "screenshot": "song-selected" },
+        { "goto": "/songs/月光?artist=corrected-since" },
+        { "expect": ".song-version-grid a[href*='artist=']", "min": 2 },
+        { "goto": "/songs/夢追い人?artist=corrected-since" },
+        { "expect": "main.song-detail h1", "text": "夢追い人" },
+        { "screenshot": "song-corrected-artist" }
       ]
     },
     {
@@ -443,6 +489,29 @@
         {
           "expect": ".player-track strong",
           "text": "夢追い人"
+        },
+        {
+          "expectTagged": ".player-video iframe",
+          "as": "player-iframe"
+        },
+        {
+          "nav": "/songs"
+        },
+        {
+          "expect": "#song-query"
+        },
+        {
+          "expectTagged": ".player-video iframe",
+          "as": "player-iframe"
+        },
+        {
+          "click": ".song-directory summary"
+        },
+        {
+          "click": ".song-directory a small"
+        },
+        {
+          "expect": ".song-detail"
         },
         {
           "expectTagged": ".player-video iframe",
@@ -766,6 +835,15 @@
         },
         {
           "expect": "text=不是官方資料"
+        },
+        {
+          "expect": "text=三人的收錄期間不同"
+        },
+        {
+          "expect": "section a[href='/songs?view=streams']"
+        },
+        {
+          "expect": "a[href='https://github.com/Samel0731/culua_song_list/issues']"
         },
         {
           "screenshot": "about"

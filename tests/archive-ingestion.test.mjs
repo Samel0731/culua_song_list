@@ -1,11 +1,11 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {parseSetlist,parseDescriptionSetlist,parseTimestamp,reconcileSetlists,videoIdFromUrl,validateImageUrl,validateXPost,imageMime,normalizeDate} from '../utils/archive/ingestion.mjs';
-import {parseSheet,groupSheetRows} from '../utils/archive/sheet.mjs';
-import {encryptBackup,decryptBackup} from '../utils/archive/backup.mjs';
-import {youtubeClient,YouTubeError,BudgetExceeded,isoDuration} from '../utils/archive/youtube.mjs';
-import {checkStreamVideo,isSingingStream,scanFailure,refusesProject,StreamProblem,streamDate,freshScanState,pageScanState,failureState,backfillPage} from '../utils/archive/worker.mjs';
+import {parseSetlist,parseDescriptionSetlist,parseTimestamp,reconcileSetlists,videoIdFromUrl,validateImageUrl,validateXPost,imageMime,normalizeDate} from '../modules/archive/ingestion.mjs';
+import {parseSheet,groupSheetRows} from '../data/sheet/sheet.mjs';
+import {encryptBackup,decryptBackup} from '../data/supabase/backup.mjs';
+import {youtubeClient,YouTubeError,BudgetExceeded,isoDuration} from '../integrations/youtube/youtube.mjs';
+import {checkStreamVideo,isSingingStream,scanFailure,refusesProject,StreamProblem,streamDate,freshScanState,pageScanState,failureState,backfillPage} from '../modules/archive/worker.mjs';
 const fixtures=JSON.parse(await readFile(new URL('./fixtures/culua-comments.json',import.meta.url)));
 const catalogFor=comments=>parseSetlist(comments[0].text).map((s,i)=>({...s,id:`song-${i}`}));
 
@@ -24,6 +24,19 @@ test('real fixtures parse nine and seven songs each; OP, ED and start excluded',
   assert.deepEqual(parseSetlist('１２：３４ ０１． 曲名／歌手')[0],{position:1,name:'曲名',artist:'歌手',timestamp_seconds:754});
   assert.equal(parseTimestamp('12:60'),null);assert.equal(parseTimestamp('h:mm:ss'),null);
   assert.equal(normalizeDate('2024/08/31'),'2024-08-31');assert.equal(normalizeDate('2025/6/9'),'2025-06-09');assert.equal(normalizeDate('2026-02-30'),null);
+});
+test('glued track numbers are stripped after decorations without removing decimal titles',()=>{
+  assert.deepEqual(parseSetlist('0:12 🎵01.君が… / X\n0:12 ~ 0:04:34 01.君が… / X\n0:12 🎵01.8.32 / X\n0:12 3.39みゅーじっく! / X').map(s=>s.name),['君が...','君が...','8.32','39みゅーじっく!']);
+  assert.deepEqual(parseDescriptionSetlist('00:02:51 01. 8.32／X\n00:03:51 02. 1.2.3／X').map(s=>s.name),['8.32','1.2.3']);
+});
+test('date slashes stay in titles and announcement prefixes are excluded',()=>{
+  const rows=text=>parseSetlist(text).map(s=>[s.name,s.artist]);
+  assert.deepEqual(rows('1:00 NEUN初主催の歌枠リレー 9/29 18:00 START\n2:00 「Sing-ularity」JOYSOUNDカラオケ7 / 27 配信!\n3:00 8 / 1(木)20時 ホラゲ'),
+    [['NEUN初主催の歌枠リレー 9/29 18:00 START',''],['「Sing-ularity」JOYSOUNDカラオケ7 / 27 配信!',''],['8 / 1(木)20時 ホラゲ','']]);
+  assert.deepEqual(rows('1:00 何もしてあげられない / 22/7\n2:00 青 / 164\n3:00 1925 / 40mP\n4:00 1/3の純情な感情 / SIAM SHADE\n5:00 12 / 31 / X\n6:00 曲19/29\n7:00 曲9/129\n8:00 VackON vol.5 2024/12/16 (月)\n9:00 恋2 / 3L\n10:00 No.1 / 22/7'),
+    [['何もしてあげられない','22/7'],['青','164'],['1925','40mP'],['1/3の純情な感情','SIAM SHADE'],['12 / 31','X'],['曲19','29'],['曲9','129'],['VackON vol.5 2024/12/16 (月)',''],['恋2','3L'],['No.1','22/7']]);
+  assert.deepEqual(rows('1:00 重大告知 6/1\n2:00 🎵重大発表です / Announcement\n3:00 のお知らせ / Announcement\n4:00 君へのお知らせ / X'),[['君へのお知らせ','X']]);
+  assert.deepEqual(rows('1:00 Track 1 / 19'),[['Track 1','19']]);
 });
 test('typos and 31-second disagreement stay pending, approved exact matches publish separately',()=>{
   const comments=fixtures.GzB_HSosjw8,catalog=catalogFor(comments);
@@ -58,6 +71,13 @@ test('legacy import preserves private rows, deduplicates replay and reports malf
   const csv='日付,配信URL,配信タイトル,タイムスタンプ,曲名,アーティスト\n2026-09-08,https://youtu.be/GzB_HSosjw8,歌枠,12:33,深海少女,ゆうゆ\n2026-09-08,https://youtu.be/GzB_HSosjw8,歌枠,12:33,深海少女,ゆうゆ\n2026-08-13,非公開,歌枠,h:mm:ss,足りない,DUSTCELL';
   const result=parseSheet(csv);assert.equal(result.rows.length,1);assert.equal(result.unavailable.length,1);assert.deepEqual(result.errors,[]);
   assert.equal(parseSheet(csv.replace('12:33','bad')).errors.length,1);
+});
+test('the published Sheet template parses empty and accepts a row in its column order',async()=>{
+  const template=await readFile(new URL('../templates/sheet-template.csv',import.meta.url),'utf8');
+  assert.deepEqual(parseSheet(template).counts,{songs:0,performances:0,streams:0,unavailable:0});
+  const filled=parseSheet(`${template}2026/9/8,歌枠,https://www.youtube.com/watch?v=GzB_HSosjw8,1:02:03,深海少女,ゆうゆ,https://example.com/song\n`);
+  assert.deepEqual(filled.errors,[]);
+  assert.deepEqual(filled.rows,[{video_id:'GzB_HSosjw8',name:'深海少女',artist:'ゆうゆ',timestamp_seconds:3723,date:'2026-09-08',stream_title:'歌枠',song_link:'https://example.com/song',position:1}]);
 });
 test('same-title artist variants preserve one legacy route and all performances',()=>{
   const grouped=groupSheetRows([{name:'曲',artist:'A',video_id:'GzB_HSosjw8',date:'2026-09-08',stream_title:'歌枠',timestamp_seconds:12,song_link:''},{name:'曲',artist:'B',video_id:'Yg2Iw8x-r5U',date:'2026-09-09',stream_title:'歌枠',timestamp_seconds:30,song_link:''}]);
@@ -99,7 +119,7 @@ test('a stream that cannot be scanned stops its own retry instead of failing eve
   for(const error of [new YouTubeError('YouTube 403: quotaExceeded','quotaExceeded',403),new YouTubeError('YouTube 503: backendError','backendError',503),new Error('fetch failed')])
     assert.deepEqual(scanFailure(error),{status:'error',retry:null,fails:true,warn:false});
 });
-test('scan state: a budget stop keeps the retry request, the first page or any other failure clears it',()=>{
+test('scan state: a budget stop keeps the retry request, the first page or an unexpected failure clears it',()=>{
   assert.equal(streamDate('2026-12-04T16:00:01Z'),'2026-12-05');
   assert.equal(streamDate('2026-12-04T15:59:59Z'),'2026-12-04');
   // BudgetExceeded writes nothing after the fresh-scan reset, so retry_requested stays true.
@@ -111,6 +131,18 @@ test('scan state: a budget stop keeps the retry request, the first page or any o
   const unexpected=failureState({status:'error',retry:null},'fetch failed',now);
   assert.equal(unexpected.retry_requested,false);assert.equal('scan_cursor' in unexpected,false);
   assert.deepEqual(failureState({status:'comments_disabled',retry:false},'off',now),{scan_status:'comments_disabled',last_error:'off',last_checked_at:now.toISOString(),scan_complete:false,retry_requested:false,scan_cursor:null});
+});
+test('a rejected comment cursor warns and queues an old stream for a fresh scan',()=>{
+  const error=new YouTubeError('YouTube 400: invalidPageToken','invalidPageToken',400),now=new Date('2026-12-05T00:17:00Z');
+  const stream={stream_date:'2025-01-01',scan_cursor:'expired',scan_count:1000,scan_generation:'old',scan_complete:false,retry_requested:false};
+  const failure=scanFailure(error,stream.scan_cursor);
+  assert.deepEqual(failure,{status:'error',retry:true,fails:false,warn:true});
+  const queued={...stream,...failureState(failure,error.message,now)};
+  assert.equal(queued.scan_cursor,null);assert.equal(queued.retry_requested,true);
+  const restarted={...queued,...freshScanState(3600,'new')};
+  assert.equal(restarted.scan_count,0);assert.equal(restarted.scan_generation,'new');assert.equal(restarted.retry_requested,true);
+  assert.equal(pageScanState(null,50,true,now).retry_requested,false);
+  assert.deepEqual(scanFailure(error,queued.scan_cursor),{status:'error',retry:null,fails:true,warn:false});
 });
 test('backfill keeps uploads from from-date up to, not including, activation and stops past from-date',()=>{
   const item=(videoId,at)=>({contentDetails:{videoId,videoPublishedAt:at}});

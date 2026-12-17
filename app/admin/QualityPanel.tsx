@@ -1,9 +1,9 @@
 'use client';
 import { useEffect, useState, type ReactNode, type RefObject } from 'react';
-import { useLanguage } from '@/context/LanguageContext';
-import { experienceCopy } from '@/utils/archive/experienceCopy';
-import { inspectQuality, keepDrafts, unpackQuality, type DuplicateCandidate, type QualityData, type WorkspaceReport } from '@/utils/archive/quality';
-import { boundedFetch } from '@/utils/archive/adminRequest.mjs';
+import { useLanguage } from '@/modules/i18n/LanguageContext';
+import { experienceCopy } from '@/modules/i18n/experienceCopy';
+import { inspectQuality, keepDrafts, unpackQuality, type DuplicateCandidate, type QualityData, type WorkspaceReport } from '@/modules/archive/quality';
+import { boundedFetch } from '@/modules/archive/adminRequest.mjs';
 
 export type BatchOutcome = { command: 'candidate_reject' | 'candidate_publish_batch'; purpose?: 'non-song'; done: number; skipped: string[]; stopped: { id: string; version: number; name: string } | null };
 export type ReportState = { report: WorkspaceReport | null; loading: boolean; failed: boolean };

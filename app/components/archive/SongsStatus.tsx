@@ -1,7 +1,7 @@
 'use client';
-import { useLanguage } from '@/context/LanguageContext';
-import { useSongs } from '@/context/PlayerContext';
-import { songListCopy } from '@/utils/songListCopy';
+import { useLanguage } from '@/modules/i18n/LanguageContext';
+import { useSongs } from '@/modules/player/PlayerContext';
+import { songListCopy } from '@/modules/songs/songListCopy';
 
 /** Shown in place of the list until it has loaded once. */
 export default function SongsStatus() {

@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const sourceDirs = ['app', 'context', 'utils'];
+const sourceDirs = ['app', 'modules', 'config', 'integrations', 'shared', 'data'];
 const extensions = ['.ts', '.tsx', '.mjs', '.js'];
 
 function walk(dir) {
@@ -23,14 +23,53 @@ const files = sourceDirs.flatMap(dir => walk(path.join(root, dir)));
 const rel = file => path.relative(root, file).split(path.sep).join('/');
 const sources = new Map(files.map(file => [file, fs.readFileSync(file, 'utf8')]));
 
-function resolveLocal(specifier, from) {
+function resolveLocal(specifier, from, known = sources) {
   let base;
   if (specifier.startsWith('@/')) base = path.join(root, specifier.slice(2));
   else if (specifier.startsWith('.')) base = path.resolve(path.dirname(from), specifier);
   else return null;
   const candidates = [base, ...extensions.map(ext => base + ext), ...extensions.map(ext => path.join(base, 'index' + ext))];
-  return candidates.find(candidate => sources.has(candidate)) ?? null;
+  return candidates.find(candidate => known.has(candidate)) ?? null;
 }
+
+const code = new Set([...files, ...walk(path.join(root, 'scripts')), path.join(root, 'proxy.ts')]);
+
+test('local imports resolve inside the checked source tree, including Node scripts', () => {
+  const missing = [];
+  for (const file of code) {
+    const text = sources.get(file) ?? fs.readFileSync(file, 'utf8');
+    for (const { fileName } of ts.preProcessFile(text, true, true).importedFiles) {
+      if (!fileName.startsWith('.') && !fileName.startsWith('@/')) continue;
+      if (resolveLocal(fileName, file, code)) continue;
+      const asset = fileName.startsWith('@/') ? path.join(root, fileName.slice(2)) : path.resolve(path.dirname(file), fileName);
+      if (/\.(css|json)$/.test(asset) && fs.existsSync(asset)) continue;
+      missing.push(`${rel(file)} -> ${fileName}`);
+    }
+  }
+  assert.deepEqual(missing, []);
+});
+
+test('imports including type-only references have no cycles across application code, proxy and scripts', () => {
+  const visited = new Set(), stack = [], cycles = [];
+  function visit(file) {
+    const i = stack.indexOf(file);
+    if (i !== -1) {
+      cycles.push([...stack.slice(i), file].map(rel).join(' -> '));
+      return;
+    }
+    if (visited.has(file)) return;
+    visited.add(file);
+    stack.push(file);
+    const text = sources.get(file) ?? fs.readFileSync(file, 'utf8');
+    for (const { fileName } of ts.preProcessFile(text, true, true).importedFiles) {
+      const target = resolveLocal(fileName, file, code);
+      if (target) visit(target);
+    }
+    stack.pop();
+  }
+  for (const file of code) visit(file);
+  assert.deepEqual(cycles, []);
+});
 
 const graph = new Map();
 for (const [file, text] of sources) {
@@ -95,7 +134,7 @@ test('public code never imports admin modules', () => {
     if (isAdmin(file)) continue;
     for (const target of node.local) if (isAdmin(target)) violations.push(`${rel(file)} -> ${rel(target)}`);
   }
-  assert.deepEqual(violations, [], `Public pages must not depend on admin code. Move shared logic into utils/:\n${violations.join('\n')}`);
+  assert.deepEqual(violations, [], `Public pages must not depend on admin code. Move shared logic into a public module:\n${violations.join('\n')}`);
 });
 
 test('ratchet baseline lists only files that still need an exception', () => {

@@ -1,16 +1,17 @@
 'use client';
+import { songKey } from '@/modules/songs/songIdentity';
 
 import { useMemo, useState } from 'react';
 import { Play } from 'lucide-react';
-import { useLanguage } from '@/context/LanguageContext';
-import { usePlayer, useSongs } from '@/context/PlayerContext';
-import { browseCopy, fill } from '@/utils/archive/browseCopy';
-import { searchSongs } from '@/utils/searchText';
-import { songIndexKey, songIndexKeys } from '@/utils/songIndex';
-import { songsBy } from '@/utils/talentScope';
-import { firstPage as pageSize, singersText, songSorts as sorts, type SongPreview } from '@/utils/songPreview';
-import { unpackSongs } from '@/utils/archive/packedSongs';
-import { stageCopy } from '@/utils/stageCopy';
+import { useLanguage } from '@/modules/i18n/LanguageContext';
+import { usePlayer, useSongs } from '@/modules/player/PlayerContext';
+import { browseCopy, fill } from '@/modules/i18n/browseCopy';
+import { searchSongs } from '@/shared/searchText';
+import { songIndexKey, songIndexKeys } from '@/modules/songs/songIndex';
+import { songsBy } from '@/modules/talents/talentScope';
+import { firstPage as pageSize, singersText, songSorts as sorts, type SongPreview } from '@/modules/songs/songPreview';
+import { unpackSongs } from '@/data/songs/packedSongs';
+import { stageCopy } from '@/modules/i18n/stageCopy';
 import SongsStatus from './SongsStatus';
 import SongVersions from './SongVersions';
 
@@ -35,7 +36,7 @@ export default function SongsContent({ initialQuery = '', talent = 'all', previe
   const previewing = !loaded && !!preview && searchTerm === initialQuery && sortBy === 'count' && !heading;
   const songs = !loaded && !previewing ? [] : heading ? items.filter(s => songIndexKey(s.songName) === heading) : items;
   const found = previewing ? preview.found : songs.length;
-  const selected = allSongs.find(s => s.songName === picked) ?? songs[0];
+  const selected = allSongs.find(s => songKey(s) === picked) ?? songs[0];
 
   const changeSearch = (value: string) => {
     setSearchTerm(value); setHeading(null); setVisibleCount(pageSize);
@@ -58,11 +59,11 @@ export default function SongsContent({ initialQuery = '', talent = 'all', previe
         <div className="song-bar"><p>{(loaded || previewing) && fill(c.found, { n: found })}</p><div role="group" aria-label={c.order}>{(['count', 'last', 'name'] as const).map(key => <button key={key} aria-pressed={sortBy === key} onClick={() => { setSortBy(key); setVisibleCount(pageSize); }}>{c[key]}</button>)}</div></div>
         {approximate && songs.length > 0 && <p role="status" className="subtle">{t.search_approximate}</p>}
         {songs.length ? <ul className="song-rows">{songs.slice(0, visibleCount).map(song => {
-          const playing = currentSong?.songName === song.songName, isPicked = picked === song.songName;
-          return <li key={song.songName}>
+          const playing = currentSong && songKey(currentSong) === songKey(song), isPicked = picked === songKey(song);
+          return <li key={songKey(song)}>
             <div className={`song-row ${playing ? 'playing' : ''} ${selected === song ? 'picked' : ''}`}>
               <button aria-label={fill(c.play, { name: song.songName })} onClick={() => playSong(song)}>{playing ? <span className={`equalizer ${isPlaying ? 'playing' : ''}`} aria-hidden="true"><i/><i/><i/></span> : <Play size={16} fill="currentColor" aria-hidden="true"/>}</button>
-              <button className="song-pick" aria-expanded={isPicked && open} onClick={() => pick(song.songName)}><strong lang="ja">{song.songName}</strong><span lang="ja">{song.artist}</span><time>{song.versions[0]?.date || ''}</time><b>{fill(c.times, { n: song.versions.length })}</b></button>
+              <button className="song-pick" aria-expanded={isPicked && open} onClick={() => pick(songKey(song))}><strong lang="ja">{song.songName}</strong><span lang="ja">{song.artist}</span><time>{song.versions[0]?.date || ''}</time><b>{fill(c.times, { n: song.versions.length })}</b></button>
             </div>
             {isPicked && open && <div className="song-inline"><SongVersions song={song}/></div>}
           </li>;
@@ -71,7 +72,7 @@ export default function SongsContent({ initialQuery = '', talent = 'all', previe
         {visibleCount < songs.length && <button className="stage-button more-button" onClick={() => setVisibleCount(n => n + pageSize)}>{fill(c.more, { n: Math.min(pageSize, songs.length - visibleCount) })}</button>}
         {total > 0 && <p className="subtle">{t.songs_authority_desc_prefix.replace('{talent}', singers)} {total} {t.songs_authority_desc_suffix.replace('{talent}', singers)}</p>}
       </div>
-      {selected && <aside className="song-panel" aria-label={c.picked}><div key={selected.songName}><h2 lang="ja">{selected.songName}</h2><SongVersions song={selected}/></div></aside>}
+      {selected && <aside className="song-panel" aria-label={c.picked}><div key={songKey(selected)}><h2 lang="ja">{selected.songName}</h2><SongVersions song={selected}/></div></aside>}
     </div>
   </section>;
 }
