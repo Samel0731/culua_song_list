@@ -255,6 +255,14 @@ CLI restore 額外需要有效 `SUPABASE_OWNER_ACCESS_TOKEN` 及 publishable key
 - 主控台：直接開首頁時出現一次 React #418（伺服器與瀏覽器文字不一致），直接開 `/songs` 沒有新增錯誤。無法從本次觀察判斷是否為發布前就有，尚未查明。
 - 發布後依流程將 `dev` 快轉到 `main`。未登入正式後台，未執行 migration、worker 或正式資料寫入。
 
+#### 2026-12-17 發現、尚未處理
+
+1. **首頁 React #418。** 直接開正式站首頁時主控台出現一次伺服器與瀏覽器文字不一致，React 會改在瀏覽器重畫，畫面正常。未確認是發布前就有，未找出是哪段文字（日期、時區或語言是常見原因）。
+2. **歌單搜尋框出現時間沒有改善。** 新版 585–1,303 ms，舊版 723–962 ms。下一步要分開量伺服器讀取、傳輸與渲染，並確認 Netlify 函式冷啟動的影響。
+3. **播放器丟掉 YouTube 錯誤碼。** `app/components/YouTubePlayer.tsx` 的 `onError` 只回報「無法播放」，不保留 101／150 等代碼；這次要另寫測試頁才看出是 127.0.0.1 來源被拒（錯誤 150）。查嵌入問題前應先讓錯誤碼可見。
+4. **本機無法驗證即時資料與後台。** `.env.local` 沒有服務端金鑰，本機一律讀備援快照，`verify-release` 必定停在歌曲 API；即時資料、CDN 標頭與後台登入只能在部署後驗證。
+5. **發布後未測手機與限速網路**，也未測另一位藝人的 Sheet 與獨立預覽站（見階段 5）。
+
 #### 本機正式模式驗證（2026-12-15，發布前）
 
 從首頁點入，搜尋框出現就輸入「少女レイ」。每種情境各量兩次，單位為從點擊起經過的毫秒。桌面使用 1440×900，手機使用 Chrome 模擬 375×812、延遲 180 ms、下載 400 KB/s。改善前首次回饋是搜尋框，改善後是三語載入提示與歌單骨架。
@@ -346,7 +354,7 @@ CLI restore 額外需要有效 `SUPABASE_OWNER_ACCESS_TOKEN` 及 publishable key
    - `templates/sheet-template.csv` 只有欄位列，沒有原站資料。測試確認空範本解析為 0 筆，依範本欄位順序填入的一列（LF 與 CRLF 皆可）解析正確。
    - README 新增個人版架站步驟：建 Sheet、發佈 CSV、改 `config/site.mjs`、本機用 localhost 確認、Netlify 部署，並說明每日工作不要開啟、主機與 API 額度和授權無關。
    - 依步驟從 `git clone --no-local` 的乾淨副本重做：只改站名、網址並關閉三個選配功能，沿用原站公開 CSV 當資料（沒有其他 Sheet）。沒有 `.env.local`，`npm ci` 與 `npm run build` 成功。`next start -p 3101` 下，`/`、`/songs` 回 200，`/news`、`/fanart`、`/stage/x` 回 404，`/icon-192x192.png` 回 404，manifest 與標題改為新站名，歌曲 API 直接從 Sheet 回傳直播清單，內建瀏覽器在 localhost 實際播放「夢追い人」。另一位藝人的 Sheet 與 Netlify 部署仍待補驗。
-   - **2026-12-17 合併前唯讀檢查（原站設定，本機 `.env.local` 只有公開金鑰，沒有服務端金鑰）。** 本分支比 `main` 多 36 個 commit，包含 `dev` 尚未發布的 11 個。`archiveSource` 以本機環境判定為 supabase 且可用原站快照。`verify-site.mjs` 在 `localhost:3100` 原本失敗：歌單目錄自「依原唱分頁」起每個連結都帶 `?artist=`，sitemap 只在同名不同原唱時保留，腳本仍用舊規則比對。已更新腳本，本機（1894 筆）與正式站（1837 筆）都通過。`verify-release.mjs` 在本機停在歌曲 API：沒有服務端金鑰時讀備援快照，回 `stale: true` 與 `no-store`，屬預期行為；正式站目前同一 API 也回 `no-store`（`stale: false`），可能是 Netlify 改寫標頭，未查證。完整 `verify-release` 只能在有服務端金鑰的環境或部署後執行。
+   - **2026-12-17 合併前唯讀檢查（原站設定，本機 `.env.local` 只有公開金鑰，沒有服務端金鑰）。** 本分支比 `main` 多 36 個 commit，包含 `dev` 尚未發布的 11 個。`archiveSource` 以本機環境判定為 supabase 且可用原站快照。`verify-site.mjs` 在 `localhost:3100` 原本失敗：歌單目錄自「依原唱分頁」起每個連結都帶 `?artist=`，sitemap 只在同名不同原唱時保留，腳本仍用舊規則比對。已更新腳本，本機（1894 筆）與正式站（1837 筆）都通過。`verify-release.mjs` 在本機停在歌曲 API：沒有服務端金鑰時讀備援快照，回 `stale: true` 與 `no-store`，屬預期行為；當時正式站（舊版）同一 API 回 `no-store`（`stale: false`），原因未查；2026-12-17 發布新版後改回 `public,max-age=0,must-revalidate`，已不影響。完整 `verify-release` 只能在有服務端金鑰的環境或部署後執行。
    - **2026-12-17 Codex 交叉審查與合併 dev（本地，未推送）。** `npm run review:codex -- --base dev` 回報五項，逐項對照程式後都成立並已修正：README 提醒發佈的 CSV 任何人可讀、個人版 `talents` 只留一位；歌單錯誤頁改用 Next.js 16 的 `retry()` 重新請求（新增測試，舊版會失敗）；統計長條對其他藝人預設顏色；`archive:snapshot` 在非原站設定時拒絕覆寫內建快照（在乾淨副本確認會拒絕、檔案未變）。`npm run check`（253 項）通過後以 merge commit 合併到本地 `dev`，合併後再跑 `npm run check` 與 `verify-site.mjs` 均通過，本機 `localhost:3100` 開放站長操作測試。
 3. **階段 7，多人版初始化。** 用全新測試專案建立通用結構、獨立藝人初始資料及首位擁有者，演練匯入、筆數和時間連結比對、切換及還原。既有站另外核對遠端 migration 紀錄與本機檔名，避免重播歷史 SQL。未操作正式資料庫。
 
