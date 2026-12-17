@@ -1,3 +1,4 @@
+// Lyrics and song data here are not covered by the MIT license; rights stay with each song's `credit` and the artist (see README).
 import type { Language } from '@/modules/i18n/translations';
 
 export const motifs = ['labels', 'thermometer', 'inverted', 'puzzle', 'unknown', 'dawn-sun'] as const;

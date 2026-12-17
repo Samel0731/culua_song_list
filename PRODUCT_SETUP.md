@@ -325,7 +325,7 @@ CLI restore 額外需要有效 `SUPABASE_OWNER_ACCESS_TOKEN` 及 publishable key
 2. **階段 6，開源與文件。** 核對程式碼授權人及素材範圍，再加入 MIT 授權與 README 部署步驟。提供不含原站資料的 Sheet 範本，從乾淨 checkout 重做一次，分清軟體授權與主機、API 額度。
 
    **2026-12-17 階段 6 本機完成（AI 自動檢查，未部署）。**
-   - git 作者只有站長本人（兩個名稱、同一信箱），沒有第三方貢獻者。`LICENSE` 用 MIT，著作權人寫 GitHub 帳號 `Samel0731`，是否改用本名由站長決定。README「授權範圍」列出不在 MIT 內的內容：藝人資料、`scenes.ts` 歌詞、原站歌單快照與署名修正、粉絲標誌與網站圖示，以及外部平台內容。歌詞仍在公開倉庫中，公開發布前由站長決定是否移出。
+   - git 作者只有站長本人（兩個名稱、同一信箱），沒有第三方貢獻者。`LICENSE` 用 MIT，著作權人寫 GitHub 帳號 `Samel0731`，是否改用本名由站長決定。README「授權範圍」列出不在 MIT 內的內容：藝人資料、`scenes.ts` 歌詞、原站歌單快照與署名修正、粉絲標誌與網站圖示，以及外部平台內容。站長決定歌詞保留在公開倉庫，並標明權利人：README 列出曲名、作詞作曲者與官方 MV，`scenes.ts` 開頭註明不在 MIT 範圍內。
    - `templates/sheet-template.csv` 只有欄位列，沒有原站資料。測試確認空範本解析為 0 筆，依範本欄位順序填入的一列（LF 與 CRLF 皆可）解析正確。
    - README 新增個人版架站步驟：建 Sheet、發佈 CSV、改 `config/site.mjs`、本機用 localhost 確認、Netlify 部署，並說明每日工作不要開啟、主機與 API 額度和授權無關。
    - 依步驟從 `git clone --no-local` 的乾淨副本重做：只改站名、網址並關閉三個選配功能，沿用原站公開 CSV 當資料（沒有其他 Sheet）。沒有 `.env.local`，`npm ci` 與 `npm run build` 成功。`next start -p 3101` 下，`/`、`/songs` 回 200，`/news`、`/fanart`、`/stage/x` 回 404，`/icon-192x192.png` 回 404，manifest 與標題改為新站名，歌曲 API 直接從 Sheet 回傳直播清單，內建瀏覽器在 localhost 實際播放「夢追い人」。另一位藝人的 Sheet 與 Netlify 部署仍待補驗。
