@@ -329,6 +329,7 @@ CLI restore 額外需要有效 `SUPABASE_OWNER_ACCESS_TOKEN` 及 publishable key
    - `templates/sheet-template.csv` 只有欄位列，沒有原站資料。測試確認空範本解析為 0 筆，依範本欄位順序填入的一列（LF 與 CRLF 皆可）解析正確。
    - README 新增個人版架站步驟：建 Sheet、發佈 CSV、改 `config/site.mjs`、本機用 localhost 確認、Netlify 部署，並說明每日工作不要開啟、主機與 API 額度和授權無關。
    - 依步驟從 `git clone --no-local` 的乾淨副本重做：只改站名、網址並關閉三個選配功能，沿用原站公開 CSV 當資料（沒有其他 Sheet）。沒有 `.env.local`，`npm ci` 與 `npm run build` 成功。`next start -p 3101` 下，`/`、`/songs` 回 200，`/news`、`/fanart`、`/stage/x` 回 404，`/icon-192x192.png` 回 404，manifest 與標題改為新站名，歌曲 API 直接從 Sheet 回傳直播清單，內建瀏覽器在 localhost 實際播放「夢追い人」。另一位藝人的 Sheet 與 Netlify 部署仍待補驗。
+   - **2026-12-17 合併前唯讀檢查（原站設定，本機 `.env.local` 只有公開金鑰，沒有服務端金鑰）。** 本分支比 `main` 多 36 個 commit，包含 `dev` 尚未發布的 11 個。`archiveSource` 以本機環境判定為 supabase 且可用原站快照。`verify-site.mjs` 在 `localhost:3100` 原本失敗：歌單目錄自「依原唱分頁」起每個連結都帶 `?artist=`，sitemap 只在同名不同原唱時保留，腳本仍用舊規則比對。已更新腳本，本機（1894 筆）與正式站（1837 筆）都通過。`verify-release.mjs` 在本機停在歌曲 API：沒有服務端金鑰時讀備援快照，回 `stale: true` 與 `no-store`，屬預期行為；正式站目前同一 API 也回 `no-store`（`stale: false`），可能是 Netlify 改寫標頭，未查證。完整 `verify-release` 只能在有服務端金鑰的環境或部署後執行。
 3. **階段 7，多人版初始化。** 用全新測試專案建立通用結構、獨立藝人初始資料及首位擁有者，演練匯入、筆數和時間連結比對、切換及還原。既有站另外核對遠端 migration 紀錄與本機檔名，避免重播歷史 SQL。未操作正式資料庫。
 
 合併前依 `AGENTS.md` 進行跨工具審查，保留目前的本機分支供比對。
