@@ -57,7 +57,7 @@ GitHub Actions 的每日收錄工作只有設了 `ARCHIVE_ENABLED=true` 才會�
 [MIT License](LICENSE) 只涵蓋本專案的原始碼。下列內容不在 MIT 授權範圍內，權利屬原作者與權利人，fork 時請移除或自行取得授權：
 
 - 藝人名稱、頻道資料與連結（`config/site.mjs` 的 `talents`）。
-- 歌詞：`modules/lyric-stage/scenes.ts` 中的歌詞與歌曲資訊。目前收錄 CULUA「同じ夜にいよう」（作詞・作曲・編曲：rinri，[官方 MV](https://www.youtube.com/watch?v=8nv2z9xC2CM)），權利屬作詞作曲者與藝人。歌詞僅供歌詞舞台以非營利方式隨官方 MV 顯示，不授權另行轉載或商業使用。
+- 歌詞：`modules/lyric-stage/scenes.ts` 中的歌詞與歌曲資訊。目前收錄 CULUA「同じ夜にいよう」（作詞・作曲・編曲：rinri，[官方 MV](https://www.youtube.com/watch?v=8nv2z9xC2CM)），權利屬作詞作曲者與藝人。本站不是權利人，也無權授權歌詞；歌詞只在歌詞舞台搭配官方 MV 非營利顯示。轉載或其他用途請自行向權利人取得許可。
 - 原站歌單與署名資料：`data/songs/legacy-snapshot.json`、`modules/songs/songCredits.ts`，來自粉絲維護的 Sheet 與人工核對。
 - 圖像：`public/stage/culua-logo.png`（粉絲標誌，作者尚未提供）、`public/icon-192x192.png`、`public/icon-512x512.png`。
 - 透過 YouTube、RK Music、TuneCore／LinkCore 與 X 顯示的影片、縮圖、文章及作品。
