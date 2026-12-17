@@ -5,21 +5,21 @@
 
 CULUA 的非官方、非營利歌回資料庫：搜尋唱過的歌、看每場直播的歌單，並從歌曲開始的那一秒播放。
 
-CULUA の非公式・非営利の歌枠アーカイブです。曲・配信のセットリストを検索できます。
+CULUA の非公式・非営利の歌枠アーカイブです。歌った曲を検索したり、配信ごとのセットリストを見たりして、曲の始まりから再生できます。
 
-An unofficial, non-commercial CULUA music archive with searchable songs and stream setlists.
+An unofficial, non-commercial archive of CULUA's singing streams. Search every song CULUA has sung, browse each stream's setlist and play from the moment a song starts.
 
 [正式網站](https://culuasonglist.netlify.app) · [操作與維護](PRODUCT_SETUP.md) · [開發規範](AGENTS.md)
 
 ## 功能
 
-- **歌曲搜尋。** 假名、全形半形、大小寫和常見拼法差異都找得到；同名歌曲依原唱分頁。
-- **直播歌單。** 依場次瀏覽，點一首就從該時間點播放。
-- **共用播放器。** 換頁不中斷，可隨機、循環、下一首；影片禁止嵌入時提供原片連結。
-- **統計。** 各藝人唱過的歌、共同曲目與原唱歌手。
-- **三種語言。** 繁體中文、日文、英文；曲名與歌手保留原文。
-- **選配功能。** RK Music 官方消息與時間軸、粉絲創作、歌詞舞台，可在設定中關閉。
-- **後台（選用）。** 受邀成員用 Google 登入，審核每日從 YouTube 留言收錄的歌單。需要 Supabase。
+- 搜尋歌曲時，假名、全形半形、大小寫和常見的拼法差異都找得到；同名歌曲依原唱分頁。
+- 直播歌單依場次瀏覽，點一首就從該時間點播放。
+- 播放器在換頁時不會中斷，可以隨機、循環或跳下一首；影片禁止嵌入時提供原片連結。
+- 統計頁列出各藝人唱過的歌、共同曲目與原唱歌手。
+- 介面有繁體中文、日文、英文三種語言；曲名與歌手保留原文。
+- RK Music 官方消息與時間軸、粉絲創作、歌詞舞台是選配功能，可以在設定中關閉。
+- 選用的後台讓受邀成員用 Google 登入，審核每天從 YouTube 留言收錄的歌單，需要 Supabase。
 
 ## 快速開始
 
@@ -59,9 +59,9 @@ npm run dev
    2026/9/8,歌枠,https://www.youtube.com/watch?v=GzB_HSosjw8,1:02:03,深海少女,ゆうゆ,
    ```
 
-   發佈後的 CSV 任何人都讀得到，`非公開` 只是不顯示在網站上。不要在 Sheet 放任何不能公開的資料。
+   發布後的 CSV 任何人都讀得到，`非公開` 只是不顯示在網站上。不要在 Sheet 放任何不能公開的資料。
 
-2. **發佈成 CSV。** 檔案 → 共用 → 發佈到網路，選該工作表與「逗號分隔值 (.csv)」。網址必須是 `https://docs.google.com/spreadsheets/d/e/…/pub?…output=csv` 格式，其他格式會被拒絕，歌單不會載入。
+2. **發布成 CSV。** 檔案 → 共用 → 發布到網路，選該工作表與「逗號分隔值 (.csv)」。網址必須是 `https://docs.google.com/spreadsheets/d/e/…/pub?…output=csv` 格式，其他格式會被拒絕，歌單不會載入。
 3. **修改 [`config/site.mjs`](config/site.mjs)。**
    - `name`、`url`：你的網站名稱和網址。
    - `sheetUrl`：上一步的 CSV 網址。
@@ -70,7 +70,7 @@ npm run dev
 
    原站專屬的圖示、署名修正和內建歌單會依這些設定自動停用，不必手動刪檔。
 4. **本機確認。** 執行 `npm ci`、`npm run build`、`npm start`，開 `http://localhost:3000` 檢查歌單和播放。請用 `localhost`，不要用 `127.0.0.1`：YouTube 會拒絕部分直播存檔嵌入在 IP 位址的網址上。
-5. **部署。** 在 Netlify 匯入你 fork 的倉庫，Build command 用 `npm run build`。`netlify.toml` 只建置正式分支。環境變數全部留空，或只設 `ARCHIVE_DATA_SOURCE=sheet`。
+5. **部署。** 在 Netlify 匯入你 fork 的儲存庫，Build command 用 `npm run build`。`netlify.toml` 只建置正式分支。環境變數全部留空，或只設 `ARCHIVE_DATA_SOURCE=sheet`。
 
 GitHub Actions 的每日收錄工作只有設了 `ARCHIVE_ENABLED=true` 才會執行，而且需要 Supabase，個人版不要開啟。Netlify、GitHub 與 YouTube 的額度和費用依各服務方案計算，與本專案授權無關。
 
@@ -133,8 +133,8 @@ node scripts/verify-release.mjs http://localhost:3000
 本站不是 CULUA 或經紀公司的官方網站，未獲官方背書。音樂、影片、圖片及創作權利屬原作者與權利人；保留原始來源及作者署名。
 
 - [RK Music CULUA](https://rkmusic.jp/artist/284/)：人物資料以三語摘要呈現；消息與發行頁連回官方，不複製文章全文。
-- [RK Music](https://rkmusic.jp/)、TuneCore／LinkCore 官方發行頁、CULUA 官方 YouTube 頻道 `UCn1Zf28m6WbhMDjMjdIjOIA`：發行、日期、原創 MV 與影片資訊。精選不是完整官方目錄。
-- YouTube 縮圖隨對應影片顯示，使用官方 iframe API 播放，不抽取音訊、不下載重包裝官方美術。禁止嵌入時仍提供原片連結。
+- [RK Music](https://rkmusic.jp/)、TuneCore／LinkCore 官方發行頁、CULUA 官方 YouTube 頻道 `UCn1Zf28m6WbhMDjMjdIjOIA`：發行、日期、原創 MV 與影片資訊。網站上的作品是精選，不是完整的官方目錄。
+- YouTube 縮圖隨對應影片顯示，使用官方 iframe API 播放，不抽取音訊，也不下載或重新包裝官方美術。禁止嵌入時仍提供原片連結。
 - 歌回資料來自既有粉絲維護 Sheet 與經審核的資料庫。歌曲保留原名、原唱及演唱時間；無法確認的資料不編造補齊。
 - 粉絲作品使用經策展的 X 原帖嵌入、作者署名與原帖外連，不將圖片複製到專案。
 - 首頁與分享圖使用程式繪製的文字和燈光；未將官方角色圖或標誌當成可任意使用素材。[RK Music 二次創作規範](https://rkmusic.jp/guideline/)於 2026-10-07 查閱，未據此宣稱所有官方美術可直接重用。
