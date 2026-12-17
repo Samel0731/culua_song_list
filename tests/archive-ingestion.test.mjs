@@ -72,6 +72,13 @@ test('legacy import preserves private rows, deduplicates replay and reports malf
   const result=parseSheet(csv);assert.equal(result.rows.length,1);assert.equal(result.unavailable.length,1);assert.deepEqual(result.errors,[]);
   assert.equal(parseSheet(csv.replace('12:33','bad')).errors.length,1);
 });
+test('the published Sheet template parses empty and accepts a row in its column order',async()=>{
+  const template=await readFile(new URL('../templates/sheet-template.csv',import.meta.url),'utf8');
+  assert.deepEqual(parseSheet(template).counts,{songs:0,performances:0,streams:0,unavailable:0});
+  const filled=parseSheet(`${template}2026/9/8,歌枠,https://www.youtube.com/watch?v=GzB_HSosjw8,1:02:03,深海少女,ゆうゆ,https://example.com/song\n`);
+  assert.deepEqual(filled.errors,[]);
+  assert.deepEqual(filled.rows,[{video_id:'GzB_HSosjw8',name:'深海少女',artist:'ゆうゆ',timestamp_seconds:3723,date:'2026-09-08',stream_title:'歌枠',song_link:'https://example.com/song',position:1}]);
+});
 test('same-title artist variants preserve one legacy route and all performances',()=>{
   const grouped=groupSheetRows([{name:'曲',artist:'A',video_id:'GzB_HSosjw8',date:'2026-09-08',stream_title:'歌枠',timestamp_seconds:12,song_link:''},{name:'曲',artist:'B',video_id:'Yg2Iw8x-r5U',date:'2026-09-09',stream_title:'歌枠',timestamp_seconds:30,song_link:''}]);
   assert.equal(grouped.length,1);assert.equal(grouped[0].versions.length,2);assert.equal(grouped[0].artist,'A / B');
