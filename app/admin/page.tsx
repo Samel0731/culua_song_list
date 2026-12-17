@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { archiveConfigured, memberClient } from '@/utils/archive/supabaseServer';
+import { archiveConfigured, memberClient } from '@/data/supabase/supabaseServer';
 import Admin from './Admin';
 export const dynamic='force-dynamic';
 export const metadata: Metadata={title:'歌單管理',robots:{index:false,follow:false}};

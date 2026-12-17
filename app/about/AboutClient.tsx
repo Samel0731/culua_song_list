@@ -1,12 +1,13 @@
 'use client';
 
+import { site } from '@/config/site.mjs';
 import Link from 'next/link';
-import { hubCopy } from '@/utils/hubCopy';
-import { browseCopy } from '@/utils/archive/browseCopy';
+import { hubCopy } from '@/modules/i18n/hubCopy';
+import { browseCopy } from '@/modules/i18n/browseCopy';
 import { ExternalLink, Github } from 'lucide-react';
-import { stageCopy } from '@/utils/stageCopy';
-import { useLanguage } from '@/context/LanguageContext';
-import { talents } from '@/utils/talents';
+import { stageCopy } from '@/modules/i18n/stageCopy';
+import { useLanguage } from '@/modules/i18n/LanguageContext';
+import { talents } from '@/modules/talents/talents';
 
 export default function AboutPage() {
   const { t, lang } = useLanguage();
@@ -17,6 +18,12 @@ export default function AboutPage() {
     ['/songs?view=streams', browseCopy[lang].streams],
     ['/songs?tab=stats', hub.stats],
   ];
+
+  if (!site.features.rkMusic) return <main className="hub-page">
+    <h1>{site.name}</h1>
+    <p>{stageCopy[lang].fan}</p>
+    {links.map(([href, label]) => <p key={href}><Link href={href}>{label}</Link></p>)}
+  </main>;
 
   return (
     <div className="flex flex-col w-full px-5 py-9 lg:py-14">

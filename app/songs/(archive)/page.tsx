@@ -1,0 +1,28 @@
+import { site } from '@/config/site.mjs';
+import ArchiveTabs from '@/app/components/archive/ArchiveTabs';
+import SongDirectory from '@/app/components/archive/SongDirectory';
+import { fetchArchiveCoverage, fetchSongsServer } from '@/data/songs/fetchSongsServer';
+import { jsonLd } from '@/shared/seo';
+import { songPreview } from '@/modules/songs/songPreview';
+import { isTalent, songsBy, withRange } from '@/modules/talents/talentScope';
+export default async function Page({ searchParams }: { searchParams: Promise<{ tab?: string; view?: string; q?: string; talent?: string }> }) {
+  const { tab, view, q, talent } = await searchParams;
+  const selected = isTalent(talent) ? talent : 'all';
+  const [songs, coverage] = await Promise.all([fetchSongsServer(), fetchArchiveCoverage()]);
+  const finder = tab !== 'artists' && tab !== 'stats' && view !== 'streams';
+  const listed = songsBy(songs, selected);
+  const structured = finder && {
+    '@context': 'https://schema.org',
+    '@type': 'ItemList',
+    name: `${site.talents.map(t => t.name).join('・')} 歌回演唱歌曲列表`,
+    description: '粉絲整理的 YouTube 直播演唱紀錄；各藝人的收錄範圍不同，以頁面上的說明為準。',
+    numberOfItems: listed.length,
+    itemListElement: listed.slice(0, 100).map((song, index) => ({ '@type': 'ListItem', position: index + 1, item: { '@type': 'MusicRecording', name: song.songName, byArtist: { '@type': 'MusicGroup', name: song.artist } } })),
+  };
+  return <>
+    {structured && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(structured) }}/>}
+    <ArchiveTabs tab={tab === 'artists' || tab === 'stats' ? tab : 'songs'} query={q || ''} talent={selected}
+      coverage={withRange(coverage, songs)} preview={finder ? songPreview(songs, q || '', selected) : null}/>
+    <SongDirectory entries={songs.map(s => [s.songName, s.artist])}/>
+  </>;
+}

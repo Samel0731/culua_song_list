@@ -1,6 +1,6 @@
 import { readFile,writeFile } from 'node:fs/promises';
 import { createClient } from '@supabase/supabase-js';
-import { collectBackup,encryptBackup,decryptBackup,restoreAssets } from '../utils/archive/backup.mjs';
+import { collectBackup,encryptBackup,decryptBackup,restoreAssets } from '../data/supabase/backup.mjs';
 const [command,path]=process.argv.slice(2);
 if(!['backup','restore','inspect'].includes(command)||!path)throw new Error('Usage: node scripts/archive-backup.mjs backup|restore|inspect FILE');
 const secret=process.env.ARCHIVE_BACKUP_KEY;

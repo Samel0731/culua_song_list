@@ -3,10 +3,10 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Play, Pause, SkipBack, SkipForward, ChevronUp, ChevronDown, X, Repeat, Shuffle, Share2, ExternalLink } from 'lucide-react';
-import { usePlayer } from '@/context/PlayerContext';
-import { useLanguage } from '@/context/LanguageContext';
-import { stageCopy } from '@/utils/stageCopy';
-import { songListCopy } from '@/utils/songListCopy';
+import { usePlayer } from '@/modules/player/PlayerContext';
+import { useLanguage } from '@/modules/i18n/LanguageContext';
+import { stageCopy } from '@/modules/i18n/stageCopy';
+import { songListCopy } from '@/modules/songs/songListCopy';
 import YouTubePlayer, { YouTubeInstance } from './YouTubePlayer';
 import ShareModal from './ShareModal';
 

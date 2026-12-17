@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto';
 import { NextResponse } from 'next/server';
-import { AccessError, checkOrigin, requireMember, serviceClient } from '@/utils/archive/supabaseServer';
-import { imageMime, validateImageUrl, validateXPost, videoIdFromUrl } from '@/utils/archive/ingestion.mjs';
-import { apiError, rpcError } from '@/utils/archive/api';
+import { AccessError, checkOrigin, requireMember, serviceClient } from '@/data/supabase/supabaseServer';
+import { imageMime, validateImageUrl, validateXPost, videoIdFromUrl } from '@/modules/archive/ingestion.mjs';
+import { apiError, rpcError } from '@/modules/archive/api';
 export const runtime='nodejs';
 const MAX=10*1024*1024;
 

@@ -6,7 +6,7 @@ import { createRequire } from 'node:module';
 import ts from 'typescript';
 
 const require = createRequire(import.meta.url);
-const code = ts.transpileModule(fs.readFileSync(new URL('../utils/searchText.ts', import.meta.url), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: true } }).outputText;
+const code = ts.transpileModule(fs.readFileSync(new URL('../shared/searchText.ts', import.meta.url), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: true } }).outputText;
 const loaded = { exports: {} }; vm.runInThisContext(`(function(require,module,exports){${code}
 })`)(require, loaded, loaded.exports);
 const { foldText, matchesText, searchSongs } = loaded.exports;

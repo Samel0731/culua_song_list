@@ -2,14 +2,14 @@
 
 import Link from 'next/link';
 import { useCallback, useRef, useState } from 'react';
-import { useLanguage } from '@/context/LanguageContext';
-import { usePlayer } from '@/context/PlayerContext';
-import type { GroupedSong } from '@/utils/dataProcessor';
-import { lyricStageCopy } from '@/utils/lyricStage/copy';
-import type { LyricScene } from '@/utils/lyricStage/scenes';
-import { formatTime, lyricAt } from '@/utils/lyricStage/timeline';
-import type { StageRuntime } from '@/utils/lyricStage/wordRain';
-import { songPath } from '@/utils/songLinks';
+import { useLanguage } from '@/modules/i18n/LanguageContext';
+import { usePlayer } from '@/modules/player/PlayerContext';
+import type { GroupedSong } from '@/modules/songs/dataProcessor';
+import { lyricStageCopy } from '@/modules/lyric-stage/copy';
+import type { LyricScene } from '@/modules/lyric-stage/scenes';
+import { formatTime, lyricAt } from '@/modules/lyric-stage/timeline';
+import type { StageRuntime } from '@/modules/lyric-stage/wordRain';
+import { songPath } from '@/modules/songs/songLinks';
 
 // The official work this MV belongs to, when the works list has it; its source link and video URL are what the player
 // uses to recognise an official work, so Next and shuffle stay among the originals.
@@ -40,7 +40,7 @@ export default function LyricWorld({ scene, hasSongPage, officialWork = null, fo
     const failure = () => { runtime.current?.dispose(); runtime.current = null; if (!disposed) { setStatus('failed'); setPlaying(false); } };
     Promise.resolve().then(async () => {
       if (!('WebGL2RenderingContext' in window)) throw new Error('webgl');
-      const { mountWordRain } = await import('@/utils/lyricStage/wordRain');
+      const { mountWordRain } = await import('@/modules/lyric-stage/wordRain');
       if (disposed) return;
       const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
       runtime.current = mountWordRain(host, scene,

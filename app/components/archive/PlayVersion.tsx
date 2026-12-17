@@ -1,11 +1,11 @@
 'use client';
 import { Play } from 'lucide-react';
-import { useLanguage } from '@/context/LanguageContext';
-import { usePlayer } from '@/context/PlayerContext';
-import { fill } from '@/utils/archive/browseCopy';
-import { cohortCopy } from '@/utils/archive/cohortCopy';
-import { latestBy } from '@/utils/archive/cohortStats';
-import type { GroupedSong } from '@/utils/dataProcessor';
+import { useLanguage } from '@/modules/i18n/LanguageContext';
+import { usePlayer } from '@/modules/player/PlayerContext';
+import { fill } from '@/modules/i18n/browseCopy';
+import { cohortCopy } from '@/modules/analytics/cohortCopy';
+import { latestBy } from '@/modules/analytics/cohortStats';
+import type { GroupedSong } from '@/modules/songs/dataProcessor';
 
 /** Plays the talent's latest performance of the song. */
 export default function PlayVersion({ song, talent, children }: { song: GroupedSong; talent: string; children: React.ReactNode }) {

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import ts from 'typescript';
-const code = ts.transpileModule(fs.readFileSync(new URL('../utils/songLinks.ts', import.meta.url), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText;
+const code = ts.transpileModule(fs.readFileSync(new URL('../modules/songs/songLinks.ts', import.meta.url), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText;
 const module = { exports: {} };
 vm.runInThisContext(`(function(require,module,exports){${code}\n})`)(() => ({ videoId: () => 'abcdEFGHijk' }), module, module.exports);
 const { songPath, songNameFromParam } = module.exports;

@@ -1,12 +1,13 @@
+import { primary } from '@/config/site.mjs';
 import { notFound, redirect } from 'next/navigation';
-import { fetchArchiveCoverage, fetchSongsServer, resolveSongName } from '@/utils/fetchSongsServer';
-import { pageMetadata, SITE_URL, jsonLd } from '@/utils/seo';
-import { songPath, songNameFromParam } from '@/utils/songLinks';
-import { videoId } from '@/utils/featuredWorks';
+import { fetchArchiveCoverage, fetchSongsServer, resolveSongName } from '@/data/songs/fetchSongsServer';
+import { pageMetadata, SITE_URL, jsonLd } from '@/shared/seo';
+import { songPath, songNameFromParam } from '@/modules/songs/songLinks';
+import { videoId } from '@/modules/content/featuredWorks';
 import SongDetail from '@/app/components/SongDetail';
-import { singersOf } from '@/utils/talentScope';
+import { singersOf } from '@/modules/talents/talentScope';
 import Link from 'next/link';
-import { artistKey, originalArtist } from '@/utils/songIdentity';
+import { artistKey, originalArtist } from '@/modules/songs/songIdentity';
 
 type Props = { params: Promise<{ name: string }>; searchParams: Promise<{ artist?: string; video?: string; t?: string }> };
 
@@ -29,7 +30,7 @@ export async function generateMetadata(props: Props) {
   const { name, song, path, choices } = await resolvePage(props);
   const singers = song ? singersOf(song).join('、') : '';
   const title = song && choices.length > 1 ? name + ' · ' + song.artist : name;
-  return pageMetadata(`${title}｜${singers || 'CULUA'} 歌回・翻唱紀錄`, song ? `${singers} 演唱 ${name}（原唱：${song.artist}）的 ${song.versions.length} 筆歌回紀錄。查看演唱日期與 YouTube 時間戳，直接播放並分享。` : `${name} 的歌回紀錄與演唱時間戳。`, path);
+  return pageMetadata(`${title}｜${singers || primary.name} 歌回・翻唱紀錄`, song ? `${singers} 演唱 ${name}（原唱：${song.artist}）的 ${song.versions.length} 筆歌回紀錄。查看演唱日期與 YouTube 時間戳，直接播放並分享。` : `${name} 的歌回紀錄與演唱時間戳。`, path);
 }
 
 export default async function Page(props: Props) {

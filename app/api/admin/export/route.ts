@@ -1,7 +1,7 @@
 import { gzipSync } from 'node:zlib';
-import { requireMember } from '@/utils/archive/supabaseServer';
-import { apiError } from '@/utils/archive/api';
-import { readAll } from '@/utils/archive/readAll';
+import { requireMember } from '@/data/supabase/supabaseServer';
+import { apiError } from '@/modules/archive/api';
+import { readAll } from '@/data/supabase/readAll';
 export async function GET() {
   try {
     const {db}=await requireMember();

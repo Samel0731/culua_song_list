@@ -1,16 +1,16 @@
 'use client';
-import { songKey } from '@/utils/songIdentity';
+import { songKey } from '@/modules/songs/songIdentity';
 import { useState } from 'react';
-import { useLanguage } from '@/context/LanguageContext';
-import { browseCopy, fill } from '@/utils/archive/browseCopy';
-import { cohortCopy } from '@/utils/archive/cohortCopy';
-import { timesSung, latestBy } from '@/utils/archive/cohortStats';
-import { singersOf } from '@/utils/talentScope';
-import { talents } from '@/utils/talents';
-import type { GroupedSong } from '@/utils/dataProcessor';
+import { useLanguage } from '@/modules/i18n/LanguageContext';
+import { browseCopy, fill } from '@/modules/i18n/browseCopy';
+import { cohortCopy } from '@/modules/analytics/cohortCopy';
+import { timesSung, latestBy } from '@/modules/analytics/cohortStats';
+import { singersOf } from '@/modules/talents/talentScope';
+import { talents } from '@/modules/talents/talents';
+import type { GroupedSong } from '@/modules/songs/dataProcessor';
 import PlayVersion from './PlayVersion';
 
-// shortcut: three fixed circles, needs a new drawing when a fourth talent joins utils/talents.ts
+// shortcut: three fixed circles, needs a new drawing when a fourth talent joins modules/talents/talents.ts
 const circles = [[286, 178], [178, 363], [394, 363]], radius = 178, width = 572, height = 541;
 const beams = [286, 56, 516];
 // A region is a bitmask over talents in cohort order; the value is where its number sits.

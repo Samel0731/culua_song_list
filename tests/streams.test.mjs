@@ -26,26 +26,27 @@ function loadSource(relative) {
   const code = ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true } }).outputText;
   const localRequire = name => {
     if (name === 'next/navigation') return navigation;
-    if (name === '@/utils/fetchSongsServer') return songArchive;
-    if (name === '@/utils/archive/publicArchiveServer') return publicArchive;
+    if (name === '@/data/songs/fetchSongsServer') return songArchive;
+    if (name === '@/data/songs/publicArchiveServer') return publicArchive;
     if (name === '@/app/components/SongDetail') return { default: () => null, __esModule: true };
     if (name === 'next/link') return { __esModule: true, default: ({ href, children, ...props }) => React.createElement('a', { href, ...props }, children) };
+    if (name.endsWith('.mjs') && name.startsWith('.')) return nativeRequire(path.resolve(path.dirname(file), name));
     if (name.startsWith('@/')) {
       const base = name.slice(2);
+      if (base.endsWith('.mjs')) return nativeRequire(path.resolve(__dirname, '..', base));
       const ext = fs.existsSync(path.resolve(__dirname, '..', `${base}.tsx`)) ? '.tsx' : '.ts';
       return loadSource(base + ext);
     }
     const sibling = ['.tsx', '.ts'].map(ext => path.resolve(path.dirname(file), name + ext)).find(fs.existsSync);
     if (name.startsWith('./') && sibling) return loadSource(path.relative(path.resolve(__dirname, '..'), sibling));
-    if (name.startsWith('./') && name.endsWith('.mjs')) return loadSource(path.relative(path.resolve(__dirname, '..'), path.resolve(path.dirname(file), name)));
     return nativeRequire(name);
   };
   vm.runInThisContext(`(function(require,module,exports){${code}\n})`, { filename: file })(localRequire, sourceModule, sourceModule.exports);
   return sourceModule.exports;
 }
 const StreamSetlists = loadSource('app/components/archive/StreamSetlists.tsx').default;
-const { PlayerProvider } = loadSource('context/PlayerContext.tsx');
-const { LanguageProvider } = loadSource('context/LanguageContext.tsx');
+const { PlayerProvider } = loadSource('modules/player/PlayerContext.tsx');
+const { LanguageProvider } = loadSource('modules/i18n/LanguageContext.tsx');
 const tree = props => React.createElement(LanguageProvider, null, React.createElement(PlayerProvider, null, React.createElement(StreamSetlists, props)));
 
 const recorded = { videoId: 'GzB_HSosjw8', title: '【歌枠】新曲でました', date: '2026-08-31', talent: 'CULUA', count: 1 };
@@ -281,7 +282,7 @@ test('each light holds the songs of exactly its talents', async () => {
 });
 
 test('songs per stream leaves out MVs and Shorts and keeps talents apart', () => {
-  const { songsPerStream, artistRows } = loadSource('utils/archive/cohortStats.ts');
+  const { songsPerStream, artistRows } = loadSource('modules/analytics/cohortStats.ts');
   const songs = ['a', 'b', 'c', 'd'].map(name => cohortSong(name, name === 'd' ? 'y' : 'x', ['CULUA', '2026-01-01', 'CULUAlive01'], ...(name === 'a' ? [['CULUA', '2026-01-02', 'CULUAshort1'], ['MEDA', '2026-12-05', 'MEDAlive001']] : [])));
   assert.deepEqual(songsPerStream(songs, 'CULUA'), { streams: 1, average: 4 });
   assert.deepEqual(songsPerStream(songs, 'MEDA'), { streams: 0, average: 0 });
@@ -312,9 +313,31 @@ test('statistics, artists and songs say the list is loading, share one request a
   assert.ok(document.querySelector('.lanes') && document.querySelector('.artist-row') && document.querySelector('.song-row'));
 });
 
+test('coverage finds both ends per singer regardless of song order and preserves earlier collection dates', () => {
+  const { withRange } = loadSource('modules/talents/talentScope.ts');
+  const coverage = [{name:'CULUA', since:'2020-01-01'}, {name:'NEUN', since:'2026-04-01'}, {name:'MEDA', since:null}];
+  const songs = [{versions:[{date:'2026-01-03'}, {talent:'NEUN',date:'2025-12-01'}]},
+    {versions:[{date:'2026-01-01'}, {date:'2026-01-04'}]}];
+  assert.deepEqual(withRange(coverage, songs), [
+    {name:'CULUA', since:'2020-01-01', from:'2026-01-01', until:'2026-01-04'},
+    {name:'NEUN', since:'2025-12-01', from:'2025-12-01', until:'2025-12-01'},
+    coverage[2],
+  ]);
+  assert.equal(withRange(null, songs), null);
+});
+
+test('the archive directory keeps crawlable artist-specific links in the initial HTML', () => {
+  const Directory = loadSource('app/components/archive/SongDirectory.tsx').default;
+  const html = renderToString(React.createElement(Directory, { entries: [['A/B', 'A & B'], ['A/B', '<other>']] }));
+  const doc = new JSDOM(html).window.document;
+  assert.deepEqual([...doc.querySelectorAll('.song-directory a')].map(a => a.getAttribute('href')),
+    ['/songs/A%2FB?artist=A+%26+B', '/songs/A%2FB?artist=%3Cother%3E']);
+  assert.equal(doc.querySelector('other'), null);
+});
+
 test('the server preview shows the first songs and true totals before the list loads, and never answers another search', async () => {
   const SongsContent = loadSource('app/components/archive/SongsContent.tsx').default;
-  const { songPreview } = loadSource('utils/songPreview.ts');
+  const { songPreview } = loadSource('modules/songs/songPreview.ts');
   const songs = Array.from({ length: 30 }, (_, i) => cohortSong(`Song ${String(i).padStart(2, '0')}`, 'x', ...Array.from({ length: 30 - i }, (_, n) => ['CULUA', '2026-01-01', `stream${String(n).padStart(5, '0')}`])));
   const view = React.createElement(LanguageProvider, null, React.createElement(PlayerProvider, null, React.createElement(SongsContent, { preview: songPreview(songs, '', 'all') })));
   const html = renderToString(view);
@@ -329,8 +352,8 @@ test('the server preview shows the first songs and true totals before the list l
 });
 
 test('reviewed credits resolve only within a title and have no conflicting targets', () => {
-  const { songCredits } = loadSource('utils/songCredits.ts');
-  const { originalArtist, splitArtists } = loadSource('utils/songIdentity.ts');
+  const { songCredits } = loadSource('modules/songs/songCredits.ts');
+  const { originalArtist, splitArtists } = loadSource('modules/songs/songIdentity.ts');
   for (const [title, canonical, ...aliases] of songCredits) {
     for (const credit of [canonical, ...aliases]) assert.equal(originalArtist(title, credit), canonical);
   }
@@ -346,7 +369,7 @@ test('reviewed credits resolve only within a title and have no conflicting targe
 });
 
 test('月光 credit aliases retain the source artist without splitting either work', () => {
-  const { splitArtists } = loadSource('utils/songIdentity.ts');
+  const { splitArtists } = loadSource('modules/songs/songIdentity.ts');
   const credits = ['鬼塚ちひろ', '鬼束ちひろ', '鬼束ちひろ(コラボwith過去のMEDA)', 'キタニタツヤ feat.はるまきごはん', 'キタニタツヤ × はるまきごはん'];
   const groups = splitArtists([{ songName: '月光', versions: credits.map(artist => ({ ...version, artist })) }]);
   assert.deepEqual(groups.map(s => s.versions.length).sort(), [2, 3]);
@@ -354,8 +377,8 @@ test('月光 credit aliases retain the source artist without splitting either wo
 });
 
 test('same title gets separate artist counts, links and legacy timestamp selection', async () => {
-  const { splitArtists } = loadSource('utils/songIdentity.ts');
-  const { timesSung } = loadSource('utils/archive/cohortStats.ts');
+  const { splitArtists } = loadSource('modules/songs/songIdentity.ts');
+  const { timesSung } = loadSource('modules/analytics/cohortStats.ts');
   const { default: Page, generateMetadata } = loadSource('app/songs/[name]/page.tsx');
   const songs = splitArtists([{ songName: '月光', artist: 'A / B / Z', versions: [
     { ...version, artist: 'A / B' }, { ...version, artist: 'Ａ / b', timestampSeconds: 90 },
@@ -395,15 +418,15 @@ test('a shared link with a since-corrected artist still opens the performance or
 });
 
 test('grouping streams into songs keeps artists whose own name contains a separator', () => {
-  const { songsFromStreams } = loadSource('utils/archive/publicStreams.ts');
+  const { songsFromStreams } = loadSource('data/songs/publicStreams.ts');
   const stream = (id, artist) => ({ ...recorded, videoId: id, songs: [{ id, position: 1, name: '曲', artist, version }] });
   assert.equal(songsFromStreams([stream('1', 'A / B'), stream('2', 'A / B')])[0].artist, 'A / B');
   assert.equal(songsFromStreams([stream('1', 'Z'), stream('2', 'A')])[0].artist, 'A / Z');
 });
 
 test('songs recorded at the same second keep their recorded order through the public payload', () => {
-  const { packSongs, unpackSongs } = loadSource('utils/archive/packedSongs.ts');
-  const { projectStreams, songsFromStreams, streamsFromSongs } = loadSource('utils/archive/publicStreams.ts');
+  const { packSongs, unpackSongs } = loadSource('data/songs/packedSongs.ts');
+  const { projectStreams, songsFromStreams, streamsFromSongs } = loadSource('data/songs/publicStreams.ts');
   const names = ['C', 'A', 'B'];
   const streams = projectStreams([{ video_id: 'AAAAAAAAAAA', title: '歌枠', stream_date: '2026-01-02' }],
     names.map((name, i) => ({ id: name, video_id: 'AAAAAAAAAAA', position: i + 1, song_id: name, timestamp_seconds: 0, song_link: '', published: true })), names.map(name => ({ id: name, name, artist: 'X' })));
@@ -412,12 +435,20 @@ test('songs recorded at the same second keep their recorded order through the pu
 });
 
 test('the stream list and the song list write the same start time', () => {
-  const { packSongs, unpackSongs } = loadSource('utils/archive/packedSongs.ts');
-  const { projectStreams, songsFromStreams } = loadSource('utils/archive/publicStreams.ts');
+  const { packSongs, unpackSongs } = loadSource('data/songs/packedSongs.ts');
+  const { projectStreams, songsFromStreams } = loadSource('data/songs/publicStreams.ts');
   for (const [seconds, text] of [[0, '0:00:00'], [61, '0:01:01'], [7503, '2:05:03']]) {
     const streams = projectStreams([{ video_id: 'AAAAAAAAAAA', title: '歌枠', stream_date: '2026-01-02' }],
       [{ id: 'p', video_id: 'AAAAAAAAAAA', position: 1, song_id: 's', timestamp_seconds: seconds, song_link: '', published: true }], [{ id: 's', name: '夢追い人', artist: 'A' }]);
     const [song] = unpackSongs(packSongs(songsFromStreams(streams), streams));
     assert.deepEqual([streams[0].songs[0].version.timestamp, song.versions[0].timestamp], [text, text]);
   }
+});
+
+test('the song archive error page retries the server request instead of only resetting the boundary', async () => {
+  const ErrorPage = loadSource('app/songs/error.tsx').default;
+  let retries = 0;
+  await act(async () => root.render(React.createElement(LanguageProvider, null, React.createElement(ErrorPage, { retry: () => { retries++; } }))));
+  await act(async () => document.querySelector('main button').click());
+  assert.equal(retries, 1);
 });

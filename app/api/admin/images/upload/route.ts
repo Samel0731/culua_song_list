@@ -1,7 +1,7 @@
 import {randomUUID} from 'node:crypto';
 import {NextResponse} from 'next/server';
-import {AccessError,checkOrigin,requireMember,serviceClient} from '@/utils/archive/supabaseServer';
-import {apiError} from '@/utils/archive/api';
+import {AccessError,checkOrigin,requireMember,serviceClient} from '@/data/supabase/supabaseServer';
+import {apiError} from '@/modules/archive/api';
 export async function POST(request:Request) {
   try {
     checkOrigin(request);

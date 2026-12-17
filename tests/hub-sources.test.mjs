@@ -38,7 +38,7 @@ const serve = (failing = []) => { global.fetch = async url => {
 
 test('shared events found through their cast reach the news list and timeline', async () => {
   serve();
-  const hub = await load('utils/fetchHubContent.ts').fetchHubContent();
+  const hub = await load('modules/content/fetchHubContent.ts').fetchHubContent();
   assert.deepEqual(hub.news.map(n => [n.title, n.artists]), [['CULUA ONE-MAN LIVE', ['CULUA']], ['RK Music 年末SPイベント', ['NEUN', 'MEDA']]]);
   assert.deepEqual(hub.timeline.filter(t => t.kind === 'event').map(t => t.date).sort(), ['2026-12-27', '2027-01-10']);
   assert.equal(hub.sources.find(s => s.name === 'RK Music · News').status, 'ready');
@@ -46,7 +46,7 @@ test('shared events found through their cast reach the news list and timeline', 
 
 test('an unreadable event article keeps the other news but marks the source as failed', async () => {
   serve(['https://rkmusic.jp/info/3/']);
-  const hub = await load('utils/fetchHubContent.ts').fetchHubContent();
+  const hub = await load('modules/content/fetchHubContent.ts').fetchHubContent();
   assert.equal(hub.news.length, 2);
   assert.equal(hub.timeline.filter(t => t.kind === 'event').length, 2);
   assert.equal(hub.sources.find(s => s.name === 'RK Music · News').status, 'error');
@@ -65,7 +65,7 @@ test('a failed YouTube read rejects before the cache can store it', async () => 
   let online = false;
   global.fetch = url => online && String(url) === videoUrl ? Promise.resolve(new Response('<feed><title>CULUA</title></feed>')) : fetchPage(url);
   try {
-    const { fetchHubContent } = load('utils/fetchHubContent.ts');
+    const { fetchHubContent } = load('modules/content/fetchHubContent.ts');
     const source = async () => (await fetchHubContent()).sources.find(s => s.url === videoUrl);
     assert.equal((await source()).status, 'error');
     assert.equal([...stored.keys()].some(key => key.startsWith('culua-official-videos-')), false);
@@ -80,7 +80,7 @@ test('a published archive over the 2 MB cache limit is stored compressed and rea
   let stored;
   stubs['next/cache'] = { unstable_cache: fn => async () => (stored = await fn()) };
   try {
-    const read = load('utils/archive/compressedCache.ts').compressedCache(async () => ({ songs }), 'key');
+    const read = load('data/cache/compressedCache.ts').compressedCache(async () => ({ songs }), 'key');
     assert.deepEqual(await read(), { songs });
   } finally { stubs['next/cache'] = original; }
   const limit = 2 * 1024 * 1024;
@@ -90,10 +90,33 @@ test('a published archive over the 2 MB cache limit is stored compressed and rea
 test('the member export is compressed, so an archive of this size fits the 6 MB response limit',async()=>{
   const rows=Array.from({length:14000},(_,i)=>({id:`00000000-0000-4000-8000-${String(i).padStart(12,'0')}`,video_id:'GzB_HSosjw8',name:`夜に駆ける ${i}`,artist:'YOASOBI',reasons:['需要兩位不同作者'],source_key:`youtube:GzB_HSosjw8:${i}`}));
   const db={from:table=>({select:()=>({order:()=>({range:async(start,end)=>({data:['archive_candidates','archive_performances'].includes(table)?rows.slice(start,end+1):[],error:null})})})})};
-  stubs['@/utils/archive/supabaseServer']={requireMember:async()=>({db})};stubs['@/utils/archive/api']={apiError:error=>{throw error;}};stubs['@/utils/archive/readAll']=load('utils/archive/readAll.ts');
+  stubs['@/data/supabase/supabaseServer']={requireMember:async()=>({db})};stubs['@/modules/archive/api']={apiError:error=>{throw error;}};stubs['@/data/supabase/readAll']=load('data/supabase/readAll.ts');
   const response=await load('app/api/admin/export/route.ts').GET();
   assert.equal(response.headers.get('content-encoding'),'gzip');assert.equal(response.headers.get('cache-control'),'private, no-store');
   const bytes=Buffer.from(await response.arrayBuffer()),text=gunzipSync(bytes).toString('utf8');
   assert.deepEqual(JSON.parse(text).candidates,rows);
   const limit=6*1024*1024;assert.ok(Buffer.byteLength(text)>limit,'uncompressed it would be refused');assert.ok(bytes.toString('base64').length<limit);
+});
+
+test('disabled hub sources make no network requests, even with curation URLs configured', async t => {
+  const config = await import('../config/site.mjs');
+  const calls = [];
+  global.fetch = async url => { calls.push(url); throw new Error('unexpected request'); };
+  const key = '../../config/site.mjs';
+  const urls = ['FANART_SHEET_CSV_URL', 'FEATURED_WORKS_SHEET_CSV_URL'];
+  for (const name of urls) {
+    const original = process.env[name];
+    process.env[name] = 'https://docs.google.com/spreadsheets/d/e/test/pub?output=csv';
+    t.after(() => {
+      if (original === undefined) delete process.env[name];
+      else process.env[name] = original;
+    });
+  }
+  stubs[key] = { ...config, site: { ...config.site, features: { rkMusic: false, fanart: false } } };
+  try {
+    const hub = await load('modules/content/fetchHubContent.ts').fetchHubContent();
+    assert.deepEqual(calls, []);
+    assert.deepEqual(hub.sources, []);
+    assert.deepEqual(hub.works, []);
+  } finally { delete stubs[key]; }
 });

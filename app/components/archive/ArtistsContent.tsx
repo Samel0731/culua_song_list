@@ -1,17 +1,17 @@
 'use client';
-import { songKey } from '@/utils/songIdentity';
+import { songKey } from '@/modules/songs/songIdentity';
 
 import { useState } from 'react';
-import { useLanguage } from '@/context/LanguageContext';
-import { useSongs } from '@/context/PlayerContext';
-import { browseCopy, fill } from '@/utils/archive/browseCopy';
-import { cohortCopy } from '@/utils/archive/cohortCopy';
-import { artistRows, latestBy, timesSung } from '@/utils/archive/cohortStats';
-import { hubCopy } from '@/utils/hubCopy';
-import { matchesText } from '@/utils/searchText';
-import { stageCopy } from '@/utils/stageCopy';
-import { isTalent, singersOf, songsBy } from '@/utils/talentScope';
-import { talents } from '@/utils/talents';
+import { useLanguage } from '@/modules/i18n/LanguageContext';
+import { useSongs } from '@/modules/player/PlayerContext';
+import { browseCopy, fill } from '@/modules/i18n/browseCopy';
+import { cohortCopy } from '@/modules/analytics/cohortCopy';
+import { artistRows, latestBy, timesSung } from '@/modules/analytics/cohortStats';
+import { hubCopy } from '@/modules/i18n/hubCopy';
+import { matchesText } from '@/shared/searchText';
+import { stageCopy } from '@/modules/i18n/stageCopy';
+import { isTalent, singersOf, songsBy } from '@/modules/talents/talentScope';
+import { talents } from '@/modules/talents/talents';
 import PlayVersion from './PlayVersion';
 import SongsStatus from './SongsStatus';
 

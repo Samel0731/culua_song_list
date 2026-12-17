@@ -1,11 +1,11 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {parseSetlist,parseDescriptionSetlist,parseTimestamp,reconcileSetlists,videoIdFromUrl,validateImageUrl,validateXPost,imageMime,normalizeDate} from '../utils/archive/ingestion.mjs';
-import {parseSheet,groupSheetRows} from '../utils/archive/sheet.mjs';
-import {encryptBackup,decryptBackup} from '../utils/archive/backup.mjs';
-import {youtubeClient,YouTubeError,BudgetExceeded,isoDuration} from '../utils/archive/youtube.mjs';
-import {checkStreamVideo,isSingingStream,scanFailure,refusesProject,StreamProblem,streamDate,freshScanState,pageScanState,failureState,backfillPage} from '../utils/archive/worker.mjs';
+import {parseSetlist,parseDescriptionSetlist,parseTimestamp,reconcileSetlists,videoIdFromUrl,validateImageUrl,validateXPost,imageMime,normalizeDate} from '../modules/archive/ingestion.mjs';
+import {parseSheet,groupSheetRows} from '../data/sheet/sheet.mjs';
+import {encryptBackup,decryptBackup} from '../data/supabase/backup.mjs';
+import {youtubeClient,YouTubeError,BudgetExceeded,isoDuration} from '../integrations/youtube/youtube.mjs';
+import {checkStreamVideo,isSingingStream,scanFailure,refusesProject,StreamProblem,streamDate,freshScanState,pageScanState,failureState,backfillPage} from '../modules/archive/worker.mjs';
 const fixtures=JSON.parse(await readFile(new URL('./fixtures/culua-comments.json',import.meta.url)));
 const catalogFor=comments=>parseSetlist(comments[0].text).map((s,i)=>({...s,id:`song-${i}`}));
 
@@ -71,6 +71,13 @@ test('legacy import preserves private rows, deduplicates replay and reports malf
   const csv='日付,配信URL,配信タイトル,タイムスタンプ,曲名,アーティスト\n2026-09-08,https://youtu.be/GzB_HSosjw8,歌枠,12:33,深海少女,ゆうゆ\n2026-09-08,https://youtu.be/GzB_HSosjw8,歌枠,12:33,深海少女,ゆうゆ\n2026-08-13,非公開,歌枠,h:mm:ss,足りない,DUSTCELL';
   const result=parseSheet(csv);assert.equal(result.rows.length,1);assert.equal(result.unavailable.length,1);assert.deepEqual(result.errors,[]);
   assert.equal(parseSheet(csv.replace('12:33','bad')).errors.length,1);
+});
+test('the published Sheet template parses empty and accepts a row in its column order',async()=>{
+  const template=await readFile(new URL('../templates/sheet-template.csv',import.meta.url),'utf8');
+  assert.deepEqual(parseSheet(template).counts,{songs:0,performances:0,streams:0,unavailable:0});
+  const filled=parseSheet(`${template}2026/9/8,歌枠,https://www.youtube.com/watch?v=GzB_HSosjw8,1:02:03,深海少女,ゆうゆ,https://example.com/song\n`);
+  assert.deepEqual(filled.errors,[]);
+  assert.deepEqual(filled.rows,[{video_id:'GzB_HSosjw8',name:'深海少女',artist:'ゆうゆ',timestamp_seconds:3723,date:'2026-09-08',stream_title:'歌枠',song_link:'https://example.com/song',position:1}]);
 });
 test('same-title artist variants preserve one legacy route and all performances',()=>{
   const grouped=groupSheetRows([{name:'曲',artist:'A',video_id:'GzB_HSosjw8',date:'2026-09-08',stream_title:'歌枠',timestamp_seconds:12,song_link:''},{name:'曲',artist:'B',video_id:'Yg2Iw8x-r5U',date:'2026-09-09',stream_title:'歌枠',timestamp_seconds:30,song_link:''}]);

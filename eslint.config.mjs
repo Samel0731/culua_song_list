@@ -10,7 +10,7 @@ const eslintConfig = defineConfig([
     linterOptions: { reportUnusedDisableDirectives: "error" },
   },
   {
-    files: ["app/**/*.{ts,tsx,mjs}", "context/**/*.{ts,tsx}", "utils/**/*.{ts,tsx,mjs}"],
+    files: ["app/**/*.{ts,tsx,mjs}", "{modules,integrations,shared,config,data}/**/*.{ts,tsx,mjs}"],
     plugins: { culua },
     rules: {
       "culua/no-new-effects": "error",

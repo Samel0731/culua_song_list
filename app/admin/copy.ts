@@ -1,4 +1,4 @@
-import type { Language } from '@/utils/translations';
+import type { Language } from '@/modules/i18n/translations';
 
 export const RESTORE_UPLOAD_LIMIT = 4*1024*1024;
 export const RESTORE_UPLOAD_ERROR = '請選擇 4 MB 以下的加密備份。較大的檔案請依 PRODUCT_SETUP.md 的說明，使用命令列還原（scripts/archive-backup.mjs restore）。';

@@ -1,10 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
-import { reconcileSetlists } from '../utils/archive/ingestion.mjs';
-import { youtubeClient, isoDuration, BudgetExceeded, YouTubeError } from '../utils/archive/youtube.mjs';
-import { cleanupUploads } from '../utils/archive/storage.mjs';
-import { checkStreamVideo, commentEvidence, isSingingStream, refusesProject, scanFailure, streamDate, freshScanState, pageScanState, failureState } from '../utils/archive/worker.mjs';
-import { talentById } from '../utils/archive/talentRules.mjs';
+import { reconcileSetlists } from '../modules/archive/ingestion.mjs';
+import { youtubeClient, isoDuration, BudgetExceeded, YouTubeError } from '../integrations/youtube/youtube.mjs';
+import { cleanupUploads } from '../data/supabase/storage.mjs';
+import { checkStreamVideo, commentEvidence, isSingingStream, refusesProject, scanFailure, streamDate, freshScanState, pageScanState, failureState } from '../modules/archive/worker.mjs';
+import { talentById } from '../modules/talents/talentRules.mjs';
 
 const env=name=>{const value=process.env[name];if(!value)throw new Error(`Missing ${name}`);return value;};
 const db=createClient(env('NEXT_PUBLIC_SUPABASE_URL'),env('SUPABASE_SERVICE_ROLE_KEY'),{auth:{persistSession:false,autoRefreshToken:false},

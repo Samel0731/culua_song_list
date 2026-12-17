@@ -1,7 +1,7 @@
 'use client';
-import { useLanguage } from '@/context/LanguageContext';
-import { hubCopy } from '@/utils/hubCopy';
-import { talents } from '@/utils/talents';
+import { useLanguage } from '@/modules/i18n/LanguageContext';
+import { hubCopy } from '@/modules/i18n/hubCopy';
+import { talents } from '@/modules/talents/talents';
 
 /** Choose one cohort talent or all of them; the value is the talent name or 'all'. */
 export default function TalentFilter({ value, onChange }: { value: string; onChange: (value: string) => void }) {

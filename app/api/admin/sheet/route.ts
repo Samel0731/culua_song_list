@@ -1,9 +1,9 @@
 import { createHash } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { revalidateTag } from 'next/cache';
-import { AccessError, checkOrigin, requireMember } from '@/utils/archive/supabaseServer';
-import { parseSheet } from '@/utils/archive/sheet.mjs';
-import { apiError, rpcError } from '@/utils/archive/api';
+import { AccessError, checkOrigin, requireMember } from '@/data/supabase/supabaseServer';
+import { parseSheet } from '@/data/sheet/sheet.mjs';
+import { apiError, rpcError } from '@/modules/archive/api';
 export async function POST(request: Request) {
   try {
     checkOrigin(request);

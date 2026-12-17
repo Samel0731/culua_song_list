@@ -25,6 +25,7 @@ function load(file) {
     if (stubs[name]) return stubs[name];
     if (name.startsWith('@/') || name.startsWith('.')) {
       const base = name.startsWith('@/') ? path.resolve(repo, name.slice(2)) : path.resolve(path.dirname(file), name);
+      if (name.endsWith('.mjs')) return require(base);
       const target = ['.ts', '.tsx'].map(ext => base + ext).find(fs.existsSync);
       if (target) return load(target);
     }
@@ -33,12 +34,12 @@ function load(file) {
   vm.runInThisContext(`(function(require,module,exports){${code}\n})`, { filename: file })(resolver, mod, mod.exports);
   return mod.exports;
 }
-const { LanguageProvider } = load('context/LanguageContext.tsx');
-const { PlayerProvider } = load('context/PlayerContext.tsx');
+const { LanguageProvider } = load('modules/i18n/LanguageContext.tsx');
+const { PlayerProvider } = load('modules/player/PlayerContext.tsx');
 const HubContent = load('app/components/HubContent.tsx').default;
-const { hubCopy } = load('utils/hubCopy.ts');
-const { talents } = load('utils/talents.ts');
-const { unavailable } = load('utils/contentSelectors.ts');
+const { hubCopy } = load('modules/i18n/hubCopy.ts');
+const { talents } = load('modules/talents/talents.ts');
+const { unavailable } = load('modules/content/contentSelectors.ts');
 
 const sourceNames = ['RK Music · News', 'RK Music · Releases', 'TuneCore · CULUA', 'X · Selection', 'Music · Selection', 'YouTube · CULUA'];
 const content = status => ({ news: [], works: [], timeline: [], fanPosts: [], selections: [], sources: sourceNames.map(name => ({ name, url: 'https://rkmusic.jp/', updatedAt: null, status: status[name] || 'ready' })) });
@@ -79,4 +80,15 @@ test('unavailability follows the selected talent and timeline type', () => {
   assert.equal(unavailable(releasesDown, 'timeline', 'CULUA', 'all'), false);
   assert.equal(unavailable(sources({ 'RK Music · News': 'error', 'RK Music · Releases': 'error' }), 'timeline', 'MEDA', 'all'), true);
   assert.equal(unavailable(releasesDown, 'timeline', 'NEUN', 'release'), true);
+});
+
+test('the archive-only home still links to songs without linking to disabled pages', () => {
+  const { site } = require('../config/site.mjs');
+  const original = site.features;
+  try {
+    site.features = { rkMusic: false, fanart: false, lyricStage: false };
+    const html = render('home', { ...content({}), sources: [] });
+    assert.match(html, /href="\/songs"/);
+    assert.doesNotMatch(html, /href="\/(news|discography|timeline|fanart)"/);
+  } finally { site.features = original; }
 });

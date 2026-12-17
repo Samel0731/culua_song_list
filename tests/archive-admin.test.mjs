@@ -10,10 +10,9 @@ import {createHash,randomBytes} from 'node:crypto';
 import {gunzipSync} from 'node:zlib';
 import {fileURLToPath} from 'node:url';
 import React,{act} from 'react';
-import {createRoot} from 'react-dom/client';
 import {JSDOM} from 'jsdom';
-import * as ingestion from '../utils/archive/ingestion.mjs';
-import * as requests from '../utils/archive/adminRequest.mjs';
+import * as ingestion from '../modules/archive/ingestion.mjs';
+import * as requests from '../modules/archive/adminRequest.mjs';
 const require=createRequire(import.meta.url);
 let oauth;
 const modules=new Map();
@@ -40,22 +39,26 @@ function loadModule(filename) {
   return mod.exports;
 }
 const Admin=loadModule(path.join(repo,'app/admin/Admin.tsx')).default;
-const {inspectQuality:report,packQuality}=loadModule(path.join(repo,'utils/archive/quality.ts'));
+const {inspectQuality:report,packQuality}=loadModule(path.join(repo,'modules/archive/quality.ts'));
 // What /api/admin/quality sends.
 const inspect=data=>packQuality(report(data));
-const {LanguageProvider}=loadModule(path.join(repo,'context/LanguageContext.tsx'));
+const {LanguageProvider}=loadModule(path.join(repo,'modules/i18n/LanguageContext.tsx'));
 const dashboard=role=>({role,streams:[{video_id:'GzB_HSosjw8',title:'歌枠',stream_date:'2026-09-08',duration:4414,version:1,scan_status:'ready',scan_complete:true}],songs:[],aliases:[],unavailable:[],performances:[],evidence:[],candidates:[{id:'candidate',video_id:'GzB_HSosjw8',position:1,name:'深海少女',artist:'ゆうゆ',timestamp_seconds:753,status:'review',reasons:[],version:2}],members:[{id:'owner',email:'owner@example.com',role:'owner',active:true}],revisions:[],jobs:[],settings:{auto_publish:false,dry_run_started_at:'2026-10-10'}});
 async function mount(props,role='editor',data=dashboard(role)) {
   const dom=new JSDOM('<div id="root"></div>',{url:'http://localhost:3000'});
   const prior={window:globalThis.window,document:globalThis.document,fetch:globalThis.fetch,FormData:globalThis.FormData,IS_REACT_ACT_ENVIRONMENT:globalThis.IS_REACT_ACT_ENVIRONMENT};
   globalThis.window=dom.window;globalThis.document=dom.window.document;globalThis.FormData=dom.window.FormData;globalThis.IS_REACT_ACT_ENVIRONMENT=true;
+  const uncaught=[];
+  window.addEventListener('error', event => uncaught.push(event.error ?? event.message));
   window.confirm=()=>true;
   window.HTMLDialogElement.prototype.showModal=function(){this.open=true;};
   const calls=[];
   globalThis.fetch=async(url,options)=>{calls.push({url,options});return new Response(JSON.stringify(String(url).includes('/quality')?inspect(data):data),{headers:{'Content-Type':'application/json'}});};
+  // React DOM checks native input support once, so initialize it after installing the JSDOM window.
+  const {createRoot}=await import('react-dom/client');
   const root=createRoot(document.getElementById('root'));
   await act(async()=>root.render(React.createElement(LanguageProvider,null,React.createElement(Admin,props))));
-  return {dom,calls,close:async()=>{window.localStorage.clear();await act(async()=>window.dispatchEvent(new window.StorageEvent('storage',{key:'app-language'})));await act(async()=>root.unmount());dom.window.close();Object.assign(globalThis,prior);}};
+  return {dom,calls,close:async()=>{window.localStorage.clear();await act(async()=>window.dispatchEvent(new window.StorageEvent('storage',{key:'app-language'})));await act(async()=>root.unmount());dom.window.close();Object.assign(globalThis,prior);assert.deepEqual(uncaught,[]);}};
 }
 const setting=text=>[...document.querySelectorAll('.admin-row-open')].find(b=>b.querySelector('strong').textContent===text);
 const button=text=>[...document.querySelectorAll('button')].find(b=>b.textContent===text);
@@ -115,8 +118,8 @@ test('the saved notice can be dismissed and never follows the user to another se
 });
 
 test('quality reads every page and rejects incomplete scans instead of showing zero', async()=>{
- const {readAll}=loadModule(path.join(repo,'utils/archive/readAll.ts'));
- const {inspectQuality}=loadModule(path.join(repo,'utils/archive/quality.ts'));
+ const {readAll}=loadModule(path.join(repo,'data/supabase/readAll.ts'));
+ const {inspectQuality}=loadModule(path.join(repo,'modules/archive/quality.ts'));
  const source=Array.from({length:1002},(_,i)=>({id:`c${i}`,video_id:'GzB_HSosjw8',name:'Song',artist:'',timestamp_seconds:null,position:i+1,status:'review',reasons:[]}));
  const ranges=[];const rows=await readAll(async(a,b)=>{ranges.push([a,b]);return {data:source.slice(a,b+1),error:null};});
  assert.equal(rows.length,1002);assert.equal(ranges.length,2);
@@ -129,7 +132,7 @@ test('quality reads every page and rejects incomplete scans instead of showing z
 });
 
 test('public projection includes newest empty stream but never unpublished rows or private fields',()=>{
- const {projectStreams}=loadModule(path.join(repo,'utils/archive/publicStreams.ts'));
+ const {projectStreams}=loadModule(path.join(repo,'data/songs/publicStreams.ts'));
  const streams=[{video_id:'oldstream01',title:'Old',stream_date:'2026-10-01',last_error:'secret'},{video_id:'newstream01',title:'New',stream_date:'2026-10-13',storage_path:'private'}];
  const performances=[{id:'a',video_id:'oldstream01',position:2,song_id:'song',timestamp_seconds:90,song_link:'',published:true},{id:'b',video_id:'oldstream01',position:1,song_id:'song',timestamp_seconds:30,song_link:'',published:true},{id:'secret',video_id:'newstream01',position:1,song_id:'song',timestamp_seconds:0,published:false}];
  const projected=projectStreams(streams,performances,[{id:'song',name:'Test',artist:'Artist',email:'secret'}]);
@@ -138,7 +141,7 @@ test('public projection includes newest empty stream but never unpublished rows 
 });
 
 test('quality does not flag hidden backfilled streams as empty; visible ones still are',()=>{
- const {inspectQuality}=loadModule(path.join(repo,'utils/archive/quality.ts'));
+ const {inspectQuality}=loadModule(path.join(repo,'modules/archive/quality.ts'));
  const stream=(video_id,listed)=>({video_id,title:video_id,stream_date:'2025-01-01',duration:3600,scan_status:'ready',scan_complete:true,last_error:null,version:1,listed});
  const report=inspectQuality({streams:[stream('hidden00001',false),stream('visible0001',true),stream('nulllisted1',null)],candidates:[],performances:[],unavailable:[],songs:[],aliases:[]});
  assert.deepEqual(report.items.filter(i=>i.entity==='stream').map(i=>[i.id,i.codes]).sort(),[['nulllisted1',['empty']],['visible0001',['empty']]]);
@@ -167,7 +170,7 @@ test('hidden backfilled streams are not listed as streams without songs',async()
  }finally{await app.close();}
 });
 test('public projection hides backfilled streams until a song is published',()=>{
- const {projectStreams}=loadModule(path.join(repo,'utils/archive/publicStreams.ts'));
+ const {projectStreams}=loadModule(path.join(repo,'data/songs/publicStreams.ts'));
  const streams=[{video_id:'hiddenempty',title:'A',stream_date:'2026-01-01',listed:false},{video_id:'hiddensong1',title:'B',stream_date:'2026-01-02',listed:false},
   {video_id:'nulllisted1',title:'C',stream_date:'2026-01-03',listed:null},{video_id:'truelisted1',title:'D',stream_date:'2026-01-04',listed:true}];
  const performances=[{id:'p',video_id:'hiddensong1',position:1,song_id:'song',timestamp_seconds:30,song_link:'',published:true}];
@@ -433,7 +436,7 @@ test('the backup route refuses a download over 4.4 MB and restores rows without 
     rpc:async(name,input)=>{restores.push([name,JSON.parse(JSON.stringify(input))]);return {data:{songs:0},error:null};},
   };
   class AccessError extends Error{constructor(message,status=403){super(message);this.status=status;}}
-  modules.set(path.join(repo,'utils/archive/supabaseServer.ts'),{exports:{AccessError,checkOrigin(){},requireMember:async()=>({db}),serviceClient:()=>db}});
+  modules.set(path.join(repo,'data/supabase/supabaseServer.ts'),{exports:{AccessError,checkOrigin(){},requireMember:async()=>({db}),serviceClient:()=>db}});
   try{
     const {GET,POST}=loadModule(path.join(repo,'app/api/admin/backup/route.ts'));
     const download=await GET();assert.equal(download.status,200);
@@ -456,7 +459,7 @@ test('admin overview and export read every page in a stable order and keep the t
       then:done=>{reads.push({...read});done(read.range?.[0]&&failure?{data:null,error:failure}:{data:read.range?rows.slice(read.range[0],read.range[1]+1):[],error:null});}};
     return query;
   }};
-  const server=path.join(repo,'utils/archive/supabaseServer.ts'),previous=modules.get(server);
+  const server=path.join(repo,'data/supabase/supabaseServer.ts'),previous=modules.get(server);
   modules.set(server,{exports:{AccessError:class extends Error{},checkOrigin(){},requireMember:async()=>({db,role:'editor'})}});
   try{
     const overview=loadModule(path.join(repo,'app/api/admin/route.ts')),backup=loadModule(path.join(repo,'app/api/admin/export/route.ts'));
@@ -595,6 +598,7 @@ test('workbench shows whether the daily import is running and the notes from its
  const dom=new JSDOM('<div id="root"></div>',{url:'http://localhost:3000'});
  const prior={window:globalThis.window,document:globalThis.document,IS_REACT_ACT_ENVIRONMENT:globalThis.IS_REACT_ACT_ENVIRONMENT};
  globalThis.window=dom.window;globalThis.document=dom.window.document;globalThis.IS_REACT_ACT_ENVIRONMENT=true;
+ const {createRoot}=await import('react-dom/client');
  const root=createRoot(document.getElementById('root'));
  let opened=0;
  const render=jobs=>act(async()=>root.render(React.createElement(LanguageProvider,null,React.createElement(ImportAlert,{jobs,open:()=>opened++}),React.createElement(ImportStatus,{jobs}))));
@@ -646,7 +650,7 @@ test('streams name their singer; only the owner can start collecting a singer, a
 });
 
 test('duplicate candidates are review items whose occupied position holds the same song name',()=>{
- const {inspectQuality}=loadModule(path.join(repo,'utils/archive/quality.ts'));
+ const {inspectQuality}=loadModule(path.join(repo,'modules/archive/quality.ts'));
  const data=dashboard('owner');
  data.songs=[{id:'s1',name:'深海少女',artist:'ゆうゆ'},{id:'s2',name:'ロキ',artist:'みきとP'}];
  data.performances=[{video_id:'GzB_HSosjw8',position:1,song_id:'s1',published:true},{video_id:'GzB_HSosjw8',position:2,song_id:'s2',published:true},{video_id:'GzB_HSosjw8',position:4,song_id:'s1',published:false}];
@@ -802,7 +806,7 @@ test('non-song selection excludes drafts and stale reports and resets when retur
 });
 
 test('a song from the description setlist is ready unless another reason remains',()=>{
- const {inspectQuality}=loadModule(path.join(repo,'utils/archive/quality.ts'));
+ const {inspectQuality}=loadModule(path.join(repo,'modules/archive/quality.ts'));
  const D='曲目與開始時間取自影片說明欄，未經確認',U='曲名或歌手尚未核准',C='曲目與開始時間取自一則觀眾留言，未經確認';
  const data=overviewData(),base=data.candidates.find(c=>c.id==='ready1');
  data.performances=[];
@@ -822,7 +826,7 @@ test('a song from the description setlist is ready unless another reason remains
 });
 
 test('a start out of order, or under a minute from a neighbour or the end, is left for a person to check',()=>{
- const {inspectQuality}=loadModule(path.join(repo,'utils/archive/quality.ts'));
+ const {inspectQuality}=loadModule(path.join(repo,'modules/archive/quality.ts'));
  const C='曲目與開始時間取自一則觀眾留言，未經確認',data=overviewData(),base=data.candidates.find(c=>c.id==='ready1');
  const states=(times,performances=[])=>{data.performances=performances;data.candidates=times.map((t,i)=>({...base,id:`c${i}`,position:i+2,timestamp_seconds:t,reasons:[C]}));return inspectQuality(data).overview.streams.flatMap(s=>s.songs).filter(s=>s.candidate).map(s=>s.state).join();};
  assert.equal(states([100,400,700]),'new,new,new');
@@ -833,7 +837,7 @@ test('a start out of order, or under a minute from a neighbour or the end, is le
 });
 
 test('the packed quality report keeps every review song and count, and an incomplete one is refused',()=>{
- const {inspectQuality,packQuality,unpackQuality}=loadModule(path.join(repo,'utils/archive/quality.ts'));
+ const {inspectQuality,packQuality,unpackQuality}=loadModule(path.join(repo,'modules/archive/quality.ts'));
  const data=overviewData();data.candidates.push(...Array.from({length:11000},(_,i)=>({id:`00000000-0000-4000-8000-${String(i).padStart(12,'0')}`,video_id:V1,position:100+i,name:`とても長い曲名の歌 ${i}`,artist:'ながいアーティスト名',timestamp_seconds:i,end_seconds:i%2?null:i+9,status:'review',reasons:['只有一位留言者提供','歌名或歌手尚未核准'],version:3})));
  const {items,...expected}=inspectQuality(data),sent=JSON.stringify(packQuality({items,...expected})),received=unpackQuality(JSON.parse(sent));
  assert.ok(Buffer.byteLength(sent)<3*1024*1024,`${Buffer.byteLength(sent)} bytes`);
@@ -844,7 +848,7 @@ test('the packed quality report keeps every review song and count, and an incomp
 });
 
 test('overview separates streams with songs left and never offers a song that cannot be published',()=>{
- const {inspectQuality}=loadModule(path.join(repo,'utils/archive/quality.ts'));
+ const {inspectQuality}=loadModule(path.join(repo,'modules/archive/quality.ts'));
  const {streams,others}=inspectQuality(overviewData()).overview;
  assert.deepEqual([streams.map(s=>s.video),others.map(s=>[s.video,s.count,s.songs.length])],[[V2,V1],[['BBBBBBBBBBB',1,0],['CCCCCCCCCCC',0,0]]],'newest first; finished and empty streams carry a count but no songs');
  assert.deepEqual(streams[1].songs.map(s=>[s.id,s.state]),[['p1','published'],['ready1','ready'],['ready2','ready'],['check','check'],['notime','blocked'],['twinA','blocked'],['twinB','blocked'],['p9','hidden']],'a duplicate of a public song is not counted as unpublished');

@@ -2,8 +2,8 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import { PGlite } from '@electric-sql/pglite';
-import { DESCRIPTION_ONLY_REASON, writtenSetlistCandidates } from '../utils/archive/analysis.mjs';
-import { collectBackup } from '../utils/archive/backup.mjs';
+import { DESCRIPTION_ONLY_REASON, writtenSetlistCandidates } from '../modules/analytics/analysis.mjs';
+import { collectBackup } from '../data/supabase/backup.mjs';
 
 let db;
 const owner='11111111-1111-4111-8111-111111111111',editor='22222222-2222-4222-8222-222222222222',stranger='33333333-3333-4333-8333-333333333333';
@@ -207,7 +207,7 @@ test('restore receipts keep only a digest and revision and replay both old and n
 test('initial migration preserves the actual baseline, private rows and all legacy routes; malformed rows roll back',async()=>{
   await login(editor);await assert.rejects(db.query('select public.archive_import_sheet($1::jsonb)',[JSON.stringify([{video_id:video}])]),/Forbidden/);
   await db.exec('reset role');await db.exec('truncate public.archive_candidates,public.archive_performances,public.archive_evidence,public.archive_aliases,public.archive_streams,public.archive_songs,public.archive_unavailable cascade');
-  const snapshot=JSON.parse(await readFile(new URL('../utils/archive/legacy-snapshot.json',import.meta.url)));
+  const snapshot=JSON.parse(await readFile(new URL('../data/songs/legacy-snapshot.json',import.meta.url)));
   const rows=snapshot.songs.flatMap(s=>s.versions.map(v=>({video_id:new URL(v.streamUrl).searchParams.get('v'),date:v.date,stream_title:v.streamTitle,name:s.songName,artist:v.artist||s.artist,timestamp_seconds:v.timestampSeconds,song_link:v.songLink}))).sort((a,b)=>a.video_id.localeCompare(b.video_id)||a.timestamp_seconds-b.timestamp_seconds);
   const positions=new Map();for(const row of rows){row.position=(positions.get(row.video_id)||0)+1;positions.set(row.video_id,row.position);}
   await login(owner);
